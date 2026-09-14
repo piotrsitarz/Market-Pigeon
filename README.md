@@ -1,31 +1,65 @@
 # Market Pigeon
 
-Market Pigeon is a memecoin-first project building a chain-wide trust and intelligence layer for Robinhood Chain.
+Market Pigeon is a trust and intelligence layer for Robinhood Chain.
 
-## Product thesis
+MP-001 bootstraps the monorepo foundation only.
 
-Market Pigeon is **not a Pons screener**.
+## Requirements
 
-Pons V2 is the first integration adapter because it gives us a focused, verifiable entry point into the ecosystem.
+- Node.js 24 LTS (`>=24 <25`; see `.nvmrc`)
+- pnpm 11.27.0 (pinned by `packageManager`)
 
-The long-term product is built around:
+Enable the pinned pnpm version with Corepack:
 
-- **Pigeon Passport** — normalized identity and facts for tokens/protocols/creators
-- **Pigeon X-Ray** — explain where supply, fees, liquidity and value actually flow
-- **Verified Community Reputation** — reviews and reputation tied to verifiable wallet activity
-- later: **Proof of Pigeon** for trader reputation
+```bash
+corepack enable
+corepack install
+```
 
-`$PIGEON` starts as the memecoin/community wedge. Utility is added only when the product reveals a natural, useful mechanism.
+## Install
 
-## MVP v0
+```bash
+pnpm install
+```
 
-First vertical slice:
+## Environment
 
-`Pons V2 -> Robinhood Chain -> indexer -> PostgreSQL -> Pigeon Passport pages`
+1. Copy `.env.example` to `.env`.
+2. Set real values for:
+   - `DATABASE_URL`
+   - `ROBINHOOD_RPC_URL`
+   - `NODE_ENV` (optional; defaults to `development`)
 
-See:
-- `PRODUCT.md`
-- `ROADMAP.md`
-- `AGENTS.md`
-- `docs/product/MVP-V0.md`
-- `tasks/MP-001.md`
+## Run Web App
+
+```bash
+pnpm dev:web
+```
+
+Web routes:
+
+- `/`
+- `/health`
+
+## Run Indexer Skeleton
+
+```bash
+pnpm dev:indexer
+```
+
+The indexer validates env, logs startup, handles `SIGINT`/`SIGTERM`, and exits cleanly.
+
+## All Apps (Turbo)
+
+```bash
+pnpm dev
+```
+
+## Quality Commands
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+```

@@ -1,0 +1,32 @@
+{
+  "name": "market-pigeon",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.27.0",
+  "engines": {
+    "node": ">=24 <25",
+    "pnpm": ">=11 <12"
+  },
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "dev:web": "pnpm --filter @market-pigeon/web dev",
+    "dev:indexer": "pnpm --filter @market-pigeon/indexer dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --check .",
+    "db:generate": "pnpm --filter @market-pigeon/db db:generate"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.3.3",
+    "prettier": "^3.6.2",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.5",
+    "turbo": "^2.5.6",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  }
+}

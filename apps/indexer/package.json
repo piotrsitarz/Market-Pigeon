@@ -1,0 +1,18 @@
+{
+  "name": "@market-pigeon/indexer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/main.ts",
+    "build": "tsup src/main.ts --format esm --dts --out-dir dist --clean",
+    "start": "node --env-file-if-exists=../../.env dist/main.js",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@market-pigeon/chain": "workspace:*",
+    "@market-pigeon/config": "workspace:*"
+  }
+}
