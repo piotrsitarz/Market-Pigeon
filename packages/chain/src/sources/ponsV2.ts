@@ -10,22 +10,24 @@ import {
 
 import { ROBINHOOD_CHAIN_ID } from "../robinhoodChain.js";
 
-// Candidate source: https://github.com/ponsdotdev/pons-labs/blob/main/contractsV2/src/v2/PonsV2LaunchFactory.sol
-// and https://github.com/ponsdotdev/pons-labs/blob/main/contractsV2/src/v2/interfaces/ILaunchpadV2.sol
+// Candidate source: https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/PonsV2LaunchFactory.sol
+// and https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/interfaces/ILaunchpadV2.sol
 // reviewed 2026-09-19. Runtime support:
 // matching factory log, successful factory call, cross-matched record and code.
-// Curve getReserves(): https://github.com/ponsdotdev/pons-labs/blob/main/contractsV2/src/v2/PonsV2BondingCurve.sol
+// Curve getReserves(): https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/PonsV2BondingCurve.sol
 // plus successful runtime call.
-// The upstream anti-snipe source mismatch (#10) precludes a bytecode-exact claim.
+// This is candidate ABI source provenance, not a bytecode-exact deployment match.
+// Exact deployment source and deployment block remain unverified; see upstream #10.
 export const ponsV2Deployment = {
   chainId: ROBINHOOD_CHAIN_ID,
   factory: getAddress("0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"),
   generation: "pons-v2",
   adapterVersion: "mp-002a-1",
+  candidateSourceCommit: "162310fbd1217717e2f5e4cde794d6a11322b469",
   abiProvenance:
-    "ponsdotdev/pons-labs contractsV2/src/v2, reviewed 2026-09-19; live log/call cross-check",
+    "ponsdotdev/pons-labs contractsV2/src/v2 @ 162310fbd1217717e2f5e4cde794d6a11322b469, candidate ABI reviewed 2026-09-19; live log/call cross-check; not a bytecode-exact match",
   deploymentProvenance:
-    "ponsdotdev/pons-labs README factory candidate; live eth_getCode and emitter check",
+    "ponsdotdev/pons-labs README @ 162310fbd1217717e2f5e4cde794d6a11322b469 factory candidate; live eth_getCode and emitter check; exact deployment source and block unverified",
 } as const;
 
 export const ponsV2Event = parseAbi([

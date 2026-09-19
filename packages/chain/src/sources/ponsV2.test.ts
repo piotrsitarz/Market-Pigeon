@@ -1,7 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { decodeEventLog, zeroAddress, type PublicClient } from "viem";
 
-import { assertSameAddress, ponsV2Event, provePonsV2, requiredAddress } from "./ponsV2.js";
+import {
+  assertSameAddress,
+  ponsV2Deployment,
+  ponsV2Event,
+  provePonsV2,
+  requiredAddress,
+} from "./ponsV2.js";
 
 // Live factory log at block 0x403e372, transaction
 // 0x404f86c1628162b3e7a491c84ce945e5c3d429f5a4da48940a2a71636c6fa4c7.
@@ -39,5 +45,35 @@ describe("Pons V2 verification", () => {
     };
     const client = { getChainId: async () => 1, getCode } as unknown as PublicClient;
     await expect(provePonsV2(client)).rejects.toThrow("chain ID mismatch");
+  });
+
+  it("rejects a curve address mismatch through the complete adapter path", async () => {
+    const client = {
+      getChainId: vi.fn().mockResolvedValue(4663),
+      getCode: vi.fn().mockResolvedValue("0x6000"),
+      getBlockNumber: vi.fn().mockResolvedValue(1000n),
+      getLogs: vi.fn().mockResolvedValue([
+        {
+          address: ponsV2Deployment.factory,
+          topics: [...topics],
+          data,
+          blockNumber: 900n,
+          blockHash: `0x${"a".repeat(64)}`,
+          transactionHash: `0x${"b".repeat(64)}`,
+          logIndex: 0,
+        },
+      ]),
+      readContract: vi.fn().mockResolvedValue({
+        exists: true,
+        token: "0x6c6b290c84efe7531b76beac4623dc4a6cfcfa1b",
+        curve: `0x${"1".repeat(40)}`,
+        deployer: "0xe63c2198d78adcb9ba02c1bba35510ae03ac0da3",
+        pairToken: zeroAddress,
+        graduationThreshold: 4_200_000_000_000_000_000n,
+      }),
+    } as unknown as PublicClient;
+
+    await expect(provePonsV2(client)).rejects.toThrow("curve mismatch");
+    expect(client.getCode).toHaveBeenCalledTimes(2);
   });
 });

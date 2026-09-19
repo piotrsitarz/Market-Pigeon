@@ -10,7 +10,7 @@
     "connectivity": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/connectivity.ts",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "pnpm --filter @market-pigeon/chain build && vitest run --passWithNoTests"
   },
   "dependencies": {
     "@market-pigeon/chain": "workspace:*",
