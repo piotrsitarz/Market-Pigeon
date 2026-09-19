@@ -2,7 +2,8 @@
 
 Market Pigeon is a trust and intelligence layer for Robinhood Chain.
 
-MP-001 bootstraps the monorepo foundation only.
+MP-001 established the monorepo foundation. The current delivery target is
+MP-002A: a read-only, chain-first Pons V2 connectivity proof.
 
 ## Requirements
 
@@ -30,6 +31,8 @@ pnpm install
    - `ROBINHOOD_RPC_URL`
    - `NODE_ENV` (optional; defaults to `development`)
 
+Never commit `.env` or print the private RPC URL.
+
 ## Run Web App
 
 ```bash
@@ -47,7 +50,9 @@ Web routes:
 pnpm dev:indexer
 ```
 
-The indexer validates env, logs startup, handles `SIGINT`/`SIGTERM`, and exits cleanly.
+The indexer validates env, logs startup, handles `SIGINT`/`SIGTERM`, and exits
+cleanly. MP-002A will add the first opt-in real-chain connectivity proof; it is
+specified but not implemented by this documentation change.
 
 ## All Apps (Turbo)
 
@@ -63,3 +68,15 @@ pnpm typecheck
 pnpm test
 pnpm build
 ```
+
+## Project documentation
+
+- [`PRODUCT.md`](PRODUCT.md) — product definition and boundaries
+- [`ROADMAP.md`](ROADMAP.md) — delivery sequence
+- [`docs/architecture/README.md`](docs/architecture/README.md) — architecture map
+- [`docs/product/MVP-V0.md`](docs/product/MVP-V0.md) — first product slice
+- [`docs/research/PONS-V1-V2.md`](docs/research/PONS-V1-V2.md) — protocol research
+- [`tasks/MP-002.md`](tasks/MP-002.md) — next implementation task
+
+All on-chain and external data is treated as untrusted application input. See
+ADR-003 before adding a new data source or metadata path.
