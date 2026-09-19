@@ -4,5 +4,6 @@ export {
   ponsV2Event,
   requiredAddress,
   assertSameAddress,
+  ProofFailure,
   type PonsV2Proof,
 } from "./ponsV2.js";

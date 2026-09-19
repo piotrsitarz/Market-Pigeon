@@ -1,4 +1,4 @@
-import { createRobinhoodPublicClient, provePonsV2 } from "@market-pigeon/chain";
+import { createRobinhoodPublicClient, provePonsV2, ProofFailure } from "@market-pigeon/chain";
 
 export function rpcOnlyEnv(input: NodeJS.ProcessEnv): string {
   const value = input.ROBINHOOD_RPC_URL;
@@ -18,35 +18,78 @@ export function formatResult(status: "PASS" | "FAIL", payload: unknown): string 
   )}`;
 }
 
-export function safeFailure(error: unknown): string {
-  if (!(error instanceof Error)) return "connectivity verification failed";
-  // Do not print RPC library errors: they can include URL, request, or headers.
-  const known = [
-    "ROBINHOOD_RPC_URL is required",
-    "ROBINHOOD_RPC_URL must be an HTTP(S) URL",
-    "chain ID mismatch",
-    "chain height below confirmation depth",
-    "factory has no code",
-    "factory had no code at event block",
-    "no TokenLaunched log in bounded search",
-    "log response exceeds bound",
-    "log emitter mismatch",
-    "factory launch does not exist",
-    "graduation threshold mismatch",
-    "token has no code",
-    "curve has no code",
-    "log provenance incomplete",
-    "invalid bounded search options",
-  ];
+type SafeFailure = {
+  code: string;
+  stage: string;
+  retryable: boolean;
+  chainId?: number;
+  factory?: string;
+  blockNumber?: bigint;
+  expectedBlockHash?: string;
+  observedBlockHash?: string;
+};
+
+function safeHash(value: unknown): string | undefined {
+  return typeof value === "string" && /^0x[0-9a-fA-F]{64}$/.test(value)
+    ? value.toLowerCase()
+    : undefined;
+}
+
+export function safeFailure(error: unknown): SafeFailure {
+  if (error instanceof ProofFailure) {
+    const { chainId, factory, blockNumber, expectedBlockHash, observedBlockHash } = error.context;
+    const allowedStages = [
+      "anchor_validation",
+      "event_lookup",
+      "event_block",
+      "event_decode",
+      "factory_state",
+      "curve_state",
+      "state_block",
+    ];
+    return {
+      code: error.code,
+      stage: allowedStages.includes(error.stage) ? error.stage : "verification",
+      retryable:
+        error.code === "EVENT_BLOCK_HASH_MISMATCH" || error.code === "STATE_BLOCK_HASH_CHANGED",
+      ...(chainId === 4663 ? { chainId } : {}),
+      ...(factory && /^0x[0-9a-fA-F]{40}$/.test(factory) ? { factory } : {}),
+      ...(typeof blockNumber === "bigint" && blockNumber >= 0n ? { blockNumber } : {}),
+      ...(safeHash(expectedBlockHash) ? { expectedBlockHash: safeHash(expectedBlockHash) } : {}),
+      ...(safeHash(observedBlockHash) ? { observedBlockHash: safeHash(observedBlockHash) } : {}),
+    };
+  }
+  // Inspect only fixed error names and numeric codes. Provider messages may contain secrets.
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
+    const item = current as { name?: unknown; status?: unknown; code?: unknown; cause?: unknown };
+    if (
+      item.status === 429 ||
+      item.code === 429 ||
+      item.code === -32005 ||
+      item.name === "LimitExceededRpcError"
+    )
+      return { code: "RPC_RATE_LIMITED", stage: "rpc", retryable: true };
+    if (item.name === "TimeoutError" || item.name === "HttpRequestTimeoutError")
+      return { code: "RPC_TIMEOUT", stage: "rpc", retryable: true };
+    if (typeof item.name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(item.name))
+      return { code: "ABI_DECODE_FAILED", stage: "contract_read", retryable: false };
+    current = item.cause;
+  }
   if (
-    known.includes(error.message) ||
-    /^(event|factory|curve) (token|curve|deployer|pair token) (mismatch|is not a nonzero address)$/.test(
-      error.message,
-    ) ||
-    /^(token|curve|deployer|pair token|curve token|curve pair token) mismatch$/.test(error.message)
+    error instanceof Error &&
+    (error.message === "ROBINHOOD_RPC_URL is required" ||
+      error.message === "ROBINHOOD_RPC_URL must be an HTTP(S) URL")
   )
-    return error.message;
-  return "RPC call, decoding, or contract read failed";
+    return { code: "CONFIG_INVALID", stage: "configuration", retryable: false };
+  if (
+    error instanceof Error &&
+    /^(chain ID mismatch|factory has no code|token has no code|curve has no code|.* mismatch)$/.test(
+      error.message,
+    )
+  )
+    return { code: "CONTRACT_STATE_MISMATCH", stage: "verification", retryable: false };
+  return { code: "RPC_REQUEST_FAILED", stage: "rpc", retryable: true };
 }
 
 async function main(): Promise<void> {
@@ -55,7 +98,7 @@ async function main(): Promise<void> {
     const proof = await provePonsV2(client);
     console.log(formatResult("PASS", proof));
   } catch (error) {
-    console.error(formatResult("FAIL", { reason: safeFailure(error) }));
+    console.error(formatResult("FAIL", safeFailure(error)));
     process.exitCode = 1;
   }
 }
