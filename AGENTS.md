@@ -20,9 +20,11 @@ The target product is:
 
 ## MVP principle
 
-Build the smallest real vertical slice using Pons V2, while keeping core domain models source-agnostic.
+Build the smallest real vertical slice using Pons V2, while keeping core domain
+models source-agnostic.
 
-Every protocol-specific implementation belongs behind a source/adapter boundary.
+Every protocol-specific implementation belongs behind a source/adapter
+boundary.
 
 ## Engineering principles
 
@@ -37,12 +39,44 @@ Every protocol-specific implementation belongs behind a source/adapter boundary.
 - All chain ingestion must be idempotent and restart-safe.
 - Separate objective on-chain facts from subjective community opinions.
 - Never invent a single unexplained "safety score".
-- Do not add Redis, microservices or custom smart contracts unless a concrete requirement justifies them.
+- Do not add Redis, microservices or custom smart contracts unless a concrete
+  requirement justifies them.
 - Do not add token utility merely to manufacture demand for `$PIGEON`.
+
+## Untrusted on-chain data
+
+All on-chain data and externally retrieved token data is untrusted application
+input. Protocol-authoritative does not mean application-trusted.
+
+Always:
+
+- identify assets by `(chainId, tokenAddress)`;
+- validate chain ID, deployment address, bytecode, log emitter, decoding, and
+  required cross-contract relationships;
+- use minimal ABI fragments verified for the configured live deployment;
+- treat deployed bytecode, emitted logs, and verified read-only calls as the
+  primary evidence of what is running when source or documentation conflicts;
+- preserve deployment, block, transaction, log, finality, ABI, and derivation
+  provenance;
+- bound ranges, input sizes, retries, concurrency, and resource consumption;
+- fail closed on required verification mismatches;
+- follow `docs/architecture/ADR-003-UNTRUSTED-ONCHAIN-DATA.md`.
+
+Never:
+
+- identify a token by name, symbol, logo, or slug;
+- guess an ABI or assume a documented method exists on the deployment;
+- render chain or metadata strings as HTML;
+- automatically fetch arbitrary on-chain URLs from a privileged server;
+- interpolate untrusted values into SQL, shell commands, paths, or dynamic
+  imports;
+- log credentials or private RPC URLs;
+- propagate malicious attribution automatically across related wallets.
 
 ## Product boundaries
 
 Not part of this repository:
+
 - trading education
 - quizzes
 - strategy courses
@@ -54,9 +88,14 @@ Those may become a separate product/repository later.
 
 1. Read `PRODUCT.md`.
 2. Read `ROADMAP.md`.
-3. Read relevant ADR/product docs.
-4. Read the issue in `tasks/`.
+3. Read relevant ADR/product/research docs.
+4. Read the task in `tasks/`.
 5. State architectural deviations before implementing them.
 6. Implement the smallest complete slice.
 7. Run lint, typecheck, tests and build.
 8. Update documentation when a decision changes.
+
+## Documentation reporting
+
+Every Markdown, ADR, task, Skill, or repository-instruction change must be
+reported with the exact path, change type, what changed, and why.

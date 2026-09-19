@@ -1,52 +1,94 @@
 # Market Pigeon — Roadmap
 
-Status: APPROVED FOR FIRST SPRINT
-Updated: 2026-09-10
+Status: APPROVED FOR FIRST PRODUCT SLICE
+Updated: 2026-09-19
 
 Two tracks run in parallel but at different speeds.
 
 # Track A — Product
 
 ## P0 — Master / Architecture
+
 Status: COMPLETE ENOUGH TO START
 
 Decisions:
+
 - chain-wide product architecture
-- Pons V2 = first adapter
+- Pons V2 = first adapter; Pons V1 = separate historical adapter
 - Pigeon Passport + X-Ray + Verified Community Reputation = target
 - Next.js + TypeScript
 - viem
 - Prisma + PostgreSQL
 - no required Docker
 - low-cost/free infrastructure during development
+- on-chain and external data are untrusted input
+- live deployment evidence takes precedence for runtime facts
 
 ## P1 — MVP v0: Pigeon Passport foundation
+
 Status: NEXT
 
-Build:
-`Pons V2 -> indexer -> PostgreSQL -> token directory -> Passport token page -> creator history`
+Target product flow:
 
-Goal:
-prove that Market Pigeon can continuously transform raw Robinhood Chain protocol data into understandable, normalized token intelligence.
+```text
+Pons V2 -> indexer -> PostgreSQL -> token directory -> Passport token page -> creator history
+```
+
+Goal: prove that Market Pigeon can continuously transform raw Robinhood Chain
+protocol data into understandable, normalized token intelligence.
+
+### MP-002A — Pons V2 connectivity proof
+
+Status: NEXT IMPLEMENTATION
+
+- provider-agnostic `viem` JSON-RPC client;
+- verify chain ID `4663` and Pons V2 factory bytecode;
+- decode one real `TokenLaunched` event;
+- cross-check factory state and token/curve bytecode;
+- read one verified curve reserve interface;
+- deterministic, redacted PASS/FAIL output.
+
+MP-002A is chain-first and read-only. It excludes persistence, UI, metadata URL
+fetching, snipe-tax or launch quoting, signing, trading, and transactions. The
+known upstream source/documentation drift does not authorize guessing an ABI.
+
+### MP-002B — Pons V1 historical adapter
+
+Planned after MP-002A. V1 coverage is valuable for origin and deployer history,
+but it must use its own V3 lifecycle semantics and must not block the first V2
+proof.
+
+### Later P1 slices
+
+- normalized lifecycle persistence;
+- minimal continuous indexer and checkpoints;
+- token directory and Passport page;
+- creator history;
+- safely bounded metadata only after a dedicated security review.
 
 Not in P1:
+
 - reviews
 - Pigeon Score
 - custom contracts
 - `$PIGEON` utility
 - full charts/trade history
+- transaction submission or trading
 
 ## P2 — Multi-source Passport
-Add source adapter(s) based on ecosystem importance.
 
-Candidates are not precommitted. Select using ecosystem research:
+Add source adapter(s) based on ecosystem importance. Candidates are not
+precommitted. Select them using `tasks/MP-R-001-ROBINHOOD-SOURCE-DISCOVERY.md`.
+
+Possible categories:
+
 - other launchpads
 - Uniswap pools
 - canonical Robinhood Stock Token registry
 - relevant protocol registries
 
 ## P3 — Pigeon X-Ray
-Start with the highest-value explainability primitives:
+
 - supply classification
 - known protocol wallets/contracts
 - fee/value-flow visualization
@@ -54,6 +96,7 @@ Start with the highest-value explainability primitives:
 - effective holder concentration
 
 ## P4 — Verified Community Reputation
+
 - wallet authentication
 - structured review model
 - prove whether reviewer interacted/held/traded
@@ -62,16 +105,12 @@ Start with the highest-value explainability primitives:
 - sybil/spam controls
 
 ## P5 — Reputation graph
-Connect:
-- token
-- creator
-- deployer
-- reviewer
-- wallet
-- protocol/source
-- related launches
+
+Connect token, creator, deployer, reviewer, wallet, protocol/source, and related
+launches without treating graph proximity as proof of ownership or wrongdoing.
 
 ## P6 — Proof of Pigeon
+
 - verified trading source
 - normalization
 - public trader profile
@@ -81,15 +120,18 @@ Connect:
 # Track B — `$PIGEON` Launch
 
 ## L0 — Observe and prepare
+
 Status: NOW, LOW INTENSITY
 
-- monitor Pons V2 launch-gate/audit changes
-- monitor launch mechanics
+- monitor Pons V2 launch gate and audit changes
+- monitor launch mechanics and economics
 - collect branding/tokenomics hypotheses
 - do not request whitelist yet
 
 ## L1 — Brand / Launch package
-Start when MVP has visible direction:
+
+Start when the MVP has visible direction:
+
 - identity
 - domain
 - X
@@ -97,20 +139,23 @@ Start when MVP has visible direction:
 - canonical messaging
 
 ## L2 — Contact Pons
-Trigger:
-- Market Pigeon has a working demonstrable Pigeon Passport/MVP
-- product direction is unlikely to change materially
 
-Then contact Pons about:
-- integration
-- `$PIGEON`
-- V2 launch access/whitelist if still required
-- relevant ecosystem collaboration
+Trigger:
+
+- Market Pigeon has a working demonstrable Passport/X-Ray slice;
+- product direction is unlikely to change materially;
+- launch access or collaboration has a concrete purpose.
+
+Then contact Pons about integration, `$PIGEON`, V2 access if still required,
+and relevant ecosystem collaboration. Earlier contact is limited to confirming
+a deployed ABI or obtaining testnet access.
 
 ## L3 — Tokenomics / utility
+
 Decide only after learning from Product Track and ecosystem usage.
 
 ## L4 — Launch
+
 - final Pons access check
 - current audit/security review
 - current economics/config
@@ -123,14 +168,16 @@ Decide only after learning from Product Track and ecosystem usage.
 Robinhood Chain changes quickly.
 
 Daily:
+
 - scan new protocols/tools/APIs/launchpads/infrastructure
 - scan official Robinhood Chain developer changes
 - scan Pons changes
 - note relevant new utility/value-capture patterns
 
-Do NOT automatically change scope.
+Do not automatically change scope.
 
 Weekly:
+
 - triage findings
-- compare against current roadmap
-- promote only high-value opportunities into product research/ADRs
+- compare against the current roadmap
+- promote only high-value opportunities into product research, tasks, or ADRs
