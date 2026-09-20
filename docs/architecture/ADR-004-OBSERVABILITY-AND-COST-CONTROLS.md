@@ -266,6 +266,22 @@ its checkpoint.
 
 ## Quarantine and checkpoint progress
 
+Before disposition, the source-ingress gate requires a valid block number,
+block hash, transaction hash, and log index for every returned log. Coordinates
+must be well-formed, fall inside the requested confirmed range, and be
+internally consistent. Identical duplicate identities may be deduplicated only
+when their complete bounded log contents agree; conflicting duplicates are a
+provider-response failure.
+
+An item that fails this gate has no safe `rawLogEvidenceId`. It must not be
+quarantined, assigned synthetic coordinates, persisted as raw evidence, or
+advanced past. Return stable `RPC_LOG_PROVENANCE_INCOMPLETE`, preserve only
+bounded sanitized run diagnostics, retry the provider within existing budgets,
+and leave facts, dispositions, anchors, and checkpoint unchanged. Exhausted
+retry requires explicit provider/operator recovery. This failure is distinct
+from a poison event, which has complete immutable provenance but fails later
+decoding or protocol validation.
+
 A finite processed range is complete only when every source item in its
 contiguous prefix has one durable disposition for the stream's complete
 processing identity:
