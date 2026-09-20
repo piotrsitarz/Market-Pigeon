@@ -164,9 +164,11 @@ recorded until reconciliation confirms their status.
 
 If reservation or required re-reservation fails, emit
 `RPC_BUDGET_EXHAUSTED` and send nothing. Tests must cover concurrent near-limit
-admission, billing-window boundaries, and transport refusal after
-`dispatchBy`. Fallback providers use their own provider/account ledger while
-also sharing the global project ledger and the run's total-attempt budget.
+admission, independent rollover of either the global or provider window while
+the other remains unchanged, ambiguous dual-window attribution, and transport
+refusal after `dispatchBy`. Fallback providers use their own provider/account
+ledger while also sharing the global project ledger and the run's total-attempt
+budget.
 
 ## RPC response-size enforcement
 
