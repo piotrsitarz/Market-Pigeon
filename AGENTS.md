@@ -90,12 +90,18 @@ Always:
   identity; never let backfill update the live cursor;
 - advance only the highest contiguous durably committed block, with single-writer
   or compare-and-swap protection per checkpoint stream;
-- keep backfill and live ingestion as distinct modes with separate budgets;
+- require every fact, anchor, and checkpoint mutation to participate in
+  deployment-level canonicality coordination; ordinary writes use a shared lock
+  or epoch CAS, while reconciliation uses an exclusive lock and epoch change;
+- abort stale writers before mutation when their canonicality epoch changed;
+- keep backfill and live ingestion as distinct modes with separate run budgets;
 - retain bounded canonical block-hash anchors, enforce a maximum reorg lookback,
   and fail closed before mutation when no common ancestor is found;
 - use a bounded circuit breaker and bounded provider fallback;
-- aggregate provider usage and alert before the daily RPC budget is exhausted;
-- hard-stop before exceeding a configured cost or request budget;
+- reserve shared provider/account budget atomically before every RPC request
+  across all runs, modes, retries, and fallbacks;
+- count committed plus reserved usage for alerts and hard-stop before exceeding a
+  configured cost or request budget;
 - follow `docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`.
 
 Never:
@@ -103,6 +109,10 @@ Never:
 - retry deterministic ABI, contract-state, address, or source-verification
   failures;
 - rotate providers indefinitely or reset the total attempt budget on fallback;
+- send an RPC request before its shared budget reservation succeeds;
+- release an uncertain reservation when the provider may have accepted or billed
+  the request;
+- commit facts, anchors, or checkpoints using a stale canonicality epoch;
 - store one database row for every RPC call or duplicate the log stream in
   PostgreSQL;
 - log raw provider payloads, credentials, API keys, or full private RPC URLs.
