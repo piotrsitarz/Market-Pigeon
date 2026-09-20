@@ -187,8 +187,8 @@ stream identifier. The live cursor uses a reserved live identifier. Each
 backfill stream identifier is derived deterministically from its source
 deployment, explicit finite range, and policy version; those parameters cannot
 change after creation. It may update only its own checkpoint and must never
-read, reset, or advance the live cursor. A checkpoint is the highest contiguous block durably
-processed, not merely the highest block observed.
+read, reset, or advance the live cursor. A checkpoint is the highest contiguous block
+durably processed, not merely the highest block observed.
 
 Only one writer may advance a checkpoint stream at a time. Use a database lock,
 lease, or compare-and-swap so overlapping executions cannot reorder progress.
