@@ -71,6 +71,12 @@ version, ABI fragment provenance and verification status, confirmation/finality
 policy version, canonical block evidence, and derivation method/version with
 links to the source facts.
 
+Raw log evidence uses immutable identity
+`(chainId, blockHash, transactionHash, logIndex)`. Canonical/orphaned status is
+mutable reconciliation state, not part of that evidence identity. Protocol-level
+uniqueness is enforced separately so a re-included transaction can retain both
+its old orphaned evidence and new canonical evidence.
+
 PostgreSQL must not store one row per RPC attempt merely to duplicate logs, raw
 RPC bodies by default, credentials, or unlimited stack traces.
 
@@ -141,9 +147,10 @@ budgets, and checkpoint streams.
 
 Checkpoint identity includes source deployment, ingestion mode, and an immutable
 stream identifier. The live cursor uses a reserved live identifier. Each
-backfill stream is permanently bound to one explicit finite range and policy
-version; it may update only its own checkpoint and must never read, reset, or
-advance the live cursor. A checkpoint is the highest contiguous block durably
+backfill stream identifier is derived deterministically from its source
+deployment, explicit finite range, and policy version; those parameters cannot
+change after creation. It may update only its own checkpoint and must never
+read, reset, or advance the live cursor. A checkpoint is the highest contiguous block durably
 processed, not merely the highest block observed.
 
 Only one writer may advance a checkpoint stream at a time. Use a database lock,
@@ -166,10 +173,14 @@ repeatedly rescan completed ranges.
 
 Retain canonical block-hash anchors at configured intervals across a maximum
 reorg lookback window. Anchor spacing and retention must guarantee that the
-complete configured window remains searchable.
+complete configured window remains searchable. Retention must not evict an
+incomplete stream's current checkpoint anchor or the anchors it needs for that
+window.
 
-Before changing canonical facts or advancing any checkpoint, compare retained
-anchors with the provider and search backward only within that maximum window.
+When a prior checkpoint exists, compare its retained anchors with the provider
+before changing canonical facts or advancing it, and search backward only within
+that maximum window. A new stream with no prior checkpoint establishes its first
+anchors in the same transaction as its first durable facts and checkpoint.
 
 If a common canonical ancestor is found, acquire a source/deployment
 reconciliation lock. In one transaction:
