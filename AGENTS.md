@@ -66,7 +66,14 @@ Always:
   deployment and adapter provenance;
 - bound ranges, input sizes, retries, concurrency, quarantine volume, and
   resource consumption;
-- atomically quarantine bounded evidence for an isolated malformed event before
+- validate complete immutable log provenance before constructing raw evidence:
+  block number, block hash, transaction hash, and log index must be present,
+  well-formed, and consistent with the requested confirmed range;
+- treat missing, invalid, or conflicting required log provenance as a bounded
+  provider-response failure; never quarantine it, invent an identity, or advance
+  the checkpoint;
+- atomically quarantine bounded evidence for an isolated malformed event that
+  already has complete immutable provenance before
   advancing past it; never let one poison event block the stream forever;
 - fail the run without advancing on deployment-wide source-verification
   mismatches;
