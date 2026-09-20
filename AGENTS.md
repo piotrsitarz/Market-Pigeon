@@ -94,8 +94,17 @@ Always:
 - distinguish retryable provider failures from deterministic contract,
   validation, ABI, or configuration failures;
 - apply a maximum request count, runtime, concurrency, retry count, log range,
-  response size, and total attempt budget per run;
-- use exponential backoff with jitter and honor valid `Retry-After` guidance;
+  compressed-wire bytes, decoded response bytes, and total attempt budget per
+  run;
+- enforce bounded connect, time-to-first-byte, idle-read, and total request
+  timeouts; abort every in-flight request at the earlier request or run deadline;
+- disable HTTP content encoding by default; if compression is explicitly enabled,
+  stream-decompress under separate wire and decoded-byte caps before buffering or
+  JSON parsing;
+- atomically reserve a per-run attempt slot before every initial, retry, and
+  fallback dispatch; outstanding reservations count toward the run limit;
+- use exponential backoff with jitter and honor valid `Retry-After` guidance
+  only when the delay and another bounded attempt fit within the run deadline;
 - key checkpoints by source deployment, ingestion mode, and immutable
   processing identity that includes deployment-descriptor, adapter, ABI,
   verification/finality-policy, and normalization/derivation-schema versions;
@@ -118,8 +127,8 @@ Always:
 - retain bounded canonical block-hash anchors, enforce a maximum reorg lookback,
   and fail closed before mutation when no common ancestor is found;
 - use a bounded circuit breaker and bounded provider fallback;
-- reserve shared provider/account budget atomically before every RPC request
-  across all runs, modes, retries, and fallbacks;
+- atomically admit each RPC dispatch across the per-run attempt counter, global
+  project budget, and provider/account budget; partial admission must roll back;
 - bind each reservation to both the global project budget window and the
   provider billing window, persist both window identities and boundaries, use
   the earlier safe dispatch deadline, and revalidate both immediately before the
@@ -136,7 +145,8 @@ Never:
 - retry deterministic ABI, contract-state, address, or source-verification
   failures;
 - rotate providers indefinitely or reset the total attempt budget on fallback;
-- send an RPC request before its shared budget reservation succeeds;
+- send an RPC request before its run-attempt and shared-budget reservations
+  succeed;
 - release an uncertain reservation when the provider may have accepted or billed
   the request;
 - commit facts, anchors, or checkpoints using a stale canonicality epoch;
