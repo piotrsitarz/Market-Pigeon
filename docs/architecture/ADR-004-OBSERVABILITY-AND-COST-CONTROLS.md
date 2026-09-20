@@ -118,7 +118,9 @@ or application process.
 
 Before every request dispatch, including retries and fallback attempts, the
 caller must atomically create an idempotent reservation using a database
-transaction, row lock, or compare-and-swap. The reservation succeeds only when:
+transaction, row lock, or compare-and-swap. Each reservation stores the provider
+billing-window identity, start/end, and a `dispatchBy` deadline before a
+configured rollover safety margin. The reservation succeeds only when:
 
 `committed usage + outstanding reservations + conservative request cost <= hard limit`
 
@@ -127,21 +129,34 @@ provider has method-specific credit costs, the estimator and its version are
 stored with the reservation. If a safe upper bound cannot be calculated,
 unattended execution must use a stricter request-count budget or remain disabled.
 
-The reservation transaction commits before network I/O; no database lock is
-held while waiting for the provider. After a response, atomically reconcile the
-reservation to the authoritative or conservatively estimated billed cost and
-release only a proven-unused difference. Finalized reservations are compacted
+Immediately before network dispatch, atomically revalidate that the reservation
+is undispatched, unexpired, and belongs to the provider's current billing window.
+No request may start within the rollover safety margin, which must cover the
+configured connection timeout and maximum clock skew.
+
+If the window changed or `dispatchBy` expired before any bytes were sent,
+atomically cancel the unused reservation and reserve against the new current
+window. Do not dispatch unless the replacement succeeds. Mark the reservation
+as dispatched before network I/O, commit that state, and hold no database lock
+while waiting for the provider.
+
+After a response, atomically reconcile the reservation to the authoritative or
+conservatively estimated billed cost and release only a proven-unused
+difference. Finalized reservations are compacted
 into aggregate counters and removed after bounded retention, so PostgreSQL does
 not become permanent per-request telemetry.
 
-A timeout, disconnect, process crash, or ambiguous provider outcome must not
-automatically refund a reservation that may have been billed. Only bounded
+A timeout, disconnect, process crash, billing-window rollover after dispatch, or
+ambiguous provider outcome must not automatically refund a reservation that may
+have been billed. Only bounded
 outstanding or ambiguous reservations remain individually recorded until
 reconciliation confirms their status.
 
-If reservation fails, emit stable code `RPC_BUDGET_EXHAUSTED` and do not send
-the request. Concurrency tests must prove that two workers near the limit cannot
-both reserve the same remaining allowance. Fallback providers use their own
+If reservation or required re-reservation fails, emit stable code
+`RPC_BUDGET_EXHAUSTED` and do not send the request. Concurrency tests must prove
+that two workers near the limit cannot both reserve the same remaining
+allowance. Boundary tests must prove a reservation from the closing window
+cannot authorize dispatch in the next window. Fallback providers use their own
 provider/account ledger while still sharing the run's total-attempt budget.
 
 ## RPC response-size enforcement
