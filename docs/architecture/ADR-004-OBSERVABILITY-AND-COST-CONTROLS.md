@@ -177,6 +177,35 @@ mismatch failures without a new deployment or adapter decision.
 Backoff must be capped. Exhausted retries, an open circuit, or an exhausted
 budget ends the run with a stable failure status and preserves its checkpoint.
 
+## Quarantine and checkpoint progress
+
+A finite processed range is complete only when every source item in its
+contiguous prefix has one durable disposition:
+
+- a verified normalized fact was committed; or
+- bounded failure evidence was committed to quarantine.
+
+An isolated malformed event or token-specific state mismatch must not poison the
+stream forever. Persist an idempotent quarantine record and checkpoint progress
+in the same transaction. If either write fails, neither is committed. A rerun
+must find the existing disposition rather than create a duplicate.
+
+Quarantine identity includes immutable source-log identity and adapter version.
+The record stores only bounded evidence: stable code and stage, source
+deployment and ABI provenance, canonical block/log coordinates, payload hash,
+bounded diagnostic fields, and resolution/replay status. It must not contain an
+unbounded event, provider body, or arbitrary error text.
+
+Quarantine count, bytes per record, total bytes per run, and retention are
+bounded. Exhausting a quarantine limit stops at the last committed checkpoint;
+it does not silently discard evidence or skip input.
+
+Deployment-wide verification failures—such as wrong chain, missing factory
+code, unsupported deployment generation, or a required factory interface
+mismatch—fail closed for the run and do not become per-event quarantine entries.
+Transient provider failures follow bounded retry policy and are not
+misclassified as malformed chain data.
+
 ## Backfill and live modes
 
 Backfill and live ingestion have separate schedules, concurrency, log ranges,
