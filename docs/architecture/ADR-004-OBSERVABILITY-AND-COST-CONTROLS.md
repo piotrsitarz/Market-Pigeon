@@ -59,7 +59,8 @@ PostgreSQL may retain:
 - ingestion run summaries;
 - mode- and stream-scoped source checkpoints plus bounded retained canonical
   block-hash anchors;
-- quarantined events with bounded diagnostic provenance;
+- versioned quarantine dispositions with bounded diagnostic provenance and
+  complete processing identity;
 - detected reorg and reconciliation records;
 - an atomic provider-budget ledger with bounded outstanding reservations and
   aggregated usage by billing window;
@@ -77,6 +78,21 @@ Raw log evidence uses immutable identity
 mutable reconciliation state, not part of that evidence identity. Protocol-level
 uniqueness is enforced separately so a re-included transaction can retain both
 its old orphaned evidence and new canonical evidence.
+
+Processing identity is an immutable version record containing every semantic
+component defined below. It has a stable identifier derived with a versioned,
+canonical, collision-resistant encoding, while the complete component values
+remain stored as provenance rather than relying on the digest alone.
+
+Every processing outcome or disposition is uniquely keyed by
+`(rawLogEvidenceId, processingIdentityId)`. Within one processing identity an
+item has exactly one durable disposition: verified normalized output or
+quarantine. The same raw evidence may have separate outcomes under newer
+processing identities. Canonical assets and immutable raw evidence are shared
+across versions, but normalized observations, derived projections, and
+quarantine dispositions must not overwrite or silently reuse results created
+under incompatible semantics. Any current/superseded designation is explicit,
+auditable state and never deletes historical outcomes.
 
 PostgreSQL must not store one row per RPC attempt merely to duplicate logs, raw
 RPC bodies by default, credentials, or unlimited stack traces.
@@ -206,7 +222,8 @@ budget ends the run with a stable failure status and preserves its checkpoint.
 ## Quarantine and checkpoint progress
 
 A finite processed range is complete only when every source item in its
-contiguous prefix has one durable disposition:
+contiguous prefix has one durable disposition for the stream's complete
+processing identity:
 
 - a verified normalized fact was committed; or
 - bounded failure evidence was committed to quarantine.
@@ -215,14 +232,19 @@ An isolated malformed event or token-specific state mismatch must not poison the
 stream forever. Persist an idempotent quarantine record and checkpoint progress
 in the same transaction. A block-level checkpoint advances only after every
 matching log in that block has a durable disposition. If any write fails, the
-transaction is rolled back. A rerun must find existing dispositions rather than
-create duplicates.
+transaction is rolled back. A rerun under the same processing identity must
+find its existing disposition rather than create a duplicate.
 
-Quarantine identity includes immutable source-log identity and adapter version.
-The record stores only bounded evidence: stable code and stage, source
-deployment and ABI provenance, canonical block/log coordinates, payload hash,
-bounded diagnostic fields, and resolution/replay status. It must not contain an
-unbounded event, provider body, or arbitrary error text.
+Quarantine uniqueness is
+`(rawLogEvidenceId, processingIdentityId)`, using the same immutable processing
+identity as the checkpoint stream and normalized outcome. The record stores the
+processing-identity reference and complete provenance plus only bounded
+evidence: stable code and stage, source deployment and ABI provenance, canonical
+block/log coordinates, payload hash, bounded diagnostic fields, and
+resolution/replay status. A replay under a different processing identity creates
+a distinct disposition and cannot collide with or reuse the old quarantine. The
+record must not contain an unbounded event, provider body, or arbitrary error
+text.
 
 Quarantine count, bytes per record, total bytes per run, and retention are
 bounded. Exhausting a quarantine limit stops at the last committed checkpoint;
@@ -259,8 +281,10 @@ lease, or compare-and-swap so overlapping executions cannot reorder progress.
 This stream-level guard is necessary but not sufficient: every transaction that
 mutates facts, anchors, or checkpoints must also participate in the
 deployment-level canonicality protocol described below. Overlapping backfill
-and live streams may converge on the same globally unique canonical facts, but
-their cursors remain independent.
+and live streams may share canonical assets and immutable raw evidence. Their
+normalized outcomes and dispositions converge only when their complete
+processing identities match; otherwise they remain separately versioned. Their
+cursors always remain independent.
 
 Backfill commits its normalized facts and checkpoint only after the
 corresponding finite-range work is durable. Resuming with any range or processing
@@ -269,7 +293,8 @@ identity component that does not exactly match the stored stream fails closed as
 
 A semantics-changing deployment, adapter, ABI, verification/finality, or
 normalization/derivation version creates a new stream identity. It must not reuse
-progress or quarantine dispositions from the previous semantics. An explicit
+progress, normalized outcomes, derived projections, or quarantine dispositions
+from the previous semantics. An explicit
 checkpoint migration is allowed only when separately reviewed, recorded with
 provenance, and proven semantically compatible; otherwise perform a bounded
 replay into the new stream while retaining the old stream for audit.
