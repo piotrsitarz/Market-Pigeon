@@ -300,9 +300,20 @@ provenance, and proven semantically compatible; otherwise perform a bounded
 replay into the new stream while retaining the old stream for audit.
 
 Live ingestion starts from its own versioned durable checkpoint and applies the
-configured confirmation policy. Changing its processing identity requires a
-reviewed handover and bounded replay boundary before the new live stream may
-advance.
+configured confirmation policy. Exactly one live processing identity may be
+active per source deployment, enforced by a database uniqueness constraint or
+equivalent atomic invariant. A replacement live stream progresses through
+`preparing -> replaying -> active`; the prior stream becomes `retired`.
+
+Changing the live processing identity requires a reviewed handover and a
+canonical bounded replay through an explicit cutover block. After replay is
+durable, one transaction under deployment-level canonicality coordination
+verifies the expected epoch and both stream generations, retires the old live
+stream, activates the replacement, and advances a monotonically increasing live
+activation generation. Every live mutation must compare-and-swap both the
+canonicality epoch and active live stream/generation. A superseded writer fails
+before mutation as `LIVE_STREAM_SUPERSEDED`. No database lock is held during
+the replay's RPC calls.
 
 Neither mode may silently scan from genesis, skip an uncommitted gap, or
 repeatedly rescan completed ranges.
