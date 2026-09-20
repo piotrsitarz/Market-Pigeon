@@ -69,9 +69,9 @@ Status: NEXT IMPLEMENTATION
 
 ### MP-002B — Pons V1 historical adapter
 
-Planned after MP-002A. V1 coverage is valuable for origin and deployer history,
-but it must use its own V3 lifecycle semantics and must not block the first V2
-proof.
+Planned after the persistent Pons V2 foundation. V1 coverage is valuable for
+origin and deployer history, but it must use its own V3 lifecycle semantics and
+must not delay the first durable V2 product slice.
 
 ### Later P1 slices
 
