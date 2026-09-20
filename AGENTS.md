@@ -102,6 +102,9 @@ Always:
 - treat every semantics-changing version update as a new stream or an explicit
   reviewed migration with bounded replay; never silently reuse an incompatible
   checkpoint or let backfill update the live cursor;
+- key every normalized outcome and quarantine disposition by immutable raw
+  evidence plus the complete processing identity; share canonical assets and raw
+  evidence across versions, but never overwrite or reuse incompatible outcomes;
 - advance only the highest contiguous durably committed block, with single-writer
   or compare-and-swap protection per checkpoint stream;
 - require every fact, anchor, and checkpoint mutation to participate in
