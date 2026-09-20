@@ -8,7 +8,7 @@ and security decisions are recorded in the ADR files in this directory.
 - [`ADR-001-STACK.md`](ADR-001-STACK.md) — initial technical stack
 - [`ADR-002-SOURCE-ADAPTERS.md`](ADR-002-SOURCE-ADAPTERS.md) — chain-wide source adapters
 - [`ADR-003-UNTRUSTED-ONCHAIN-DATA.md`](ADR-003-UNTRUSTED-ONCHAIN-DATA.md) — trust boundary and data safety
-- [`ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`](ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md) — diagnostics, retry policy, and infrastructure budgets
+- [`ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`](ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md) — staged diagnostics, reliability, and cost controls
 
 ## Chain source boundary
 
@@ -58,15 +58,20 @@ MP-002A implements the verified read path:
 Robinhood RPC -> Pons V2 deployment verification -> event/state cross-check -> PASS/FAIL
 ```
 
-The next boundary is MP-003:
+The next boundary is MP-003A:
 
 ```text
-bounded backfill/live runs -> verified adapter facts -> checkpointed persistence
+finite manual backfill -> verified adapter facts -> atomic persistence -> checkpoint
 ```
 
-Operational logs and metrics diagnose runs; PostgreSQL stores durable facts,
-checkpoints, run summaries, quarantined evidence, reorg records, and aggregated
-provider usage. It does not duplicate every log line or RPC response.
+MP-003A is one worker and one provider with hard per-run limits. It detects a
+canonicality mismatch and stops; it does not run continuously or repair reorgs.
+MP-003B adds reviewed single-worker live ingestion and bounded reorg recovery.
+MP-003C adds production concurrency, fallback, compression, and shared budgets.
+
+Operational logs and aggregate metrics diagnose runs; PostgreSQL stores durable
+facts, checkpoints, run summaries, and bounded quarantine evidence. It does not
+duplicate every log line or RPC response.
 
 Metadata fetching, UI, signing, quoting, and trading remain separate later
 boundaries with their own acceptance and security requirements.

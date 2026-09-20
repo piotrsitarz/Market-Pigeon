@@ -92,74 +92,71 @@ Never:
 
 ## Operational reliability and cost control
 
-Continuous ingestion must be observable, bounded, and cost-aware.
+Ingestion safeguards are staged. Apply the universal invariants below and the
+controls required by the active task. Do not add dormant distributed execution
+paths from a later stage to an earlier implementation.
 
 Always:
 
-- emit structured, sanitized logs with stable error codes, stage, retryability,
-  adapter version, run ID, chain, and bounded block-range context;
-- distinguish retryable provider failures from deterministic contract,
-  validation, ABI, or configuration failures;
-- apply a maximum request count, runtime, concurrency, retry count, log range,
-  compressed-wire bytes, decoded response bytes, and total attempt budget per
-  run;
-- enforce bounded connect, time-to-first-byte, idle-read, and total request
-  timeouts; abort every in-flight request at the earlier request or run deadline;
-- disable HTTP content encoding by default; if compression is explicitly enabled,
-  stream-decompress under separate wire and decoded-byte caps before buffering or
-  JSON parsing;
-- atomically reserve a per-run attempt slot before every initial, retry, and
-  fallback dispatch; outstanding reservations count toward the run limit;
-- use exponential backoff with jitter and honor valid `Retry-After` guidance
-  only when the delay and another bounded attempt fit within the run deadline;
-- key checkpoints by source deployment, ingestion mode, and immutable
-  processing identity that includes deployment-descriptor, adapter, ABI,
-  verification/finality-policy, and normalization/derivation-schema versions;
-- treat every semantics-changing version update as a new stream or an explicit
-  reviewed migration with bounded replay; never silently reuse an incompatible
-  checkpoint or let backfill update the live cursor;
-- allow exactly one active live processing identity per source deployment;
-  perform version handover atomically after bounded replay and reject commits
-  from superseded live writers;
-- key every normalized outcome and quarantine disposition by immutable raw
-  evidence plus the complete processing identity; share canonical assets and raw
-  evidence across versions, but never overwrite or reuse incompatible outcomes;
-- advance only the highest contiguous durably committed block, with single-writer
-  or compare-and-swap protection per checkpoint stream;
-- require every fact, anchor, and checkpoint mutation to participate in
-  deployment-level canonicality coordination; ordinary writes use a shared lock
-  or epoch CAS, while reconciliation uses an exclusive lock and epoch change;
-- abort stale writers before mutation when their canonicality epoch changed;
-- keep backfill and live ingestion as distinct modes with separate run budgets;
-- retain bounded canonical block-hash anchors, enforce a maximum reorg lookback,
-  and fail closed before mutation when no common ancestor is found;
-- use a bounded circuit breaker and bounded provider fallback;
-- atomically admit each RPC dispatch across the per-run attempt counter, global
-  project budget, and provider/account budget; partial admission must roll back;
-- bind each reservation to both the global project budget window and the
-  provider billing window, persist both window identities and boundaries, use
-  the earlier safe dispatch deadline, and revalidate both immediately before the
-  first request byte;
-- reserve every request against both the global project budget and the
-  provider/account budget; if attribution may fall in either adjacent window in
-  either scope, reserve both windows until attribution is reconciled;
-- count committed plus reserved usage for alerts and hard-stop before exceeding a
-  configured cost or request budget;
+- emit structured, sanitized logs with stable error code, stage, retryability,
+  run ID, chain, source/deployment, adapter/processing identity, sanitized
+  provider alias, and bounded range context where applicable;
+- distinguish transient provider failures from deterministic configuration,
+  deployment, ABI, contract-state, validation, and canonicality failures;
+- give every run explicit work bounds and hard request/attempt, runtime,
+  response-size, retry, log-range, and quarantine limits;
+- actively abort every in-flight request at the earlier of its request
+  completion deadline or run deadline;
+- keep retries, backoff, and `Retry-After` inside the original run limits;
+- validate complete immutable log provenance before creating raw evidence;
+- key checkpoints by source deployment, ingestion mode, immutable processing
+  identity, and finite range where the task requires one;
+- advance only the highest contiguous durably committed block and protect each
+  checkpoint stream with the task's single-writer or compare-and-swap rule;
+- key normalized outcomes and quarantine dispositions by immutable raw evidence
+  plus complete processing identity;
 - follow `docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`.
+
+Stage gates:
+
+- MP-003A is a manually started finite backfill with one worker, one provider,
+  identity encoding, per-run limits, and detection-only canonicality handling.
+  It has no live scheduler, fallback, compression, automatic reorg repair, or
+  shared daily billing ledger.
+- MP-003B may add single-worker live ingestion only with an isolated live
+  cursor, persistent daily cap/alerts, circuit breaking, and reviewed bounded
+  reorg behavior.
+- MP-003C may add concurrency, provider fallback, compression, multi-scope
+  shared budgets, and processing-version handover only with their atomic and
+  load-tested coordination controls.
+
+When automatic reorg reconciliation is enabled, one transaction must update the
+reorg record, raw-evidence canonical/orphaned state, normalized outcomes/facts,
+quarantine dispositions, canonical anchors, and all affected checkpoints. A
+partial rewind is forbidden.
+
+When shared billing-window admission is enabled, `dispatchBy` is only the latest
+safe time to write the first request byte. It is checked immediately before
+dispatch and is never an in-flight abort deadline. After dispatch, the request
+uses a separate completion deadline bounded by the run deadline and request
+total timeout.
 
 Never:
 
-- retry deterministic ABI, contract-state, address, or source-verification
-  failures;
-- rotate providers indefinitely or reset the total attempt budget on fallback;
-- send an RPC request before its run-attempt and shared-budget reservations
-  succeed;
-- release an uncertain reservation when the provider may have accepted or billed
-  the request;
-- commit facts, anchors, or checkpoints using a stale canonicality epoch;
+- retry deterministic ABI, contract-state, address, source-verification, or
+  canonicality failures as transport failures;
+- rotate providers indefinitely or reset request, attempt, or cost counters on
+  retry/fallback;
+- enable unattended continuous indexing without a persistent daily cap, alerts,
+  and hard stop;
+- release a cost reservation when the provider may have accepted or billed the
+  request;
+- commit facts or checkpoints after losing the active stream claim or required
+  canonicality guard;
 - store one database row for every RPC call or duplicate the log stream in
   PostgreSQL;
-- log raw provider payloads, credentials, API keys, or full private RPC URLs.
+- log raw provider payloads, credentials, API keys, or complete private RPC
+  URLs.
 
 ## Product boundaries
 

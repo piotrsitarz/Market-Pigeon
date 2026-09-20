@@ -7,478 +7,279 @@ Decision type: Reliability, operations, and infrastructure cost
 
 ## Context
 
-MP-002A proved a bounded read-only Pons V2 verification path. A persistent
-indexer introduces a different risk profile: unattended retries, repeated block
-scans, provider outages, reorgs, large log responses, noisy diagnostics, and
-uncontrolled RPC or storage cost.
+MP-002A proved a bounded, read-only Pons V2 verification path. Persistence adds
+restart, duplicate-processing, provider-failure, reorg, and cost risks. Those
+risks grow again when the indexer becomes continuous, concurrent, or able to
+switch providers.
 
-A chain indexer must be diagnosable without exposing credentials or persisting
-an unbounded copy of every provider response. It must also stop predictably
-before a coding error or provider failure produces an infinite loop or an
-unexpected bill.
+The first persistent slice must be safe without pretending to be the final
+production indexer. Requiring every future distributed-systems control in the
+first backfill would add code paths that MP-003A cannot exercise or validate.
+Conversely, postponing all limits until production would permit loops, hangs,
+unbounded responses, and unexpected provider cost.
 
 ## Decision
 
-Every ingestion run is bounded, observable, restart-safe, and cost-aware.
-
-The indexer must emit structured sanitized diagnostics, retain durable
-operational state, expose aggregate metrics, and enforce hard execution and RPC
-budgets. Retry policy is driven by stable failure codes and explicit
-retryability rather than arbitrary exception text.
-
-## Structured diagnostics
-
-Each run and material failure should include, where applicable:
-
-- timestamp and run ID;
-- environment and indexer version;
-- source, deployment generation, and adapter version;
-- chain ID and sanitized provider alias;
-- mode: `backfill`, `live`, or `verification`;
-- stage and stable error code;
-- retryable flag and attempt number;
-- bounded block range and checkpoint;
-- request count, duration, and result count;
-- transaction/log identity or block hash when needed for diagnosis.
-
-Logs must not contain API keys, credentials, complete private RPC URLs, raw
-unbounded provider payloads, arbitrary metadata bodies, or unsanitized error
-messages.
-
-Log volume, payload size, frequency, and retention must be bounded.
-
-## Metrics and durable operational state
-
-Metrics are aggregate operational signals, not a second event database.
-Examples include request count, latency, error count by stable code, retries,
-blocks processed, logs decoded, checkpoint lag, reorg count, provider
-availability, and estimated daily usage.
-
-PostgreSQL may retain:
-
-- ingestion run summaries;
-- mode- and stream-scoped source checkpoints plus bounded retained canonical
-  block-hash anchors;
-- versioned quarantine dispositions with bounded diagnostic provenance and
-  complete processing identity;
-- detected reorg and reconciliation records;
-- an atomic provider-budget ledger with bounded outstanding reservations and
-  aggregated usage by billing window;
-- normalized protocol facts with deployment, ABI, adapter,
-  finality/confirmation, and derivation provenance.
-
-Every normalized or projected fact must remain auditable after adapter, ABI, or
-confirmation-policy changes. Persist the deployment/generation, adapter
-version, ABI fragment provenance and verification status, confirmation/finality
-policy version, canonical block evidence, and derivation method/version with
-links to the source facts.
-
-Raw log evidence uses immutable identity
-`(chainId, blockHash, transactionHash, logIndex)`. Canonical/orphaned status is
-mutable reconciliation state, not part of that evidence identity. Protocol-level
-uniqueness is enforced separately so a re-included transaction can retain both
-its old orphaned evidence and new canonical evidence.
-
-Processing identity is an immutable version record containing every semantic
-component defined below. It has a stable identifier derived with a versioned,
-canonical, collision-resistant encoding, while the complete component values
-remain stored as provenance rather than relying on the digest alone.
-
-Every processing outcome or disposition is uniquely keyed by
-`(rawLogEvidenceId, processingIdentityId)`. Within one processing identity an
-item has exactly one durable disposition: verified normalized output or
-quarantine. The same raw evidence may have separate outcomes under newer
-processing identities. Canonical assets and immutable raw evidence are shared
-across versions, but normalized observations, derived projections, and
-quarantine dispositions must not overwrite or silently reuse results created
-under incompatible semantics. Any current/superseded designation is explicit,
-auditable state and never deletes historical outcomes.
-
-PostgreSQL must not store one row per RPC attempt merely to duplicate logs, raw
-RPC bodies by default, credentials, or unlimited stack traces.
-
-## Execution and cost budgets
-
-Before unattended continuous indexing, configuration must enforce:
-
-- maximum RPC requests per run;
-- maximum wall-clock duration per run with active cancellation at its deadline;
-- bounded connect, time-to-first-byte, idle-read, and total request timeouts;
-- concurrency limit;
-- maximum retries per operation;
-- exponential backoff with jitter;
-- valid `Retry-After` handling;
-- a provider circuit breaker;
-- restart-safe checkpoints keyed by source deployment, mode, and immutable
-  stream identity;
-- separate backfill and live modes with isolated cursor state;
-- maximum `eth_getLogs` block range and response count;
-- separate maximum compressed-wire and decoded RPC response bytes enforced
-  incrementally before complete buffering or JSON parsing;
-- daily RPC request or credit budget;
-- alerts at 50%, 75%, and 90% of the configured daily budget;
-- a hard stop before the configured budget is exceeded;
-- log size, rate, and retention limits;
-- bounded provider fallback;
-- one total attempt budget shared across concurrent workers, retries, and all
-  fallback providers;
-- one atomic dispatch admission that reserves a per-run attempt slot and both
-  shared cost budgets before network I/O;
-- maximum reorg lookback depth, anchor spacing, and anchor retention.
-
-A provider switch must not reset the total attempt or cost budget.
-
-## Request deadlines and per-run attempt admission
-
-Every run persists one absolute run deadline for coordination and uses a
-monotonic remaining-time calculation inside each process. Every request receives
-bounded connect, time-to-first-byte, idle-read, and total timeouts. Its effective
-abort deadline is the earliest of the run deadline, request total-timeout
-deadline, and any earlier budget `dispatchBy` constraint. Reaching the run
-deadline actively aborts all in-flight transports, response streams, and
-decompressors; it is not merely checked before the next request.
-
-A timeout after any request bytes may have been sent is an ambiguous provider
-outcome and retains its conservative cost reservation. `RUN_DEADLINE_EXCEEDED`
-ends the current run without retry. `RPC_TIMEOUT` may be retryable only when
-the retry, backoff, and complete bounded request fit inside the remaining run
-budget. A `Retry-After` value that does not fit ends the run or operation
-without sleeping past its deadline.
-
-Before each initial request, retry, or fallback attempt, atomically reserve one
-slot from the shared per-run attempt counter. Concurrent workers calculate
-admission from consumed plus outstanding slots. The same database transaction
-must reserve the run slot, global-project budget, and provider/account budget
-using one documented lock order; any failed scope rolls back the entire
-admission and sends nothing. An unused pre-dispatch slot may be released
-atomically. Once dispatch may have occurred, the slot becomes consumed and is
-never refunded. Finalized counters are aggregated; no permanent row per RPC
-attempt is required.
-
-Tests must cover concurrent workers racing for the final run slot, an in-flight
-stall aborted by the run deadline, each request-timeout phase, and
-`Retry-After` exceeding the remaining run budget.
-
-## Shared RPC budget reservation
-
-The hard daily limit is shared infrastructure state, not a per-process counter.
-Admission has two scopes: a global Market Pigeon budget window and the provider
-billing account or API credential alias plus its explicit billing window. A
-request must reserve both atomically. Provider-specific credits are not silently
-treated as comparable across providers; the global budget uses a configured
-request or monetary ceiling with a conservative versioned estimator.
-
-Before every request dispatch, including retries and fallback attempts, create
-an idempotent admission using the single transaction described above. It
-reserves the per-run attempt slot and both budget scopes; the global-project
-and provider billing-window identities, starts, and ends; and one `dispatchBy`
-deadline derived from the earlier safe deadline across both scopes after their
-configured rollover margins. Admission succeeds only when both scopes satisfy:
-
-`committed usage + outstanding reservations + conservative request cost <= hard limit`
-
-Alerts and admission decisions use committed plus reserved usage. If a safe
-upper cost bound cannot be calculated, unattended execution must use a stricter
-request-count budget or remain disabled.
-
-Immediately before network dispatch, atomically authorize only a reservation
-that is undispatched, unexpired, and belongs to both the current global-project
-window and the current provider billing window. Revalidate both persisted window
-identities and boundaries in the same admission transaction. The transport
-receives the immutable `dispatchBy` deadline and must refuse to write the first
-request byte after it. Each safety margin covers the maximum total request
-timeout, clock skew, and bounded attribution delay for its scope.
-
-If either window changed or `dispatchBy` expired before any bytes were sent,
-atomically cancel the unused reservation and reserve both scopes against their
-new current windows. Do not dispatch unless the complete replacement succeeds.
-Mark the reservation as possibly dispatched before network I/O, commit that
-state, and hold no database lock while waiting for the provider. If execution
-resumes after `dispatchBy`, the transport sends nothing and the unused
-reservation is reconciled before retrying.
-
-If attribution rules cannot prove which adjacent window receives a
-boundary-crossing charge in either budget scope, reserve the conservative cost
-in both adjacent windows for that scope before dispatch and release the unused
-side only after attribution is known. Global and provider windows may roll over
-at different times; validating one never substitutes for validating the other.
-
-After a response, atomically reconcile billed or conservatively estimated cost
-and release only a proven-unused difference. Finalized reservations are
-compacted into aggregate counters and removed after bounded retention.
-
-A timeout, disconnect, process crash, rollover after possible dispatch, or
-ambiguous provider outcome must not refund a reservation that may have been
-billed. Only bounded outstanding or ambiguous reservations remain individually
-recorded until reconciliation confirms their status.
-
-If reservation or required re-reservation fails, emit
-`RPC_BUDGET_EXHAUSTED` and send nothing. Tests must cover concurrent near-limit
-admission, independent rollover of either the global or provider window while
-the other remains unchanged, ambiguous dual-window attribution, and transport
-refusal after `dispatchBy`. Fallback providers use their own provider/account
-ledger while also sharing the global project ledger and the run's total-attempt
-budget.
-
-## RPC response-size enforcement
-
-A post-parse item-count check is insufficient because memory can already be
-exhausted while downloading, buffering, or deserializing one response.
-
-MP-003A sends `Accept-Encoding: identity` and rejects any non-identity
-`Content-Encoding` as `RPC_CONTENT_ENCODING_UNSUPPORTED` before decoding.
-It never trusts `Content-Length` as enforcement and counts streamed wire bytes,
-including chunked responses.
-
-A future transport may enable gzip or Brotli only with incremental
-decompression. It must enforce a compressed-wire cap and independently count
-decoded bytes as they are produced, aborting before the decoded body is fully
-allocated, buffered, or parsed. Crossing either cap returns
-`RPC_RESPONSE_TOO_LARGE`.
-
-In both modes the transport must:
-
-- abort the request, response stream, and decoder;
-- emit only the stable bounded failure code;
-- record only bounded sanitized metadata;
-- never log or persist the rejected response body;
-- leave facts and checkpoints unchanged.
-
-Repeating the same oversized request is non-retryable. A bounded
-`eth_getLogs` operation may create a new attempt with a deterministically
-smaller range, but it remains subject to the original run, request, time, and
-total-attempt budgets.
-
-## Retry classification
-
-Retry only failures classified as transient, such as bounded timeouts, rate
-limits, temporary transport failures, and explicitly retryable canonicality
-changes.
-
-Do not retry deterministic configuration, chain ID, ABI decoding, contract
-revert, missing interface, invalid address, provenance, or contract-state
-mismatch failures without a new deployment or adapter decision.
-
-Backoff must be capped by the remaining run deadline. Exhausted retries, an
-open circuit, an exhausted attempt/cost budget, or insufficient time for the
-next complete attempt ends the run with a stable failure status and preserves
-its checkpoint.
-
-## Quarantine and checkpoint progress
-
-Before disposition, the source-ingress gate requires a valid block number,
-block hash, transaction hash, and log index for every returned log. Coordinates
-must be well-formed, fall inside the requested confirmed range, and be
-internally consistent. Identical duplicate identities may be deduplicated only
-when their complete bounded log contents agree; conflicting duplicates are a
-provider-response failure.
-
-An item that fails this gate has no safe `rawLogEvidenceId`. It must not be
-quarantined, assigned synthetic coordinates, persisted as raw evidence, or
-advanced past. Return stable `RPC_LOG_PROVENANCE_INCOMPLETE`, preserve only
-bounded sanitized run diagnostics, retry the provider within existing budgets,
-and leave facts, dispositions, anchors, and checkpoint unchanged. Exhausted
-retry requires explicit provider/operator recovery. This failure is distinct
-from a poison event, which has complete immutable provenance but fails later
-decoding or protocol validation.
-
-A finite processed range is complete only when every source item in its
-contiguous prefix has one durable disposition for the stream's complete
-processing identity:
-
-- a verified normalized fact was committed; or
-- bounded failure evidence was committed to quarantine.
-
-An isolated malformed event or token-specific state mismatch must not poison the
-stream forever. Persist an idempotent quarantine record and checkpoint progress
-in the same transaction. A block-level checkpoint advances only after every
-matching log in that block has a durable disposition. If any write fails, the
-transaction is rolled back. A rerun under the same processing identity must
-find its existing disposition rather than create a duplicate.
-
-Quarantine uniqueness is
-`(rawLogEvidenceId, processingIdentityId)`, using the same immutable processing
-identity as the checkpoint stream and normalized outcome. The record stores the
-processing-identity reference and complete provenance plus only bounded
-evidence: stable code and stage, source deployment and ABI provenance, canonical
-block/log coordinates, payload hash, bounded diagnostic fields, and
-resolution/replay status. A replay under a different processing identity creates
-a distinct disposition and cannot collide with or reuse the old quarantine. The
-record must not contain an unbounded event, provider body, or arbitrary error
-text.
-
-Quarantine count, bytes per record, total bytes per run, and retention are
-bounded. Exhausting a quarantine limit stops at the last committed checkpoint;
-it does not silently discard evidence or skip input.
-
-Deployment-wide verification failures—such as wrong chain, missing factory
-code, unsupported deployment generation, or a required factory interface
-mismatch—fail closed for the run and do not become per-event quarantine entries.
-Transient provider failures follow bounded retry policy and are not
-misclassified as malformed chain data.
-
-## Backfill and live modes
-
-Backfill and live ingestion have separate schedules, concurrency, log ranges,
-budgets, and checkpoint streams.
-
-Checkpoint identity includes source deployment, ingestion mode, and an immutable
-processing identity. The processing identity pins every semantic input that can
-change persistence or disposition: deployment-descriptor/runtime-fingerprint
-version, adapter version, ABI fragment-set identity/version, source-verification
-and confirmation/finality policy versions, and normalization/derivation schema
-version.
-
-The live stream has a reserved live role, but its concrete identity includes the
-complete processing identity. Each backfill stream identifier is derived
-deterministically from that same processing identity plus its explicit finite
-range. Those parameters cannot change after creation. A backfill may update only
-its own checkpoint and must never read, reset, or advance a live cursor. A
-checkpoint is the highest contiguous block durably processed, not merely the
-highest block observed.
-
-Only one writer may advance a checkpoint stream at a time. Use a database lock,
-lease, or compare-and-swap so overlapping executions cannot reorder progress.
-This stream-level guard is necessary but not sufficient: every transaction that
-mutates facts, anchors, or checkpoints must also participate in the
-deployment-level canonicality protocol described below. Overlapping backfill
-and live streams may share canonical assets and immutable raw evidence. Their
-normalized outcomes and dispositions converge only when their complete
-processing identities match; otherwise they remain separately versioned. Their
-cursors always remain independent.
-
-Backfill commits its normalized facts and checkpoint only after the
-corresponding finite-range work is durable. Resuming with any range or processing
-identity component that does not exactly match the stored stream fails closed as
-`CHECKPOINT_STREAM_MISMATCH`.
-
-A semantics-changing deployment, adapter, ABI, verification/finality, or
-normalization/derivation version creates a new stream identity. It must not reuse
-progress, normalized outcomes, derived projections, or quarantine dispositions
-from the previous semantics. An explicit
-checkpoint migration is allowed only when separately reviewed, recorded with
-provenance, and proven semantically compatible; otherwise perform a bounded
-replay into the new stream while retaining the old stream for audit.
-
-Live ingestion starts from its own versioned durable checkpoint and applies the
-configured confirmation policy. Exactly one live processing identity may be
-active per source deployment, enforced by a database uniqueness constraint or
-equivalent atomic invariant. A replacement live stream progresses through
-`preparing -> replaying -> active`; the prior stream becomes `retired`.
-
-Changing the live processing identity requires a reviewed handover and a
-canonical bounded replay through an explicit cutover block. After replay is
-durable, one transaction under deployment-level canonicality coordination
-verifies the expected epoch and both stream generations, retires the old live
-stream, activates the replacement, and advances a monotonically increasing live
-activation generation. Every live mutation must compare-and-swap both the
-canonicality epoch and active live stream/generation. A superseded writer fails
-before mutation as `LIVE_STREAM_SUPERSEDED`. No database lock is held during
-the replay's RPC calls.
-
-Neither mode may silently scan from genesis, skip an uncommitted gap, or
-repeatedly rescan completed ranges.
-
-## Bounded reorg reconciliation
-
-Each source deployment stores a monotonically increasing canonicality epoch.
-An ingestion operation snapshots that epoch before chain verification. Its
-mutation transaction must then acquire the deployment's shared canonicality
-lock or perform an equivalent compare-and-swap requiring both the expected
-epoch and expected stream version.
-
-Reconciliation acquires the deployment's exclusive canonicality lock and
-changes the epoch in the same transaction as orphaning facts, replacing anchors,
-and rewinding affected checkpoints. A writer validated against an older epoch
-must fail as `CANONICALITY_EPOCH_CHANGED` before any mutation and restart from
-its committed stream checkpoint within the original run and attempt budgets.
-No ordinary ingestion path may bypass this deployment-level coordination.
-
-No database lock is held during RPC calls. Mutation transactions always acquire
-the deployment canonicality guard before the stream checkpoint guard; all
-writers and reconciliation use this lock order to avoid deadlocks.
-
-If an ordinary writer acquired the shared lock first, reconciliation waits for
-that transaction and subsequently includes its writes in the atomic rewind. If
-reconciliation acquired the exclusive lock first, stale writers unblock only
-after the epoch changed and therefore fail their epoch check.
-
-Retain canonical block-hash anchors at configured intervals across a maximum
-reorg lookback window. Anchor spacing and retention must guarantee that the
-complete configured window remains searchable. Retention must not evict an
-incomplete stream's current checkpoint anchor or the anchors it needs for that
-window.
-
-When a prior checkpoint exists, compare its retained anchors with the provider
-before changing canonical facts or advancing it, and search backward only within
-that maximum window. A new stream with no prior checkpoint establishes its first
-anchors in the same transaction as its first durable facts and checkpoint.
-
-If a common canonical ancestor is found, acquire a source/deployment
-reconciliation lock. In one transaction:
-
-- record the reorg and common ancestor;
-- mark canonical facts and quarantined log dispositions above the ancestor as
-  orphaned;
-- rewind every affected checkpoint above the ancestor;
-- replace affected anchors only with newly verified canonical evidence.
-
-If no common ancestor exists within the retained window, stop with stable code
-`REORG_ANCESTOR_NOT_FOUND`. This outcome is non-retryable without explicit
-operator recovery and must leave facts, anchors, and checkpoints unchanged.
-Reconciliation must be deterministic and idempotent.
-
-## Alerts
-
-Alert on conditions that require action rather than every failed request.
-Initial alert categories include:
-
-- repeated run failure;
-- growing checkpoint lag;
-- circuit breaker open;
-- daily budget thresholds;
-- unexpected reorg depth;
-- quarantine growth;
-- source-verification mismatch;
-- no progress despite successful RPC responses.
-
-Alert destinations are selected when deployment infrastructure is chosen.
+Chain ingestion is delivered in explicit maturity stages. Universal safety
+invariants apply immediately; stage-specific controls become mandatory only
+when the corresponding capability is enabled.
+
+| Stage | Capability | Required boundary |
+| --- | --- | --- |
+| MP-003A | Manually started, finite Pons V2 backfill | One worker, one provider, hard per-run limits, durable checkpoint, no automatic reorg repair |
+| MP-003B | Single-worker live ingestion | Separate live cursor, persistent daily cap, scheduling/circuit breaking, automatic bounded reorg reconciliation |
+| MP-003C | Production scale | Concurrent workers, provider fallback, shared multi-scope budgets, compression, and version handover |
+
+A task must identify its stage. Implementations must not enable a later-stage
+capability merely because this ADR describes its future safety contract.
+
+## Universal invariants
+
+Every stage must:
+
+- treat provider and chain data as untrusted input under ADR-003;
+- use explicit work bounds and hard request, attempt, runtime, response-size,
+  retry, log-range, and quarantine limits appropriate to that stage;
+- give every in-flight request an active completion deadline no later than the
+  request or run deadline;
+- retry only explicitly transient failures and keep every retry inside the same
+  run limits;
+- emit structured, sanitized diagnostics with stable codes and bounded fields;
+- preserve immutable source provenance and lossless integer values;
+- write idempotently and advance a checkpoint only after the contiguous work is
+  durably committed;
+- fail closed on deployment, ABI, source-verification, or canonicality mismatch;
+- avoid storing secrets, complete private RPC URLs, arbitrary provider bodies,
+  or one telemetry row per request.
+
+No stage may reset a counter on retry, silently learn a new deployment
+fingerprint, guess an ABI, or turn a deterministic validation failure into an
+unbounded provider retry.
+
+## Diagnostics and durable state
+
+Each run and material failure records, where applicable:
+
+- timestamp, run ID, environment, and indexer version;
+- source deployment, generation, adapter version, and processing identity;
+- chain ID and a sanitized provider alias;
+- mode and bounded block range;
+- stage, stable error code, retryable flag, and attempt number;
+- checkpoint, block/transaction/log identity, duration, and aggregate counts.
+
+Free-form provider error text must be normalized or omitted. Logs have explicit
+size, rate, and retention limits.
+
+PostgreSQL may retain source deployments, immutable processing identities,
+ingestion runs, checkpoints, bounded canonical block evidence, raw log evidence,
+versioned outcomes, bounded quarantine dispositions, and normalized protocol
+facts. Later stages may add reorg records and aggregated provider-budget state.
+Metrics are aggregates; they do not duplicate the event store or raw RPC bodies.
+
+Raw log evidence is identified by
+`(chainId, blockHash, transactionHash, logIndex)`. Its canonical/orphaned status
+is mutable state, not part of the identity. A re-included transaction can
+therefore retain old orphaned evidence and new canonical evidence.
+
+A processing identity stores every semantic input that can change persistence
+or disposition: deployment-descriptor/runtime-fingerprint version, adapter
+version, ABI fragment-set identity/version, verification/finality policy
+version, and normalization/derivation schema version. Outcomes and quarantine
+dispositions are unique on `(rawLogEvidenceId, processingIdentityId)`.
+Semantics-changing versions create a new stream unless a separately reviewed,
+proven-compatible migration is recorded.
+
+## MP-003A — bounded backfill
+
+### Runtime profile
+
+MP-003A is an operator-invoked command with an explicit finite
+`fromBlock`/`toBlock` range. It has exactly one worker, one configured provider,
+and one active writer per checkpoint stream. It has no scheduler, live polling,
+provider fallback, response compression, or unattended restart loop.
+
+The command uses `Accept-Encoding: identity`. Any non-identity content encoding
+fails before decompression or JSON parsing. Streamed wire bytes are counted
+without trusting `Content-Length`, and the transport aborts before buffering a
+body above the configured limit.
+
+MP-003A uses hard per-run request, attempt, runtime, retry, response-count,
+response-byte, log-range, and quarantine limits. These limits are sufficient for
+a finite manual run; shared daily billing ledgers and threshold alerts are
+required before unattended execution, not in MP-003A.
+
+### Request deadlines and attempts
+
+Before each network attempt, the single worker checks and consumes one slot from
+the run's total-attempt counter. An initial call, retry, or deterministically
+smaller replacement range is a new attempt. No request is sent after the run
+attempt or request limit is exhausted.
+
+After dispatch starts, the request completion deadline is:
+
+`min(runDeadline, requestStartedAt + requestTotalTimeout)`
+
+Reaching that deadline actively aborts the transport and response stream.
+`RUN_DEADLINE_EXCEEDED` ends the run. A transient timeout or valid
+`Retry-After` is retryable only when the bounded delay and a complete next
+attempt fit before `runDeadline`.
+
+MP-003A has no budget-window `dispatchBy` value. That value belongs to the
+multi-window admission protocol in MP-003C.
+
+### Single-writer persistence
+
+Before RPC work, a run atomically claims its checkpoint stream with a database
+lease or equivalent compare-and-swap using database time. No database
+transaction or row lock is held during network I/O. Every mutation transaction
+must prove that the same run still owns an unexpired claim; losing the claim
+stops the run before mutation.
+
+For each bounded batch, one transaction commits:
+
+- immutable raw evidence for every accepted log;
+- exactly one processing outcome per raw-evidence/processing-identity pair;
+- verified normalized facts or a bounded quarantine disposition;
+- canonical block evidence required by the checkpoint;
+- the highest contiguous fully processed block.
+
+If any part fails, the batch and checkpoint roll back together. The checkpoint
+cannot advance past a matching log without a durable outcome.
+
+Before constructing raw evidence, every `eth_getLogs` item must have a
+well-formed, in-range block number, block hash, transaction hash, and log index.
+Missing or conflicting provenance is a provider-response failure named
+`RPC_LOG_PROVENANCE_INCOMPLETE`; it creates no evidence, quarantine, fact, or
+checkpoint progress. Only an isolated invalid event with complete immutable
+provenance can be quarantined.
+
+### Canonicality boundary
+
+MP-003A detects canonicality changes but does not repair them automatically.
+At run start or resume it revalidates the stored checkpoint block hash. For each
+batch it revalidates the canonical hashes for the batch end and every block that
+contains a matching log immediately before commit. A mismatch returns
+`CANONICALITY_MISMATCH`, records a bounded incident/run failure, blocks further
+progress for that stream, and commits none of the current batch.
+
+Automatic orphaning, rewinding, and replay are deliberately deferred. Operator
+recovery must use a separately reviewed tool or a new bounded stream. MP-003A
+data is not eligible for unattended live/public canonical projection after a
+stream is blocked.
+
+## MP-003B — single-worker live ingestion
+
+MP-003B requires a separate task and review before live polling is enabled. It
+must add:
+
+- a live checkpoint isolated from every backfill checkpoint;
+- a single active live writer and explicit confirmation/finality policy;
+- a bounded scheduler, provider circuit breaker, restart policy, and persistent
+  single-provider daily cap with alerts and hard stop;
+- bounded lag and shutdown behavior;
+- reviewed automatic reorg reconciliation or an explicit detection-only service
+  state that cannot publish stale canonical projections.
+
+If automatic reconciliation is enabled, one database transaction must record
+the reorg and common ancestor, mark affected raw evidence canonical/orphaned,
+mark affected normalized outcomes/facts and quarantine dispositions orphaned,
+replace canonical anchors, and rewind every affected checkpoint. The operation
+must be deterministic and idempotent. If no ancestor exists inside the retained
+lookback, it fails closed without partial mutation.
+
+## MP-003C — production scale
+
+MP-003C requires a separate task, threat/operations review, and load tests before
+enabling concurrent workers, provider fallback, response compression, or shared
+account budgets.
+
+### Atomic dispatch admission
+
+Every initial request, retry, and fallback attempt must atomically reserve a
+per-run attempt slot, global project allowance, and provider/account allowance
+before network I/O. Admission counts committed plus outstanding usage, uses one
+documented lock order, and rolls back all scopes on partial failure. An uncertain
+reservation is not released when the provider may have accepted or billed the
+request. Fallback never resets an attempt or cost counter.
+
+Global and provider billing windows may roll over independently. Reservations
+persist both identities and boundaries and are revalidated immediately before
+the first request byte. Ambiguous boundary attribution reserves every applicable
+window until reconciled.
+
+`dispatchBy` is the latest safe **start** time. The transport checks it
+immediately before writing the first byte and refuses a late start. It is not an
+in-flight abort deadline. Once dispatch begins, the request uses a separately
+named completion deadline:
+
+`min(runDeadline, requestStartedAt + requestTotalTimeout)`
+
+Rollover safety margins must cover the full request timeout, clock skew, and
+bounded attribution delay, or the request must conservatively reserve adjacent
+windows.
+
+### Compression and concurrency
+
+Compression may be enabled only with independent streamed wire-byte and
+decoded-byte caps enforced before complete allocation or JSON parsing.
+Concurrent workers must use atomic stream claims/checkpoint CAS, shared attempt
+admission, and coordinated canonicality reconciliation. Processing-identity
+handover requires bounded replay and an atomic cutover that rejects superseded
+writers before mutation.
+
+## Failure classification
+
+At minimum distinguish:
+
+- configuration and wrong-chain failures;
+- deployment/source verification and ABI/contract-state failures;
+- incomplete provider provenance;
+- rate limits, timeouts, and transient transport failures;
+- response-size or content-encoding failures;
+- run/attempt/budget exhaustion;
+- checkpoint/processing-identity mismatch;
+- canonicality mismatch and later-stage reorg failure;
+- isolated poison-event quarantine.
+
+Retryability is explicit per code. Wrapped exceptions do not change a
+deterministic contract or decoding failure into a retryable transport failure.
 
 ## Consequences
 
 ### Positive
 
-- provider failures and adapter mismatches remain distinguishable;
-- runaway retries and scans stop before exceeding configured budgets;
-- checkpoints make restarts predictable and limit duplicate work;
-- operators can diagnose failures without exposing secrets;
-- PostgreSQL remains focused on durable product and run state.
+- MP-003A remains small enough to implement and test end to end.
+- Every run is bounded even before production billing infrastructure exists.
+- Live and distributed behavior cannot be enabled without its missing controls.
+- `dispatchBy`, request completion, and reorg mutation have unambiguous roles.
 
 ### Negative
 
-- persistent ingestion requires additional state, metrics, and configuration;
-- budget enforcement may intentionally pause ingestion;
-- thresholds require tuning from measured provider behavior;
-- observability infrastructure adds maintenance and storage cost.
+- MP-003A is not a production or continuously serving indexer.
+- Automatic reorg recovery, shared daily budgets, fallback, and compression
+  require later reviewed work.
+- Some schema/versioning work is required before the first persisted launch.
 
 ## Rejected alternatives
 
-### Store every log and RPC response in PostgreSQL
+### Implement all production controls in MP-003A
 
-Rejected because it duplicates operational telemetry, increases cost, and may
-persist secrets or adversarial payloads.
+Rejected because dormant concurrency, fallback, live, and multi-window billing
+paths cannot be meaningfully exercised by a one-worker finite backfill and make
+the first slice harder to reason about.
 
-### Retry every error
+### Defer all limits until production
 
-Rejected because deterministic ABI, contract, and validation failures cannot be
-fixed by repetition and can create loops and cost spikes.
+Rejected because a manual backfill can still hang, loop, allocate an oversized
+response, or consume unexpected RPC capacity.
 
-### Unlimited provider failover
+### Treat `dispatchBy` as a request abort deadline
 
-Rejected because cycling providers can multiply cost while hiding a broken
-adapter or deployment assumption.
+Rejected because a request authorized just before the safe start boundary would
+be aborted immediately after dispatch and could create ambiguous billed retries.
 
-### Add limits only after production traffic
+### Rewind checkpoints without orphaning raw evidence
 
-Rejected because the persistent indexer is an unattended cost-producing system;
-budgets and hard stops are prerequisites, not later optimizations.
+Rejected because old and re-included evidence could both remain marked
+canonical. Automatic reconciliation must update raw evidence and every derived
+state atomically.
