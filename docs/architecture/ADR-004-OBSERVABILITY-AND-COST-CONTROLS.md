@@ -112,52 +112,58 @@ A provider switch must not reset the total attempt or cost budget.
 ## Shared RPC budget reservation
 
 The hard daily limit is shared infrastructure state, not a per-process counter.
-Its key identifies the provider billing account or API credential alias and the
-provider's explicit billing window; it is not scoped only to one adapter, mode,
-or application process.
+Admission has two scopes: a global Market Pigeon budget window and the provider
+billing account or API credential alias plus its explicit billing window. A
+request must reserve both atomically. Provider-specific credits are not silently
+treated as comparable across providers; the global budget uses a configured
+request or monetary ceiling with a conservative versioned estimator.
 
-Before every request dispatch, including retries and fallback attempts, the
-caller must atomically create an idempotent reservation using a database
-transaction, row lock, or compare-and-swap. Each reservation stores the provider
+Before every request dispatch, including retries and fallback attempts, create
+an idempotent reservation using a database transaction, row lock, or
+compare-and-swap. Each reservation stores both budget scopes, provider
 billing-window identity, start/end, and a `dispatchBy` deadline before a
-configured rollover safety margin. The reservation succeeds only when:
+configured rollover safety margin. Admission succeeds only when both scopes
+satisfy:
 
 `committed usage + outstanding reservations + conservative request cost <= hard limit`
 
-Alerts and admission decisions use committed plus reserved usage. When a
-provider has method-specific credit costs, the estimator and its version are
-stored with the reservation. If a safe upper bound cannot be calculated,
-unattended execution must use a stricter request-count budget or remain disabled.
+Alerts and admission decisions use committed plus reserved usage. If a safe
+upper cost bound cannot be calculated, unattended execution must use a stricter
+request-count budget or remain disabled.
 
-Immediately before network dispatch, atomically revalidate that the reservation
-is undispatched, unexpired, and belongs to the provider's current billing window.
-No request may start within the rollover safety margin, which must cover the
-configured connection timeout and maximum clock skew.
+Immediately before network dispatch, atomically authorize only a reservation
+that is undispatched, unexpired, and belongs to the provider's current billing
+window. The transport receives the immutable `dispatchBy` deadline and must
+refuse to write the first request byte after it. The safety margin covers the
+maximum total request timeout, clock skew, and bounded provider billing
+attribution delay.
 
 If the window changed or `dispatchBy` expired before any bytes were sent,
 atomically cancel the unused reservation and reserve against the new current
-window. Do not dispatch unless the replacement succeeds. Mark the reservation
-as dispatched before network I/O, commit that state, and hold no database lock
-while waiting for the provider.
+window. Do not dispatch unless replacement succeeds. Mark the reservation as
+possibly dispatched before network I/O, commit that state, and hold no database
+lock while waiting for the provider. If execution resumes after `dispatchBy`,
+the transport sends nothing and the unused reservation is reconciled before
+retrying.
 
-After a response, atomically reconcile the reservation to the authoritative or
-conservatively estimated billed cost and release only a proven-unused
-difference. Finalized reservations are compacted
-into aggregate counters and removed after bounded retention, so PostgreSQL does
-not become permanent per-request telemetry.
+If provider rules cannot prove which adjacent window receives a
+boundary-crossing charge, reserve the conservative cost in both windows before
+dispatch and release the unused side only after attribution is known.
 
-A timeout, disconnect, process crash, billing-window rollover after dispatch, or
-ambiguous provider outcome must not automatically refund a reservation that may
-have been billed. Only bounded
-outstanding or ambiguous reservations remain individually recorded until
-reconciliation confirms their status.
+After a response, atomically reconcile billed or conservatively estimated cost
+and release only a proven-unused difference. Finalized reservations are
+compacted into aggregate counters and removed after bounded retention.
 
-If reservation or required re-reservation fails, emit stable code
-`RPC_BUDGET_EXHAUSTED` and do not send the request. Concurrency tests must prove
-that two workers near the limit cannot both reserve the same remaining
-allowance. Boundary tests must prove a reservation from the closing window
-cannot authorize dispatch in the next window. Fallback providers use their own
-provider/account ledger while still sharing the run's total-attempt budget.
+A timeout, disconnect, process crash, rollover after possible dispatch, or
+ambiguous provider outcome must not refund a reservation that may have been
+billed. Only bounded outstanding or ambiguous reservations remain individually
+recorded until reconciliation confirms their status.
+
+If reservation or required re-reservation fails, emit
+`RPC_BUDGET_EXHAUSTED` and send nothing. Tests must cover concurrent near-limit
+admission, billing-window boundaries, and transport refusal after
+`dispatchBy`. Fallback providers use their own provider/account ledger while
+also sharing the global project ledger and the run's total-attempt budget.
 
 ## RPC response-size enforcement
 
