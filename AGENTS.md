@@ -51,8 +51,12 @@ input. Protocol-authoritative does not mean application-trusted.
 Always:
 
 - identify assets by `(chainId, tokenAddress)`;
-- validate chain ID, deployment address, bytecode, log emitter, decoding, and
-  required cross-contract relationships;
+- validate chain ID, deployment address, versioned runtime-bytecode identity,
+  log emitter, decoding, and required cross-contract relationships;
+- pin reviewed runtime-code hashes and their block evidence to the deployment
+  descriptor and adapter version; never learn a replacement baseline silently;
+- resolve and verify proxy implementation identity at the same block when a
+  configured deployment is upgradeable;
 - use minimal ABI fragments verified for the configured live deployment;
 - treat deployed bytecode, emitted logs, and verified read-only calls as the
   primary evidence of what is running when source or documentation conflicts;
