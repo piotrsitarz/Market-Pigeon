@@ -73,14 +73,17 @@ Before Market Pigeon marks a protocol source as verified, it must validate:
 
 1. expected chain ID;
 2. configured deployment address;
-3. non-empty bytecode at the indexed block;
-4. event emitter address;
-5. successful decoding with a minimal verified ABI;
-6. required non-zero addresses;
-7. consistency between the event and authoritative contract state;
-8. expected token, curve, factory, pair asset, and deployer relationships where
+3. non-empty bytecode at the indexed block and a match against the reviewed,
+   versioned runtime-code identity for that deployment;
+4. proxy implementation address and runtime-code identity at the same block when
+   the deployment is upgradeable;
+5. event emitter address;
+6. successful decoding with a minimal verified ABI;
+7. required non-zero addresses;
+8. consistency between the event and authoritative contract state;
+9. expected token, curve, factory, pair asset, and deployer relationships where
    the protocol exposes them;
-9. deployment provenance and adapter version.
+10. deployment provenance and adapter version.
 
 Any source-verification mismatch fails closed. The record may remain visible as
 unverified evidence, but it must not be presented as a verified protocol launch.
@@ -107,8 +110,17 @@ on-chain behavior disagree, an adapter must:
    reviewed.
 
 Deployed bytecode proves what code exists at an address, not what that code
-means or whether it is safe. Runtime evidence therefore takes precedence for
-deployment facts while all returned data remains untrusted application input.
+means, whether it is safe, or which source commit produced it. Runtime evidence
+therefore takes precedence for deployment facts while all returned data remains
+untrusted application input.
+
+A deployment descriptor must pin a reviewed runtime-code fingerprint, hash
+algorithm, chain, address, verification block number/hash, verification date,
+and adapter version. Upgradeable deployments also pin the implementation
+address and implementation runtime-code fingerprint observed at that block.
+A different fingerprint fails closed as `DEPLOYMENT_CODE_MISMATCH` until
+reviewed under a new deployment or adapter version. Runtime code must never
+silently replace its own expected baseline.
 
 ## ABI policy
 
