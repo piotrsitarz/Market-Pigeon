@@ -120,10 +120,10 @@ request or monetary ceiling with a conservative versioned estimator.
 
 Before every request dispatch, including retries and fallback attempts, create
 an idempotent reservation using a database transaction, row lock, or
-compare-and-swap. Each reservation stores both budget scopes, provider
-billing-window identity, start/end, and a `dispatchBy` deadline before a
-configured rollover safety margin. Admission succeeds only when both scopes
-satisfy:
+compare-and-swap. Each reservation stores both budget scopes; the global-project
+and provider billing-window identities, starts, and ends; and one `dispatchBy`
+deadline derived from the earlier safe deadline across both scopes after their
+configured rollover margins. Admission succeeds only when both scopes satisfy:
 
 `committed usage + outstanding reservations + conservative request cost <= hard limit`
 
@@ -132,23 +132,26 @@ upper cost bound cannot be calculated, unattended execution must use a stricter
 request-count budget or remain disabled.
 
 Immediately before network dispatch, atomically authorize only a reservation
-that is undispatched, unexpired, and belongs to the provider's current billing
-window. The transport receives the immutable `dispatchBy` deadline and must
-refuse to write the first request byte after it. The safety margin covers the
-maximum total request timeout, clock skew, and bounded provider billing
-attribution delay.
+that is undispatched, unexpired, and belongs to both the current global-project
+window and the current provider billing window. Revalidate both persisted window
+identities and boundaries in the same admission transaction. The transport
+receives the immutable `dispatchBy` deadline and must refuse to write the first
+request byte after it. Each safety margin covers the maximum total request
+timeout, clock skew, and bounded attribution delay for its scope.
 
-If the window changed or `dispatchBy` expired before any bytes were sent,
-atomically cancel the unused reservation and reserve against the new current
-window. Do not dispatch unless replacement succeeds. Mark the reservation as
-possibly dispatched before network I/O, commit that state, and hold no database
-lock while waiting for the provider. If execution resumes after `dispatchBy`,
-the transport sends nothing and the unused reservation is reconciled before
-retrying.
+If either window changed or `dispatchBy` expired before any bytes were sent,
+atomically cancel the unused reservation and reserve both scopes against their
+new current windows. Do not dispatch unless the complete replacement succeeds.
+Mark the reservation as possibly dispatched before network I/O, commit that
+state, and hold no database lock while waiting for the provider. If execution
+resumes after `dispatchBy`, the transport sends nothing and the unused
+reservation is reconciled before retrying.
 
-If provider rules cannot prove which adjacent window receives a
-boundary-crossing charge, reserve the conservative cost in both windows before
-dispatch and release the unused side only after attribution is known.
+If attribution rules cannot prove which adjacent window receives a
+boundary-crossing charge in either budget scope, reserve the conservative cost
+in both adjacent windows for that scope before dispatch and release the unused
+side only after attribution is known. Global and provider windows may roll over
+at different times; validating one never substitutes for validating the other.
 
 After a response, atomically reconcile billed or conservatively estimated cost
 and release only a proven-unused difference. Finalized reservations are
