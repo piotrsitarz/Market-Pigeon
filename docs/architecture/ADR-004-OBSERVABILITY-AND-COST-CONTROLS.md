@@ -240,12 +240,19 @@ Backfill and live ingestion have separate schedules, concurrency, log ranges,
 budgets, and checkpoint streams.
 
 Checkpoint identity includes source deployment, ingestion mode, and an immutable
-stream identifier. The live cursor uses a reserved live identifier. Each
-backfill stream identifier is derived deterministically from its source
-deployment, explicit finite range, and policy version; those parameters cannot
-change after creation. It may update only its own checkpoint and must never
-read, reset, or advance the live cursor. A checkpoint is the highest contiguous block
-durably processed, not merely the highest block observed.
+processing identity. The processing identity pins every semantic input that can
+change persistence or disposition: deployment-descriptor/runtime-fingerprint
+version, adapter version, ABI fragment-set identity/version, source-verification
+and confirmation/finality policy versions, and normalization/derivation schema
+version.
+
+The live stream has a reserved live role, but its concrete identity includes the
+complete processing identity. Each backfill stream identifier is derived
+deterministically from that same processing identity plus its explicit finite
+range. Those parameters cannot change after creation. A backfill may update only
+its own checkpoint and must never read, reset, or advance a live cursor. A
+checkpoint is the highest contiguous block durably processed, not merely the
+highest block observed.
 
 Only one writer may advance a checkpoint stream at a time. Use a database lock,
 lease, or compare-and-swap so overlapping executions cannot reorder progress.
@@ -256,12 +263,21 @@ and live streams may converge on the same globally unique canonical facts, but
 their cursors remain independent.
 
 Backfill commits its normalized facts and checkpoint only after the
-corresponding finite-range work is durable. Resuming with parameters that do not
-match the stream's immutable range or policy fails closed as
+corresponding finite-range work is durable. Resuming with any range or processing
+identity component that does not exactly match the stored stream fails closed as
 `CHECKPOINT_STREAM_MISMATCH`.
 
-Live ingestion starts from its own durable checkpoint and applies the configured
-confirmation policy.
+A semantics-changing deployment, adapter, ABI, verification/finality, or
+normalization/derivation version creates a new stream identity. It must not reuse
+progress or quarantine dispositions from the previous semantics. An explicit
+checkpoint migration is allowed only when separately reviewed, recorded with
+provenance, and proven semantically compatible; otherwise perform a bounded
+replay into the new stream while retaining the old stream for audit.
+
+Live ingestion starts from its own versioned durable checkpoint and applies the
+configured confirmation policy. Changing its processing identity requires a
+reviewed handover and bounded replay boundary before the new live stream may
+advance.
 
 Neither mode may silently scan from genesis, skip an uncommitted gap, or
 repeatedly rescan completed ranges.
