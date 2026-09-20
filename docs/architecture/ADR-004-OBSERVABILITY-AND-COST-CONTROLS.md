@@ -61,7 +61,8 @@ PostgreSQL may retain:
   block-hash anchors;
 - quarantined events with bounded diagnostic provenance;
 - detected reorg and reconciliation records;
-- aggregated provider usage by period;
+- an atomic provider-budget ledger with bounded outstanding reservations and
+  aggregated usage by billing window;
 - normalized protocol facts with deployment, ABI, adapter,
   finality/confirmation, and derivation provenance.
 
@@ -103,9 +104,40 @@ Before unattended continuous indexing, configuration must enforce:
 - log size, rate, and retention limits;
 - bounded provider fallback;
 - one total attempt budget shared across retries and all fallback providers;
+- a shared atomic budget reservation before each RPC dispatch;
 - maximum reorg lookback depth, anchor spacing, and anchor retention.
 
 A provider switch must not reset the total attempt or cost budget.
+
+## Shared RPC budget reservation
+
+The hard daily limit is shared infrastructure state, not a per-process counter.
+Its key identifies the provider billing account or API credential alias and the
+provider's explicit billing window; it is not scoped only to one adapter, mode,
+or application process.
+
+Before every request dispatch, including retries and fallback attempts, the
+caller must atomically create an idempotent reservation using a database
+transaction, row lock, or compare-and-swap. The reservation succeeds only when:
+
+`committed usage + outstanding reservations + conservative request cost <= hard limit`
+
+Alerts and admission decisions use committed plus reserved usage. When a
+provider has method-specific credit costs, the estimator and its version are
+stored with the reservation. If a safe upper bound cannot be calculated,
+unattended execution must use a stricter request-count budget or remain disabled.
+
+After a response, reconcile the reservation to the authoritative or
+conservatively estimated billed cost and release only a proven-unused
+difference. A timeout, disconnect, process crash, or ambiguous provider outcome
+must not automatically refund a reservation that may have been billed.
+Outstanding reservations remain counted until bounded reconciliation confirms
+their status.
+
+If reservation fails, emit stable code `RPC_BUDGET_EXHAUSTED` and do not send
+the request. Concurrency tests must prove that two workers near the limit cannot
+both reserve the same remaining allowance. Fallback providers use their own
+provider/account ledger while still sharing the run's total-attempt budget.
 
 ## RPC response-size enforcement
 
@@ -155,8 +187,11 @@ processed, not merely the highest block observed.
 
 Only one writer may advance a checkpoint stream at a time. Use a database lock,
 lease, or compare-and-swap so overlapping executions cannot reorder progress.
-Overlapping backfill and live streams may converge on the same globally unique
-canonical facts, but their cursors remain independent.
+This stream-level guard is necessary but not sufficient: every transaction that
+mutates facts, anchors, or checkpoints must also participate in the
+deployment-level canonicality protocol described below. Overlapping backfill
+and live streams may converge on the same globally unique canonical facts, but
+their cursors remain independent.
 
 Backfill commits its normalized facts and checkpoint only after the
 corresponding finite-range work is durable. Resuming with parameters that do not
@@ -170,6 +205,24 @@ Neither mode may silently scan from genesis, skip an uncommitted gap, or
 repeatedly rescan completed ranges.
 
 ## Bounded reorg reconciliation
+
+Each source deployment stores a monotonically increasing canonicality epoch.
+An ingestion operation snapshots that epoch before chain verification. Its
+mutation transaction must then acquire the deployment's shared canonicality
+lock or perform an equivalent compare-and-swap requiring both the expected
+epoch and expected stream version.
+
+Reconciliation acquires the deployment's exclusive canonicality lock and
+changes the epoch in the same transaction as orphaning facts, replacing anchors,
+and rewinding affected checkpoints. A writer validated against an older epoch
+must fail as `CANONICALITY_EPOCH_CHANGED` before any mutation and restart from
+its committed stream checkpoint within the original run and attempt budgets.
+No ordinary ingestion path may bypass this deployment-level coordination.
+
+If an ordinary writer acquired the shared lock first, reconciliation waits for
+that transaction and subsequently includes its writes in the atomic rewind. If
+reconciliation acquired the exclusive lock first, stale writers unblock only
+after the epoch changed and therefore fail their epoch check.
 
 Retain canonical block-hash anchors at configured intervals across a maximum
 reorg lookback window. Anchor spacing and retention must guarantee that the
