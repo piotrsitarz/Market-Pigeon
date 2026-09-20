@@ -77,8 +77,12 @@ export function safeFailure(error: unknown): SafeFailure {
     };
   }
   // Inspect only fixed error names and numeric codes. Provider messages may contain secrets.
+  let rateLimited = false;
+  let timedOut = false;
+  let abiDecodeFailed = false;
+  let contractReadFailed = false;
   let current: unknown = error;
-  for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
+  for (let depth = 0; depth < 8 && current && typeof current === "object"; depth++) {
     const item = current as { name?: unknown; status?: unknown; code?: unknown; cause?: unknown };
     if (
       item.status === 429 ||
@@ -86,13 +90,24 @@ export function safeFailure(error: unknown): SafeFailure {
       item.code === -32005 ||
       item.name === "LimitExceededRpcError"
     )
-      return { code: "RPC_RATE_LIMITED", stage: "rpc", retryable: true };
-    if (item.name === "TimeoutError" || item.name === "HttpRequestTimeoutError")
-      return { code: "RPC_TIMEOUT", stage: "rpc", retryable: true };
+      rateLimited = true;
+    if (item.name === "TimeoutError" || item.name === "HttpRequestTimeoutError") timedOut = true;
     if (typeof item.name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(item.name))
-      return { code: "ABI_DECODE_FAILED", stage: "contract_read", retryable: false };
+      abiDecodeFailed = true;
+    if (
+      item.name === "ContractFunctionExecutionError" ||
+      item.name === "ContractFunctionRevertedError" ||
+      item.name === "ContractFunctionZeroDataError"
+    )
+      contractReadFailed = true;
     current = item.cause;
   }
+  if (rateLimited) return { code: "RPC_RATE_LIMITED", stage: "rpc", retryable: true };
+  if (timedOut) return { code: "RPC_TIMEOUT", stage: "rpc", retryable: true };
+  if (abiDecodeFailed)
+    return { code: "ABI_DECODE_FAILED", stage: "contract_read", retryable: false };
+  if (contractReadFailed)
+    return { code: "CONTRACT_READ_FAILED", stage: "contract_read", retryable: false };
   if (
     error instanceof Error &&
     (error.message === "ROBINHOOD_RPC_URL is required" ||

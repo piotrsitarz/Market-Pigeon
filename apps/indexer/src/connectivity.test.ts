@@ -3,6 +3,16 @@ import { ponsV2Deployment, ProofFailure } from "@market-pigeon/chain";
 
 import { formatResult, rpcOnlyEnv, runConnectivityProof, safeFailure } from "./connectivity.js";
 
+function namedError(name: string, cause?: unknown): Error {
+  return Object.assign(
+    new Error("revert reason; calldata 0xdeadbeef; https://example.test/private-api-key"),
+    {
+      name,
+      cause,
+    },
+  );
+}
+
 describe("connectivity command", () => {
   it("requires only RPC configuration", () => {
     expect(() => rpcOnlyEnv({})).toThrow("ROBINHOOD_RPC_URL is required");
@@ -120,6 +130,69 @@ describe("connectivity command", () => {
     const output = formatResult("FAIL", safeFailure(error));
     expect(JSON.parse(output.slice(5)).code).toBe(code);
     expect(output).not.toContain("secret");
+  });
+
+  it.each([
+    ["top-level execution", namedError("ContractFunctionExecutionError")],
+    ["top-level revert", namedError("ContractFunctionRevertedError")],
+    ["top-level zero data", namedError("ContractFunctionZeroDataError")],
+    [
+      "nested execution and revert",
+      namedError(
+        "Error",
+        namedError("ContractFunctionExecutionError", namedError("ContractFunctionRevertedError")),
+      ),
+    ],
+  ])("classifies %s as a sanitized non-retryable contract read failure", (_label, error) => {
+    const output = formatResult("FAIL", safeFailure(error));
+    expect(output).toBe(
+      'FAIL {"code":"CONTRACT_READ_FAILED","stage":"contract_read","retryable":false}',
+    );
+    expect(output).not.toContain("private-api-key");
+    expect(output).not.toContain("0xdeadbeef");
+    expect(output).not.toContain("revert reason");
+    expect(output).not.toContain("RPC_REQUEST_FAILED");
+  });
+
+  it.each([
+    [
+      "rate limit",
+      namedError("ContractFunctionExecutionError", namedError("LimitExceededRpcError")),
+      "RPC_RATE_LIMITED",
+      "rpc",
+      true,
+    ],
+    [
+      "timeout",
+      namedError("ContractFunctionExecutionError", namedError("HttpRequestTimeoutError")),
+      "RPC_TIMEOUT",
+      "rpc",
+      true,
+    ],
+    [
+      "ABI decoding",
+      namedError("ContractFunctionExecutionError", namedError("AbiDecodingDataSizeTooSmallError")),
+      "ABI_DECODE_FAILED",
+      "contract_read",
+      false,
+    ],
+  ] as const)(
+    "preserves nested %s classification inside contract execution",
+    (_label, error, code, stage, retryable) => {
+      expect(formatResult("FAIL", safeFailure(error))).toBe(
+        `FAIL ${JSON.stringify({ code, stage, retryable })}`,
+      );
+    },
+  );
+
+  it("checks the full bounded cause chain before classifying the outer contract error", () => {
+    let cause: unknown = namedError("LimitExceededRpcError");
+    for (let depth = 0; depth < 5; depth++) cause = namedError("Error", cause);
+    const output = formatResult(
+      "FAIL",
+      safeFailure(namedError("ContractFunctionExecutionError", cause)),
+    );
+    expect(output).toBe('FAIL {"code":"RPC_RATE_LIMITED","stage":"rpc","retryable":true}');
   });
 
   it.each([
