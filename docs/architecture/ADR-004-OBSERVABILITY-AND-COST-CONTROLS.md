@@ -61,7 +61,14 @@ PostgreSQL may retain:
 - quarantined events with bounded diagnostic provenance;
 - detected reorg and reconciliation records;
 - aggregated provider usage by period;
-- normalized protocol facts.
+- normalized protocol facts with deployment, ABI, adapter,
+  finality/confirmation, and derivation provenance.
+
+Every normalized or projected fact must remain auditable after adapter, ABI, or
+confirmation-policy changes. Persist the deployment/generation, adapter
+version, ABI fragment provenance and verification status, confirmation/finality
+policy version, canonical block evidence, and derivation method/version with
+links to the source facts.
 
 PostgreSQL must not store one row per RPC attempt merely to duplicate logs, raw
 RPC bodies by default, credentials, or unlimited stack traces.
@@ -80,6 +87,8 @@ Before unattended continuous indexing, configuration must enforce:
 - restart-safe checkpoints;
 - separate backfill and live modes;
 - maximum `eth_getLogs` block range and response count;
+- maximum RPC response-body bytes enforced before complete buffering or JSON
+  parsing;
 - daily RPC request or credit budget;
 - alerts at 50%, 75%, and 90% of the configured daily budget;
 - a hard stop before the configured budget is exceeded;
@@ -88,6 +97,26 @@ Before unattended continuous indexing, configuration must enforce:
 - one total attempt budget shared across retries and all fallback providers.
 
 A provider switch must not reset the total attempt or cost budget.
+
+## RPC response-size enforcement
+
+A post-parse item-count check is insufficient because memory can already be
+exhausted while downloading, buffering, or deserializing one response.
+
+The HTTP transport or bounded streaming layer must reject a response after the
+configured byte limit and before the complete body is buffered or JSON is
+parsed. It must:
+
+- abort the request;
+- emit stable code `RPC_RESPONSE_TOO_LARGE`;
+- record only bounded sanitized metadata;
+- never log or persist the rejected response body;
+- leave facts and checkpoints unchanged.
+
+Repeating the same oversized request is non-retryable. A bounded
+`eth_getLogs` operation may create a new attempt with a deterministically
+smaller range, but it remains subject to the original run, request, time, and
+total-attempt budgets.
 
 ## Retry classification
 
