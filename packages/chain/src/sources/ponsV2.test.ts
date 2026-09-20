@@ -89,7 +89,7 @@ describe("Pons V2 verification", () => {
   it("rejects a curve address mismatch through the complete adapter path", async () => {
     const { mock, client } = mockClient();
     mock.readContract.mockResolvedValueOnce({ ...factoryState, curve: `0x${"1".repeat(40)}` });
-    await expect(provePonsV2(client)).rejects.toMatchObject({
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "CONTRACT_STATE_MISMATCH",
       stage: "factory_state",
     });
@@ -110,6 +110,21 @@ describe("Pons V2 verification", () => {
     });
   });
 
+  it("defaults to the durable known launch even when the head is far ahead", async () => {
+    const { mock, client } = mockClient();
+    mock.getBlockNumber.mockResolvedValue(ponsV2Deployment.knownLaunch.blockNumber + 100_000n);
+    mock.getLogs.mockResolvedValue([]);
+    await expect(provePonsV2(client)).rejects.toMatchObject({
+      code: "ANCHORED_LAUNCH_NOT_FOUND",
+    });
+    expect(mock.getLogs).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromBlock: ponsV2Deployment.knownLaunch.blockNumber,
+        toBlock: ponsV2Deployment.knownLaunch.blockNumber,
+      }),
+    );
+  });
+
   it("codes an invalid anchor before RPC calls", async () => {
     const { mock, client } = mockClient();
     await expect(
@@ -125,10 +140,24 @@ describe("Pons V2 verification", () => {
     expect(mock.getChainId).not.toHaveBeenCalled();
   });
 
+  it("codes missing anchor fields before RPC calls", async () => {
+    const { mock, client } = mockClient();
+    await expect(
+      provePonsV2(client, {
+        anchor: {
+          blockNumber: 900n,
+          blockHash,
+          logIndex: 0,
+        } as unknown as typeof ponsV2Deployment.knownLaunch,
+      }),
+    ).rejects.toMatchObject({ code: "INVALID_ANCHOR", stage: "anchor_validation" });
+    expect(mock.getChainId).not.toHaveBeenCalled();
+  });
+
   it("codes event ABI decoding failure without exposing log data", async () => {
     const { mock, client } = mockClient();
     mock.getLogs.mockResolvedValue([{ ...eventLog, data: "0xdead" }]);
-    await expect(provePonsV2(client)).rejects.toMatchObject({
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "ABI_DECODE_FAILED",
       stage: "event_decode",
     });
@@ -139,7 +168,7 @@ describe("Pons V2 verification", () => {
     mock.getBlock
       .mockResolvedValueOnce({ hash: blockHash })
       .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
-    await expect(provePonsV2(client)).rejects.toMatchObject({
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "EVENT_BLOCK_HASH_MISMATCH",
       stage: "event_block",
     });
@@ -151,7 +180,7 @@ describe("Pons V2 verification", () => {
       .mockResolvedValueOnce({ hash: blockHash })
       .mockResolvedValueOnce({ hash: blockHash })
       .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
-    await expect(provePonsV2(client)).rejects.toMatchObject({
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "STATE_BLOCK_HASH_CHANGED",
       stage: "state_block",
     });
@@ -159,7 +188,7 @@ describe("Pons V2 verification", () => {
 
   it("returns the checked state block hash on PASS", async () => {
     const { client } = mockClient();
-    const proof = await provePonsV2(client);
+    const proof = await provePonsV2(client, { mode: "recent" });
     expect(proof.stateBlockNumber).toBe(988n);
     expect(proof.stateBlockHash).toBe(blockHash);
   });
@@ -172,7 +201,7 @@ describe("Pons V2 verification", () => {
       .mockResolvedValueOnce({ hash: blockHash })
       .mockResolvedValueOnce({ hash: blockHash })
       .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
-    await expect(provePonsV2(client)).rejects.toMatchObject({
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "EVENT_BLOCK_HASH_MISMATCH",
       stage: "event_block",
     });
@@ -183,7 +212,7 @@ describe("Pons V2 verification", () => {
     const { mock, client } = mockClient();
     for (let i = 0; i < 5; i++) mock.getBlock.mockResolvedValueOnce({ hash: blockHash });
     mock.getBlock.mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
-    await expect(provePonsV2(client)).rejects.toMatchObject({
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "STATE_BLOCK_HASH_CHANGED",
       stage: "state_block",
     });
@@ -192,6 +221,15 @@ describe("Pons V2 verification", () => {
 
   it.each([
     ["invalid search options", () => ({ maxChunks: 0 }), "INVALID_SEARCH_OPTIONS"],
+    ["invalid confirmation depth", () => ({ confirmations: 0 }), "INVALID_SEARCH_OPTIONS"],
+    [
+      "ambiguous recent mode and anchor",
+      () => ({
+        mode: "recent",
+        anchor: { blockNumber: 900n, blockHash, transactionHash, logIndex: 0 },
+      }),
+      "INVALID_SEARCH_OPTIONS",
+    ],
     [
       "insufficient chain height",
       (mock: ReturnType<typeof mockClient>["mock"]) => {
@@ -233,6 +271,16 @@ describe("Pons V2 verification", () => {
       "LOG_PROVENANCE_INCOMPLETE",
     ],
     [
+      "missing block number and log index",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getLogs.mockResolvedValue([
+          { ...eventLog, blockNumber: undefined, logIndex: undefined },
+        ]);
+        return {};
+      },
+      "LOG_PROVENANCE_INCOMPLETE",
+    ],
+    [
       "missing recent launch",
       (mock: ReturnType<typeof mockClient>["mock"]) => {
         mock.getLogs.mockResolvedValue([]);
@@ -250,9 +298,19 @@ describe("Pons V2 verification", () => {
       },
       "ONCHAIN_ADDRESS_INVALID",
     ],
+    [
+      "malformed factory token",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.readContract.mockResolvedValueOnce({ ...factoryState, token: "invalid" });
+        return {};
+      },
+      "CONTRACT_STATE_MISMATCH",
+    ],
   ] as const)("codes %s as %s", async (_label, setup, code) => {
     const { mock, client } = mockClient();
     const options = setup(mock);
-    await expect(provePonsV2(client, options)).rejects.toMatchObject({ code });
+    await expect(provePonsV2(client, { ...options, mode: "recent" })).rejects.toMatchObject({
+      code,
+    });
   });
 });

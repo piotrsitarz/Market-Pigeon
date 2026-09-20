@@ -130,6 +130,7 @@ export type PonsV2Proof = {
 export async function provePonsV2(
   client: PublicClient,
   options: {
+    mode?: "anchored" | "recent";
     chunkSize?: number;
     maxChunks?: number;
     confirmations?: number;
@@ -144,7 +145,10 @@ export async function provePonsV2(
   const chunkSize = options.chunkSize ?? 500;
   const maxChunks = options.maxChunks ?? 20;
   const confirmations = options.confirmations ?? 12;
+  const mode = options.mode ?? "anchored";
   if (
+    (mode !== "anchored" && mode !== "recent") ||
+    (mode === "recent" && options.anchor !== undefined) ||
     !Number.isSafeInteger(chunkSize) ||
     chunkSize < 1 ||
     chunkSize > 1000 ||
@@ -157,13 +161,16 @@ export async function provePonsV2(
   ) {
     throw new ProofFailure("INVALID_SEARCH_OPTIONS", "configuration");
   }
+  const anchor = mode === "recent" ? undefined : (options.anchor ?? ponsV2Deployment.knownLaunch);
   if (
-    options.anchor &&
-    (options.anchor.blockNumber < 0n ||
-      !/^0x[0-9a-fA-F]{64}$/.test(options.anchor.blockHash) ||
-      !/^0x[0-9a-fA-F]{64}$/.test(options.anchor.transactionHash) ||
-      !Number.isSafeInteger(options.anchor.logIndex) ||
-      options.anchor.logIndex < 0)
+    options.anchor === null ||
+    (anchor &&
+      (typeof anchor.blockNumber !== "bigint" ||
+        anchor.blockNumber < 0n ||
+        !/^0x[0-9a-fA-F]{64}$/.test(anchor.blockHash) ||
+        !/^0x[0-9a-fA-F]{64}$/.test(anchor.transactionHash) ||
+        !Number.isSafeInteger(anchor.logIndex) ||
+        anchor.logIndex < 0))
   ) {
     throw new ProofFailure("INVALID_ANCHOR", "anchor_validation");
   }
@@ -187,11 +194,11 @@ export async function provePonsV2(
   const stateBlockHash = (await client.getBlock({ blockNumber: stateBlockNumber })).hash;
   let toBlock = stateBlockNumber;
   let selected: Awaited<ReturnType<typeof client.getLogs>>[number] | undefined;
-  for (let i = 0; i < (options.anchor ? 1 : maxChunks); i++) {
+  for (let i = 0; i < (anchor ? 1 : maxChunks); i++) {
     const fromBlock =
-      options.anchor?.blockNumber ??
+      anchor?.blockNumber ??
       (toBlock > BigInt(chunkSize - 1) ? toBlock - BigInt(chunkSize - 1) : 0n);
-    if (options.anchor) {
+    if (anchor) {
       if (fromBlock > stateBlockNumber) break;
       toBlock = fromBlock;
     }
@@ -203,13 +210,12 @@ export async function provePonsV2(
         blockNumber: fromBlock,
       });
     if (logs.length) {
-      selected = options.anchor
+      selected = anchor
         ? logs.find(
             (log) =>
-              log.blockNumber === options.anchor?.blockNumber &&
-              log.transactionHash?.toLowerCase() ===
-                options.anchor?.transactionHash.toLowerCase() &&
-              log.logIndex === options.anchor.logIndex,
+              log.blockNumber === anchor.blockNumber &&
+              log.transactionHash?.toLowerCase() === anchor.transactionHash.toLowerCase() &&
+              log.logIndex === anchor.logIndex,
           )
         : logs[logs.length - 1];
       if (selected) break;
@@ -218,12 +224,12 @@ export async function provePonsV2(
     toBlock = fromBlock - 1n;
   }
   if (!selected) {
-    if (options.anchor)
+    if (anchor)
       throw new ProofFailure("ANCHORED_LAUNCH_NOT_FOUND", "event_lookup", {
         chainId,
         factory,
-        blockNumber: options.anchor.blockNumber,
-        expectedBlockHash: options.anchor.blockHash,
+        blockNumber: anchor.blockNumber,
+        expectedBlockHash: anchor.blockHash,
       });
     throw new ProofFailure("RECENT_LAUNCH_NOT_FOUND", "event_lookup", {
       chainId,
@@ -231,17 +237,25 @@ export async function provePonsV2(
       blockNumber: stateBlockNumber,
     });
   }
-  if (selected.address.toLowerCase() !== factory.toLowerCase())
+  if (
+    typeof selected.address !== "string" ||
+    selected.address.toLowerCase() !== factory.toLowerCase()
+  )
     throw new ProofFailure("LOG_EMITTER_MISMATCH", "event_lookup", {
       chainId,
       factory,
       blockNumber: selected.blockNumber ?? undefined,
     });
   if (
-    selected.blockNumber === null ||
-    !selected.blockHash ||
-    !selected.transactionHash ||
-    selected.logIndex === null
+    typeof selected.blockNumber !== "bigint" ||
+    selected.blockNumber < 0n ||
+    typeof selected.blockHash !== "string" ||
+    !/^0x[0-9a-fA-F]{64}$/.test(selected.blockHash) ||
+    typeof selected.transactionHash !== "string" ||
+    !/^0x[0-9a-fA-F]{64}$/.test(selected.transactionHash) ||
+    typeof selected.logIndex !== "number" ||
+    !Number.isSafeInteger(selected.logIndex) ||
+    selected.logIndex < 0
   ) {
     throw new ProofFailure("LOG_PROVENANCE_INCOMPLETE", "event_provenance", {
       chainId,
@@ -251,7 +265,7 @@ export async function provePonsV2(
   }
   const eventBlock = selected.blockNumber;
   const loggedEventHash = selected.blockHash;
-  const expectedEventHash = options.anchor?.blockHash ?? loggedEventHash;
+  const expectedEventHash = anchor?.blockHash ?? loggedEventHash;
   const checkEventBlock = async (): Promise<void> => {
     const observedEventHash = (await client.getBlock({ blockNumber: eventBlock })).hash;
     if (
