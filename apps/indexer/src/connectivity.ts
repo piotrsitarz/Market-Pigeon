@@ -80,7 +80,7 @@ export function safeFailure(error: unknown): SafeFailure {
   let rateLimited = false;
   let timedOut = false;
   let abiDecodeFailed = false;
-  let contractReadFailed = false;
+  let deterministicContractFailure = false;
   let current: unknown = error;
   for (let depth = 0; depth < 8 && current && typeof current === "object"; depth++) {
     const item = current as { name?: unknown; status?: unknown; code?: unknown; cause?: unknown };
@@ -95,18 +95,17 @@ export function safeFailure(error: unknown): SafeFailure {
     if (typeof item.name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(item.name))
       abiDecodeFailed = true;
     if (
-      item.name === "ContractFunctionExecutionError" ||
       item.name === "ContractFunctionRevertedError" ||
       item.name === "ContractFunctionZeroDataError"
     )
-      contractReadFailed = true;
+      deterministicContractFailure = true;
     current = item.cause;
   }
   if (rateLimited) return { code: "RPC_RATE_LIMITED", stage: "rpc", retryable: true };
   if (timedOut) return { code: "RPC_TIMEOUT", stage: "rpc", retryable: true };
   if (abiDecodeFailed)
     return { code: "ABI_DECODE_FAILED", stage: "contract_read", retryable: false };
-  if (contractReadFailed)
+  if (deterministicContractFailure)
     return { code: "CONTRACT_READ_FAILED", stage: "contract_read", retryable: false };
   if (
     error instanceof Error &&

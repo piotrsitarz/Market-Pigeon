@@ -24,6 +24,17 @@ describe("connectivity command", () => {
   it("formats PASS and FAIL with decimal bigint values", () => {
     expect(formatResult("PASS", { reserve: 123n })).toBe('PASS {"reserve":"123"}');
     expect(
+      formatResult("PASS", {
+        generation: ponsV2Deployment.generation,
+        adapterVersion: ponsV2Deployment.adapterVersion,
+      }),
+    ).toBe(
+      `PASS ${JSON.stringify({
+        generation: ponsV2Deployment.generation,
+        adapterVersion: ponsV2Deployment.adapterVersion,
+      })}`,
+    );
+    expect(
       formatResult("FAIL", {
         code: "CONTRACT_STATE_MISMATCH",
         stage: "factory_state",
@@ -133,15 +144,15 @@ describe("connectivity command", () => {
   });
 
   it.each([
-    ["top-level execution", namedError("ContractFunctionExecutionError")],
     ["top-level revert", namedError("ContractFunctionRevertedError")],
     ["top-level zero data", namedError("ContractFunctionZeroDataError")],
     [
-      "nested execution and revert",
-      namedError(
-        "Error",
-        namedError("ContractFunctionExecutionError", namedError("ContractFunctionRevertedError")),
-      ),
+      "execution wrapping revert",
+      namedError("ContractFunctionExecutionError", namedError("ContractFunctionRevertedError")),
+    ],
+    [
+      "execution wrapping zero data",
+      namedError("ContractFunctionExecutionError", namedError("ContractFunctionZeroDataError")),
     ],
   ])("classifies %s as a sanitized non-retryable contract read failure", (_label, error) => {
     const output = formatResult("FAIL", safeFailure(error));
@@ -152,6 +163,24 @@ describe("connectivity command", () => {
     expect(output).not.toContain("0xdeadbeef");
     expect(output).not.toContain("revert reason");
     expect(output).not.toContain("RPC_REQUEST_FAILED");
+  });
+
+  it.each([
+    ["standalone execution", namedError("ContractFunctionExecutionError")],
+    [
+      "execution wrapping generic HTTP request",
+      namedError("ContractFunctionExecutionError", namedError("HttpRequestError")),
+    ],
+    [
+      "execution wrapping unknown transport",
+      namedError("ContractFunctionExecutionError", namedError("UnknownTransportError")),
+    ],
+  ])("keeps %s retryable and redacted", (_label, error) => {
+    const output = formatResult("FAIL", safeFailure(error));
+    expect(output).toBe('FAIL {"code":"RPC_REQUEST_FAILED","stage":"rpc","retryable":true}');
+    expect(output).not.toContain("private-api-key");
+    expect(output).not.toContain("0xdeadbeef");
+    expect(output).not.toContain("revert reason");
   });
 
   it.each([
@@ -179,9 +208,11 @@ describe("connectivity command", () => {
   ] as const)(
     "preserves nested %s classification inside contract execution",
     (_label, error, code, stage, retryable) => {
-      expect(formatResult("FAIL", safeFailure(error))).toBe(
-        `FAIL ${JSON.stringify({ code, stage, retryable })}`,
-      );
+      const output = formatResult("FAIL", safeFailure(error));
+      expect(output).toBe(`FAIL ${JSON.stringify({ code, stage, retryable })}`);
+      expect(output).not.toContain("private-api-key");
+      expect(output).not.toContain("0xdeadbeef");
+      expect(output).not.toContain("revert reason");
     },
   );
 

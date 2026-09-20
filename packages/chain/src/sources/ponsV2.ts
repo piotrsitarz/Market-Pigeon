@@ -107,6 +107,8 @@ function sameHash(left: unknown, right: unknown): boolean {
 export type PonsV2Proof = {
   chainId: number;
   factory: Address;
+  generation: typeof ponsV2Deployment.generation;
+  adapterVersion: typeof ponsV2Deployment.adapterVersion;
   blockNumber: bigint;
   stateBlockNumber: bigint;
   stateBlockHash: `0x${string}`;
@@ -404,6 +406,8 @@ export async function provePonsV2(
   return {
     chainId,
     factory,
+    generation: ponsV2Deployment.generation,
+    adapterVersion: ponsV2Deployment.adapterVersion,
     blockNumber: selected.blockNumber,
     stateBlockNumber,
     stateBlockHash,

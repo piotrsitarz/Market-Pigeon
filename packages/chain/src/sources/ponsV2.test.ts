@@ -186,11 +186,13 @@ describe("Pons V2 verification", () => {
     });
   });
 
-  it("returns the checked state block hash on PASS", async () => {
+  it("returns the checked state block hash and descriptor provenance on PASS", async () => {
     const { client } = mockClient();
     const proof = await provePonsV2(client, { mode: "recent" });
     expect(proof.stateBlockNumber).toBe(988n);
     expect(proof.stateBlockHash).toBe(blockHash);
+    expect(proof.generation).toBe(ponsV2Deployment.generation);
+    expect(proof.adapterVersion).toBe(ponsV2Deployment.adapterVersion);
   });
 
   it("rejects a changed event block at the final canonicality check", async () => {
