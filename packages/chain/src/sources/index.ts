@@ -1,2 +1,9 @@
-// Source adapters are added here starting in MP-002.
-export {};
+export {
+  provePonsV2,
+  ponsV2Deployment,
+  ponsV2Event,
+  requiredAddress,
+  assertSameAddress,
+  ProofFailure,
+  type PonsV2Proof,
+} from "./ponsV2.js";
