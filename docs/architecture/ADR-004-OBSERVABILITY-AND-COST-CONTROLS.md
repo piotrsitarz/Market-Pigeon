@@ -187,8 +187,10 @@ contiguous prefix has one durable disposition:
 
 An isolated malformed event or token-specific state mismatch must not poison the
 stream forever. Persist an idempotent quarantine record and checkpoint progress
-in the same transaction. If either write fails, neither is committed. A rerun
-must find the existing disposition rather than create a duplicate.
+in the same transaction. A block-level checkpoint advances only after every
+matching log in that block has a durable disposition. If any write fails, the
+transaction is rolled back. A rerun must find existing dispositions rather than
+create duplicates.
 
 Quarantine identity includes immutable source-log identity and adapter version.
 The record stores only bounded evidence: stable code and stage, source
@@ -277,7 +279,8 @@ If a common canonical ancestor is found, acquire a source/deployment
 reconciliation lock. In one transaction:
 
 - record the reorg and common ancestor;
-- mark canonical facts above the ancestor as orphaned;
+- mark canonical facts and quarantined log dispositions above the ancestor as
+  orphaned;
 - rewind every affected checkpoint above the ancestor;
 - replace affected anchors only with newly verified canonical evidence.
 
