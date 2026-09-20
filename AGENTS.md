@@ -110,11 +110,13 @@ Always:
 - use a bounded circuit breaker and bounded provider fallback;
 - reserve shared provider/account budget atomically before every RPC request
   across all runs, modes, retries, and fallbacks;
-- bind each reservation to the provider billing window, revalidate it before the
-  first request byte, and never dispatch inside an unsafe rollover margin;
+- bind each reservation to both the global project budget window and the
+  provider billing window, persist both window identities and boundaries, use
+  the earlier safe dispatch deadline, and revalidate both immediately before the
+  first request byte;
 - reserve every request against both the global project budget and the
-  provider/account budget; if billing may fall in either of two windows, reserve
-  both until attribution is reconciled;
+  provider/account budget; if attribution may fall in either adjacent window in
+  either scope, reserve both windows until attribution is reconciled;
 - count committed plus reserved usage for alerts and hard-stop before exceeding a
   configured cost or request budget;
 - follow `docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`.
