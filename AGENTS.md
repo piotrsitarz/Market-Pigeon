@@ -96,8 +96,12 @@ Always:
 - apply a maximum request count, runtime, concurrency, retry count, log range,
   response size, and total attempt budget per run;
 - use exponential backoff with jitter and honor valid `Retry-After` guidance;
-- key checkpoints by source deployment, ingestion mode, and immutable stream
-  identity; never let backfill update the live cursor;
+- key checkpoints by source deployment, ingestion mode, and immutable
+  processing identity that includes deployment-descriptor, adapter, ABI,
+  verification/finality-policy, and normalization/derivation-schema versions;
+- treat every semantics-changing version update as a new stream or an explicit
+  reviewed migration with bounded replay; never silently reuse an incompatible
+  checkpoint or let backfill update the live cursor;
 - advance only the highest contiguous durably committed block, with single-writer
   or compare-and-swap protection per checkpoint stream;
 - require every fact, anchor, and checkpoint mutation to participate in
