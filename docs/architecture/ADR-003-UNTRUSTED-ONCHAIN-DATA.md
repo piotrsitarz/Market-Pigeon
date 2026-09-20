@@ -149,11 +149,17 @@ Adapters must:
 - use bounded block ranges and result counts;
 - serialize large integers without precision loss;
 - avoid unchecked conversions between `bigint`, number, and decimal strings;
-- retain block number, block hash, transaction hash, and log index;
+- require and validate block number, block hash, transaction hash, and log index
+  before constructing raw evidence or a quarantine identity;
+- reject missing, malformed, out-of-range, or internally conflicting required
+  log provenance as a provider-response failure without inventing coordinates;
 - handle chain reorganizations and confirmation/finality policy;
 - avoid logging credentials or private RPC URLs.
 
-One malformed contract or event must not crash the ingestion process.
+One malformed contract or event with complete immutable provenance must not
+crash or permanently poison the ingestion process. An item without the
+coordinates required for stable identity is not a quarantinable event; it is an
+untrusted provider-response failure and the checkpoint remains unchanged.
 
 ## Metadata and rendering
 
@@ -233,6 +239,11 @@ automatically across an address graph.
   diagnostic provenance.
 - Provider timeout or rate limit: retry with bounded backoff according to the
   ingestion policy; do not create duplicate facts.
+- Missing, invalid, out-of-range, or conflicting required log provenance:
+  classify as stable `RPC_LOG_PROVENANCE_INCOMPLETE`, retain only bounded
+  sanitized run diagnostics, perform bounded provider retry, and leave raw
+  evidence, quarantine, facts, and checkpoint unchanged. Exhaustion requires
+  provider/operator recovery.
 - Reorg: reconcile by block hash and log identity according to finality policy.
 - Unknown contract generation: classify as unsupported or unverified rather
   than guessing an ABI.
