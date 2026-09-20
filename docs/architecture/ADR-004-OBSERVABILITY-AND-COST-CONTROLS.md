@@ -102,7 +102,8 @@ RPC bodies by default, credentials, or unlimited stack traces.
 Before unattended continuous indexing, configuration must enforce:
 
 - maximum RPC requests per run;
-- maximum wall-clock duration per run;
+- maximum wall-clock duration per run with active cancellation at its deadline;
+- bounded connect, time-to-first-byte, idle-read, and total request timeouts;
 - concurrency limit;
 - maximum retries per operation;
 - exponential backoff with jitter;
@@ -112,18 +113,51 @@ Before unattended continuous indexing, configuration must enforce:
   stream identity;
 - separate backfill and live modes with isolated cursor state;
 - maximum `eth_getLogs` block range and response count;
-- maximum RPC response-body bytes enforced before complete buffering or JSON
-  parsing;
+- separate maximum compressed-wire and decoded RPC response bytes enforced
+  incrementally before complete buffering or JSON parsing;
 - daily RPC request or credit budget;
 - alerts at 50%, 75%, and 90% of the configured daily budget;
 - a hard stop before the configured budget is exceeded;
 - log size, rate, and retention limits;
 - bounded provider fallback;
-- one total attempt budget shared across retries and all fallback providers;
-- a shared atomic budget reservation before each RPC dispatch;
+- one total attempt budget shared across concurrent workers, retries, and all
+  fallback providers;
+- one atomic dispatch admission that reserves a per-run attempt slot and both
+  shared cost budgets before network I/O;
 - maximum reorg lookback depth, anchor spacing, and anchor retention.
 
 A provider switch must not reset the total attempt or cost budget.
+
+## Request deadlines and per-run attempt admission
+
+Every run persists one absolute run deadline for coordination and uses a
+monotonic remaining-time calculation inside each process. Every request receives
+bounded connect, time-to-first-byte, idle-read, and total timeouts. Its effective
+abort deadline is the earliest of the run deadline, request total-timeout
+deadline, and any earlier budget `dispatchBy` constraint. Reaching the run
+deadline actively aborts all in-flight transports, response streams, and
+decompressors; it is not merely checked before the next request.
+
+A timeout after any request bytes may have been sent is an ambiguous provider
+outcome and retains its conservative cost reservation. `RUN_DEADLINE_EXCEEDED`
+ends the current run without retry. `RPC_TIMEOUT` may be retryable only when
+the retry, backoff, and complete bounded request fit inside the remaining run
+budget. A `Retry-After` value that does not fit ends the run or operation
+without sleeping past its deadline.
+
+Before each initial request, retry, or fallback attempt, atomically reserve one
+slot from the shared per-run attempt counter. Concurrent workers calculate
+admission from consumed plus outstanding slots. The same database transaction
+must reserve the run slot, global-project budget, and provider/account budget
+using one documented lock order; any failed scope rolls back the entire
+admission and sends nothing. An unused pre-dispatch slot may be released
+atomically. Once dispatch may have occurred, the slot becomes consumed and is
+never refunded. Finalized counters are aggregated; no permanent row per RPC
+attempt is required.
+
+Tests must cover concurrent workers racing for the final run slot, an in-flight
+stall aborted by the run deadline, each request-timeout phase, and
+`Retry-After` exceeding the remaining run budget.
 
 ## Shared RPC budget reservation
 
@@ -135,8 +169,8 @@ treated as comparable across providers; the global budget uses a configured
 request or monetary ceiling with a conservative versioned estimator.
 
 Before every request dispatch, including retries and fallback attempts, create
-an idempotent reservation using a database transaction, row lock, or
-compare-and-swap. Each reservation stores both budget scopes; the global-project
+an idempotent admission using the single transaction described above. It
+reserves the per-run attempt slot and both budget scopes; the global-project
 and provider billing-window identities, starts, and ends; and one `dispatchBy`
 deadline derived from the earlier safe deadline across both scopes after their
 configured rollover margins. Admission succeeds only when both scopes satisfy:
@@ -191,12 +225,21 @@ budget.
 A post-parse item-count check is insufficient because memory can already be
 exhausted while downloading, buffering, or deserializing one response.
 
-The HTTP transport or bounded streaming layer must reject a response after the
-configured byte limit and before the complete body is buffered or JSON is
-parsed. It must:
+MP-003A sends `Accept-Encoding: identity` and rejects any non-identity
+`Content-Encoding` as `RPC_CONTENT_ENCODING_UNSUPPORTED` before decoding.
+It never trusts `Content-Length` as enforcement and counts streamed wire bytes,
+including chunked responses.
 
-- abort the request;
-- emit stable code `RPC_RESPONSE_TOO_LARGE`;
+A future transport may enable gzip or Brotli only with incremental
+decompression. It must enforce a compressed-wire cap and independently count
+decoded bytes as they are produced, aborting before the decoded body is fully
+allocated, buffered, or parsed. Crossing either cap returns
+`RPC_RESPONSE_TOO_LARGE`.
+
+In both modes the transport must:
+
+- abort the request, response stream, and decoder;
+- emit only the stable bounded failure code;
 - record only bounded sanitized metadata;
 - never log or persist the rejected response body;
 - leave facts and checkpoints unchanged.
@@ -216,8 +259,10 @@ Do not retry deterministic configuration, chain ID, ABI decoding, contract
 revert, missing interface, invalid address, provenance, or contract-state
 mismatch failures without a new deployment or adapter decision.
 
-Backoff must be capped. Exhausted retries, an open circuit, or an exhausted
-budget ends the run with a stable failure status and preserves its checkpoint.
+Backoff must be capped by the remaining run deadline. Exhausted retries, an
+open circuit, an exhausted attempt/cost budget, or insufficient time for the
+next complete attempt ends the run with a stable failure status and preserves
+its checkpoint.
 
 ## Quarantine and checkpoint progress
 
