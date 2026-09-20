@@ -58,8 +58,14 @@ Always:
   primary evidence of what is running when source or documentation conflicts;
 - preserve deployment, block, transaction, log, finality, ABI, and derivation
   provenance;
-- bound ranges, input sizes, retries, concurrency, and resource consumption;
-- fail closed on required verification mismatches;
+- keep canonical asset identity `(chainId, tokenAddress)` separate from source
+  deployment and adapter provenance;
+- bound ranges, input sizes, retries, concurrency, quarantine volume, and
+  resource consumption;
+- atomically quarantine bounded evidence for an isolated malformed event before
+  advancing past it; never let one poison event block the stream forever;
+- fail the run without advancing on deployment-wide source-verification
+  mismatches;
 - follow `docs/architecture/ADR-003-UNTRUSTED-ONCHAIN-DATA.md`.
 
 Never:
