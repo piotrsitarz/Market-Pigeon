@@ -127,12 +127,17 @@ provider has method-specific credit costs, the estimator and its version are
 stored with the reservation. If a safe upper bound cannot be calculated,
 unattended execution must use a stricter request-count budget or remain disabled.
 
-After a response, reconcile the reservation to the authoritative or
-conservatively estimated billed cost and release only a proven-unused
-difference. A timeout, disconnect, process crash, or ambiguous provider outcome
-must not automatically refund a reservation that may have been billed.
-Outstanding reservations remain counted until bounded reconciliation confirms
-their status.
+The reservation transaction commits before network I/O; no database lock is
+held while waiting for the provider. After a response, atomically reconcile the
+reservation to the authoritative or conservatively estimated billed cost and
+release only a proven-unused difference. Finalized reservations are compacted
+into aggregate counters and removed after bounded retention, so PostgreSQL does
+not become permanent per-request telemetry.
+
+A timeout, disconnect, process crash, or ambiguous provider outcome must not
+automatically refund a reservation that may have been billed. Only bounded
+outstanding or ambiguous reservations remain individually recorded until
+reconciliation confirms their status.
 
 If reservation fails, emit stable code `RPC_BUDGET_EXHAUSTED` and do not send
 the request. Concurrency tests must prove that two workers near the limit cannot
@@ -218,6 +223,10 @@ and rewinding affected checkpoints. A writer validated against an older epoch
 must fail as `CANONICALITY_EPOCH_CHANGED` before any mutation and restart from
 its committed stream checkpoint within the original run and attempt budgets.
 No ordinary ingestion path may bypass this deployment-level coordination.
+
+No database lock is held during RPC calls. Mutation transactions always acquire
+the deployment canonicality guard before the stream checkpoint guard; all
+writers and reconciliation use this lock order to avoid deadlocks.
 
 If an ordinary writer acquired the shared lock first, reconciliation waits for
 that transaction and subsequently includes its writes in the atomic rewind. If
