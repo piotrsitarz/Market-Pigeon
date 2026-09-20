@@ -23,6 +23,12 @@ export const ponsV2Deployment = {
   factory: getAddress("0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"),
   generation: "pons-v2",
   adapterVersion: "mp-002a-1",
+  knownLaunch: {
+    blockNumber: 67_363_698n,
+    blockHash: "0x56a939813643b19253a85381d23b5e33538150d5d00713aec619239be3f5a0ba",
+    transactionHash: "0x404f86c1628162b3e7a491c84ce945e5c3d429f5a4da48940a2a71636c6fa4c7",
+    logIndex: 6,
+  },
   candidateSourceCommit: "162310fbd1217717e2f5e4cde794d6a11322b469",
   abiProvenance:
     "ponsdotdev/pons-labs contractsV2/src/v2 @ 162310fbd1217717e2f5e4cde794d6a11322b469, candidate ABI reviewed 2026-09-19; live log/call cross-check; not a bytecode-exact match",
@@ -55,7 +61,16 @@ export function assertSameAddress(left: Address, right: Address, field: string):
 }
 
 export type ProofFailureCode =
+  | "INVALID_SEARCH_OPTIONS"
   | "INVALID_ANCHOR"
+  | "CHAIN_ID_MISMATCH"
+  | "CHAIN_HEIGHT_INSUFFICIENT"
+  | "CONTRACT_CODE_MISSING"
+  | "LOG_RESPONSE_LIMIT_EXCEEDED"
+  | "LOG_EMITTER_MISMATCH"
+  | "LOG_PROVENANCE_INCOMPLETE"
+  | "RECENT_LAUNCH_NOT_FOUND"
+  | "ONCHAIN_ADDRESS_INVALID"
   | "ANCHORED_LAUNCH_NOT_FOUND"
   | "EVENT_BLOCK_HASH_MISMATCH"
   | "STATE_BLOCK_HASH_CHANGED"
@@ -94,6 +109,7 @@ export type PonsV2Proof = {
   factory: Address;
   blockNumber: bigint;
   stateBlockNumber: bigint;
+  stateBlockHash: `0x${string}`;
   blockHash: `0x${string}`;
   transactionHash: `0x${string}`;
   logIndex: number;
@@ -139,7 +155,7 @@ export async function provePonsV2(
     confirmations < 1 ||
     confirmations > 1000
   ) {
-    throw new Error("invalid bounded search options");
+    throw new ProofFailure("INVALID_SEARCH_OPTIONS", "configuration");
   }
   if (
     options.anchor &&
@@ -152,12 +168,21 @@ export async function provePonsV2(
     throw new ProofFailure("INVALID_ANCHOR", "anchor_validation");
   }
   const chainId = await client.getChainId();
-  if (chainId !== ROBINHOOD_CHAIN_ID) throw new Error("chain ID mismatch");
+  if (chainId !== ROBINHOOD_CHAIN_ID)
+    throw new ProofFailure("CHAIN_ID_MISMATCH", "chain", {
+      chainId,
+    });
   const factory = ponsV2Deployment.factory;
   const code = await client.getCode({ address: factory });
-  if (!code || code === "0x") throw new Error("factory has no code");
+  if (!code || code === "0x")
+    throw new ProofFailure("CONTRACT_CODE_MISSING", "factory_code", { chainId, factory });
   const head = await client.getBlockNumber();
-  if (head < BigInt(confirmations)) throw new Error("chain height below confirmation depth");
+  if (head < BigInt(confirmations))
+    throw new ProofFailure("CHAIN_HEIGHT_INSUFFICIENT", "chain", {
+      chainId,
+      factory,
+      blockNumber: head,
+    });
   const stateBlockNumber = head - BigInt(confirmations);
   const stateBlockHash = (await client.getBlock({ blockNumber: stateBlockNumber })).hash;
   let toBlock = stateBlockNumber;
@@ -171,7 +196,12 @@ export async function provePonsV2(
       toBlock = fromBlock;
     }
     const logs = await client.getLogs({ address: factory, event: ponsV2Event, fromBlock, toBlock });
-    if (logs.length > 1000) throw new Error("log response exceeds bound");
+    if (logs.length > 1000)
+      throw new ProofFailure("LOG_RESPONSE_LIMIT_EXCEEDED", "event_lookup", {
+        chainId,
+        factory,
+        blockNumber: fromBlock,
+      });
     if (logs.length) {
       selected = options.anchor
         ? logs.find(
@@ -195,38 +225,58 @@ export async function provePonsV2(
         blockNumber: options.anchor.blockNumber,
         expectedBlockHash: options.anchor.blockHash,
       });
-    throw new Error("no TokenLaunched log in bounded search");
+    throw new ProofFailure("RECENT_LAUNCH_NOT_FOUND", "event_lookup", {
+      chainId,
+      factory,
+      blockNumber: stateBlockNumber,
+    });
   }
   if (selected.address.toLowerCase() !== factory.toLowerCase())
-    throw new Error("log emitter mismatch");
+    throw new ProofFailure("LOG_EMITTER_MISMATCH", "event_lookup", {
+      chainId,
+      factory,
+      blockNumber: selected.blockNumber ?? undefined,
+    });
   if (
     selected.blockNumber === null ||
     !selected.blockHash ||
     !selected.transactionHash ||
     selected.logIndex === null
   ) {
-    throw new Error("log provenance incomplete");
+    throw new ProofFailure("LOG_PROVENANCE_INCOMPLETE", "event_provenance", {
+      chainId,
+      factory,
+      blockNumber: selected.blockNumber ?? undefined,
+    });
   }
   const eventBlock = selected.blockNumber;
-  const expectedEventHash = options.anchor?.blockHash ?? selected.blockHash;
-  const observedEventHash = (await client.getBlock({ blockNumber: eventBlock })).hash;
-  if (
-    !sameHash(selected.blockHash, expectedEventHash) ||
-    !sameHash(observedEventHash, expectedEventHash)
-  ) {
-    throw new ProofFailure("EVENT_BLOCK_HASH_MISMATCH", "event_block", {
+  const loggedEventHash = selected.blockHash;
+  const expectedEventHash = options.anchor?.blockHash ?? loggedEventHash;
+  const checkEventBlock = async (): Promise<void> => {
+    const observedEventHash = (await client.getBlock({ blockNumber: eventBlock })).hash;
+    if (
+      !sameHash(loggedEventHash, expectedEventHash) ||
+      !sameHash(observedEventHash, expectedEventHash)
+    ) {
+      throw new ProofFailure("EVENT_BLOCK_HASH_MISMATCH", "event_block", {
+        chainId,
+        factory,
+        blockNumber: eventBlock,
+        expectedBlockHash: expectedEventHash,
+        observedBlockHash: !sameHash(loggedEventHash, expectedEventHash)
+          ? loggedEventHash
+          : observedEventHash,
+      });
+    }
+  };
+  await checkEventBlock();
+  const historicalFactoryCode = await client.getCode({ address: factory, blockNumber: eventBlock });
+  if (!historicalFactoryCode || historicalFactoryCode === "0x")
+    throw new ProofFailure("CONTRACT_CODE_MISSING", "factory_code", {
       chainId,
       factory,
       blockNumber: eventBlock,
-      expectedBlockHash: expectedEventHash,
-      observedBlockHash: !sameHash(selected.blockHash, expectedEventHash)
-        ? selected.blockHash
-        : observedEventHash,
     });
-  }
-  const historicalFactoryCode = await client.getCode({ address: factory, blockNumber: eventBlock });
-  if (!historicalFactoryCode || historicalFactoryCode === "0x")
-    throw new Error("factory had no code at event block");
   let decoded: ReturnType<typeof decodeEventLog<(typeof ponsV2Event)[]>>;
   try {
     decoded = decodeEventLog({ abi: [ponsV2Event], data: selected.data, topics: selected.topics });
@@ -238,10 +288,22 @@ export async function provePonsV2(
     });
   }
   const event = decoded.args;
-  const token = requiredAddress(event.token, "event token");
-  const curve = requiredAddress(event.curve, "event curve");
-  const deployer = requiredAddress(event.deployer, "event deployer");
-  const pairToken = getAddress(event.pairToken); // zero means native ETH
+  let token: Address;
+  let curve: Address;
+  let deployer: Address;
+  let pairToken: Address;
+  try {
+    token = requiredAddress(event.token, "event token");
+    curve = requiredAddress(event.curve, "event curve");
+    deployer = requiredAddress(event.deployer, "event deployer");
+    pairToken = getAddress(event.pairToken); // zero means native ETH
+  } catch {
+    throw new ProofFailure("ONCHAIN_ADDRESS_INVALID", "event_decode", {
+      chainId,
+      factory,
+      blockNumber: eventBlock,
+    });
+  }
   const state = await client.readContract({
     address: factory,
     abi: factoryAbi,
@@ -280,8 +342,18 @@ export async function provePonsV2(
     client.getCode({ address: token, blockNumber: eventBlock }),
     client.getCode({ address: curve, blockNumber: eventBlock }),
   ]);
-  if (!tokenCode || tokenCode === "0x") throw new Error("token has no code");
-  if (!curveCode || curveCode === "0x") throw new Error("curve has no code");
+  if (!tokenCode || tokenCode === "0x")
+    throw new ProofFailure("CONTRACT_CODE_MISSING", "token_code", {
+      chainId,
+      factory,
+      blockNumber: eventBlock,
+    });
+  if (!curveCode || curveCode === "0x")
+    throw new ProofFailure("CONTRACT_CODE_MISSING", "curve_code", {
+      chainId,
+      factory,
+      blockNumber: eventBlock,
+    });
   const [curveToken, curvePair, reserves] = await Promise.all([
     client.readContract({
       address: curve,
@@ -313,11 +385,14 @@ export async function provePonsV2(
       blockNumber: stateBlockNumber,
     });
   }
+  await checkEventBlock();
+  await checkStateBlock();
   return {
     chainId,
     factory,
     blockNumber: selected.blockNumber,
     stateBlockNumber,
+    stateBlockHash,
     blockHash: selected.blockHash,
     transactionHash: selected.transactionHash,
     logIndex: selected.logIndex,

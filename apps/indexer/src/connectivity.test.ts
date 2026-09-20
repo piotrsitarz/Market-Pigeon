@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { ProofFailure } from "@market-pigeon/chain";
+import { describe, expect, it, vi } from "vitest";
+import { ponsV2Deployment, ProofFailure } from "@market-pigeon/chain";
 
-import { formatResult, rpcOnlyEnv, safeFailure } from "./connectivity.js";
+import { formatResult, rpcOnlyEnv, runConnectivityProof, safeFailure } from "./connectivity.js";
 
 describe("connectivity command", () => {
   it("requires only RPC configuration", () => {
@@ -20,6 +20,27 @@ describe("connectivity command", () => {
         retryable: false,
       }),
     ).toBe('FAIL {"code":"CONTRACT_STATE_MISMATCH","stage":"factory_state","retryable":false}');
+  });
+
+  it("uses the durable known launch when the head is far beyond recent search", async () => {
+    const anchor = ponsV2Deployment.knownLaunch;
+    const getLogs = vi.fn().mockResolvedValue([]);
+    const client = {
+      getChainId: vi.fn().mockResolvedValue(4663),
+      getCode: vi.fn().mockResolvedValue("0x6000"),
+      getBlockNumber: vi.fn().mockResolvedValue(anchor.blockNumber + 100_000n),
+      getBlock: vi.fn().mockResolvedValue({ hash: anchor.blockHash }),
+      getLogs,
+    } as unknown as Parameters<typeof runConnectivityProof>[0];
+    await expect(runConnectivityProof(client)).rejects.toMatchObject({
+      code: "ANCHORED_LAUNCH_NOT_FOUND",
+    });
+    expect(getLogs).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fromBlock: anchor.blockNumber,
+        toBlock: anchor.blockNumber,
+      }),
+    );
   });
 
   it("redacts unknown RPC errors", () => {
@@ -99,5 +120,24 @@ describe("connectivity command", () => {
     const output = formatResult("FAIL", safeFailure(error));
     expect(JSON.parse(output.slice(5)).code).toBe(code);
     expect(output).not.toContain("secret");
+  });
+
+  it.each([
+    "INVALID_SEARCH_OPTIONS",
+    "CHAIN_ID_MISMATCH",
+    "CHAIN_HEIGHT_INSUFFICIENT",
+    "CONTRACT_CODE_MISSING",
+    "LOG_RESPONSE_LIMIT_EXCEEDED",
+    "LOG_EMITTER_MISMATCH",
+    "LOG_PROVENANCE_INCOMPLETE",
+    "RECENT_LAUNCH_NOT_FOUND",
+    "ONCHAIN_ADDRESS_INVALID",
+    "CONTRACT_STATE_MISMATCH",
+  ] as const)("never labels local %s as an RPC failure", (code) => {
+    const output = formatResult("FAIL", safeFailure(new ProofFailure(code, "verification")));
+    const parsed = JSON.parse(output.slice(5));
+    expect(parsed.code).toBe(code);
+    expect(parsed.retryable).toBe(false);
+    expect(parsed.code).not.toBe("RPC_REQUEST_FAILED");
   });
 });

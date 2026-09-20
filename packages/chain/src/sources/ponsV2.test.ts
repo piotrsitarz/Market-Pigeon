@@ -80,7 +80,10 @@ describe("Pons V2 verification", () => {
       throw new Error("protocol read attempted");
     };
     const client = { getChainId: async () => 1, getCode } as unknown as PublicClient;
-    await expect(provePonsV2(client)).rejects.toThrow("chain ID mismatch");
+    await expect(provePonsV2(client)).rejects.toMatchObject({
+      code: "CHAIN_ID_MISMATCH",
+      stage: "chain",
+    });
   });
 
   it("rejects a curve address mismatch through the complete adapter path", async () => {
@@ -152,5 +155,104 @@ describe("Pons V2 verification", () => {
       code: "STATE_BLOCK_HASH_CHANGED",
       stage: "state_block",
     });
+  });
+
+  it("returns the checked state block hash on PASS", async () => {
+    const { client } = mockClient();
+    const proof = await provePonsV2(client);
+    expect(proof.stateBlockNumber).toBe(988n);
+    expect(proof.stateBlockHash).toBe(blockHash);
+  });
+
+  it("rejects a changed event block at the final canonicality check", async () => {
+    const { mock, client } = mockClient();
+    mock.getBlock
+      .mockResolvedValueOnce({ hash: blockHash })
+      .mockResolvedValueOnce({ hash: blockHash })
+      .mockResolvedValueOnce({ hash: blockHash })
+      .mockResolvedValueOnce({ hash: blockHash })
+      .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
+    await expect(provePonsV2(client)).rejects.toMatchObject({
+      code: "EVENT_BLOCK_HASH_MISMATCH",
+      stage: "event_block",
+    });
+    expect(mock.readContract).toHaveBeenCalledTimes(4);
+  });
+
+  it("rejects a state block change at the final canonicality check", async () => {
+    const { mock, client } = mockClient();
+    for (let i = 0; i < 5; i++) mock.getBlock.mockResolvedValueOnce({ hash: blockHash });
+    mock.getBlock.mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
+    await expect(provePonsV2(client)).rejects.toMatchObject({
+      code: "STATE_BLOCK_HASH_CHANGED",
+      stage: "state_block",
+    });
+    expect(mock.getBlock).toHaveBeenCalledTimes(6);
+  });
+
+  it.each([
+    ["invalid search options", () => ({ maxChunks: 0 }), "INVALID_SEARCH_OPTIONS"],
+    [
+      "insufficient chain height",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getBlockNumber.mockResolvedValue(1n);
+        return {};
+      },
+      "CHAIN_HEIGHT_INSUFFICIENT",
+    ],
+    [
+      "missing factory code",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getCode.mockResolvedValueOnce("0x");
+        return {};
+      },
+      "CONTRACT_CODE_MISSING",
+    ],
+    [
+      "too many logs",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getLogs.mockResolvedValue(Array(1001).fill(eventLog));
+        return {};
+      },
+      "LOG_RESPONSE_LIMIT_EXCEEDED",
+    ],
+    [
+      "wrong emitter",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getLogs.mockResolvedValue([{ ...eventLog, address: zeroAddress }]);
+        return {};
+      },
+      "LOG_EMITTER_MISMATCH",
+    ],
+    [
+      "incomplete provenance",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getLogs.mockResolvedValue([{ ...eventLog, blockHash: null }]);
+        return {};
+      },
+      "LOG_PROVENANCE_INCOMPLETE",
+    ],
+    [
+      "missing recent launch",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getLogs.mockResolvedValue([]);
+        return { maxChunks: 1 };
+      },
+      "RECENT_LAUNCH_NOT_FOUND",
+    ],
+    [
+      "zero event token",
+      (mock: ReturnType<typeof mockClient>["mock"]) => {
+        mock.getLogs.mockResolvedValue([
+          { ...eventLog, topics: [topics[0], `0x${"0".repeat(64)}`, topics[2], topics[3]] },
+        ]);
+        return {};
+      },
+      "ONCHAIN_ADDRESS_INVALID",
+    ],
+  ] as const)("codes %s as %s", async (_label, setup, code) => {
+    const { mock, client } = mockClient();
+    const options = setup(mock);
+    await expect(provePonsV2(client, options)).rejects.toMatchObject({ code });
   });
 });

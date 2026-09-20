@@ -1,4 +1,13 @@
-import { createRobinhoodPublicClient, provePonsV2, ProofFailure } from "@market-pigeon/chain";
+import {
+  createRobinhoodPublicClient,
+  ponsV2Deployment,
+  provePonsV2,
+  ProofFailure,
+} from "@market-pigeon/chain";
+
+export function runConnectivityProof(client: Parameters<typeof provePonsV2>[0]) {
+  return provePonsV2(client, { anchor: ponsV2Deployment.knownLaunch });
+}
 
 export function rpcOnlyEnv(input: NodeJS.ProcessEnv): string {
   const value = input.ROBINHOOD_RPC_URL;
@@ -39,9 +48,15 @@ export function safeFailure(error: unknown): SafeFailure {
   if (error instanceof ProofFailure) {
     const { chainId, factory, blockNumber, expectedBlockHash, observedBlockHash } = error.context;
     const allowedStages = [
+      "configuration",
       "anchor_validation",
+      "chain",
+      "factory_code",
+      "token_code",
+      "curve_code",
       "event_lookup",
       "event_block",
+      "event_provenance",
       "event_decode",
       "factory_state",
       "curve_state",
@@ -52,7 +67,9 @@ export function safeFailure(error: unknown): SafeFailure {
       stage: allowedStages.includes(error.stage) ? error.stage : "verification",
       retryable:
         error.code === "EVENT_BLOCK_HASH_MISMATCH" || error.code === "STATE_BLOCK_HASH_CHANGED",
-      ...(chainId === 4663 ? { chainId } : {}),
+      ...(typeof chainId === "number" && Number.isSafeInteger(chainId) && chainId >= 0
+        ? { chainId }
+        : {}),
       ...(factory && /^0x[0-9a-fA-F]{40}$/.test(factory) ? { factory } : {}),
       ...(typeof blockNumber === "bigint" && blockNumber >= 0n ? { blockNumber } : {}),
       ...(safeHash(expectedBlockHash) ? { expectedBlockHash: safeHash(expectedBlockHash) } : {}),
@@ -82,20 +99,13 @@ export function safeFailure(error: unknown): SafeFailure {
       error.message === "ROBINHOOD_RPC_URL must be an HTTP(S) URL")
   )
     return { code: "CONFIG_INVALID", stage: "configuration", retryable: false };
-  if (
-    error instanceof Error &&
-    /^(chain ID mismatch|factory has no code|token has no code|curve has no code|.* mismatch)$/.test(
-      error.message,
-    )
-  )
-    return { code: "CONTRACT_STATE_MISMATCH", stage: "verification", retryable: false };
   return { code: "RPC_REQUEST_FAILED", stage: "rpc", retryable: true };
 }
 
 async function main(): Promise<void> {
   try {
     const client = createRobinhoodPublicClient(rpcOnlyEnv(process.env));
-    const proof = await provePonsV2(client);
+    const proof = await runConnectivityProof(client);
     console.log(formatResult("PASS", proof));
   } catch (error) {
     console.error(formatResult("FAIL", safeFailure(error)));
