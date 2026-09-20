@@ -124,8 +124,8 @@ Stage gates:
   It has no live scheduler, fallback, compression, automatic reorg repair, or
   shared daily billing ledger.
 - MP-003B may add single-worker live ingestion only with an isolated live
-  cursor, persistent daily cap/alerts, circuit breaking, and reviewed bounded
-  reorg behavior.
+  cursor, one deployment-wide ingestion writer across live/backfill, persistent
+  daily cap/alerts, circuit breaking, and reviewed bounded reorg behavior.
 - MP-003C may add concurrency, provider fallback, compression, multi-scope
   shared budgets, and processing-version handover only with their atomic and
   load-tested coordination controls.

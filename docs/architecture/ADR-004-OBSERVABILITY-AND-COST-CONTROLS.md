@@ -173,12 +173,14 @@ MP-003B requires a separate task and review before live polling is enabled. It
 must add:
 
 - a live checkpoint isolated from every backfill checkpoint;
-- a single active live writer and explicit confirmation/finality policy;
+- exactly one active ingestion writer per source deployment across live and
+  backfill modes; a backfill must pause live ingestion until MP-003C introduces
+  reviewed concurrent coordination;
+- an explicit confirmation/finality policy;
 - a bounded scheduler, provider circuit breaker, restart policy, and persistent
   single-provider daily cap with alerts and hard stop;
 - bounded lag and shutdown behavior;
-- reviewed automatic reorg reconciliation or an explicit detection-only service
-  state that cannot publish stale canonical projections.
+- reviewed automatic bounded reorg reconciliation.
 
 If automatic reconciliation is enabled, one database transaction must record
 the reorg and common ancestor, mark affected raw evidence canonical/orphaned,
