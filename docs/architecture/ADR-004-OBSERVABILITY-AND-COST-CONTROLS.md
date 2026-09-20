@@ -57,7 +57,8 @@ availability, and estimated daily usage.
 PostgreSQL may retain:
 
 - ingestion run summaries;
-- source checkpoints and canonical block identity;
+- mode- and stream-scoped source checkpoints plus bounded retained canonical
+  block-hash anchors;
 - quarantined events with bounded diagnostic provenance;
 - detected reorg and reconciliation records;
 - aggregated provider usage by period;
@@ -84,8 +85,9 @@ Before unattended continuous indexing, configuration must enforce:
 - exponential backoff with jitter;
 - valid `Retry-After` handling;
 - a provider circuit breaker;
-- restart-safe checkpoints;
-- separate backfill and live modes;
+- restart-safe checkpoints keyed by source deployment, mode, and immutable
+  stream identity;
+- separate backfill and live modes with isolated cursor state;
 - maximum `eth_getLogs` block range and response count;
 - maximum RPC response-body bytes enforced before complete buffering or JSON
   parsing;
@@ -94,7 +96,8 @@ Before unattended continuous indexing, configuration must enforce:
 - a hard stop before the configured budget is exceeded;
 - log size, rate, and retention limits;
 - bounded provider fallback;
-- one total attempt budget shared across retries and all fallback providers.
+- one total attempt budget shared across retries and all fallback providers;
+- maximum reorg lookback depth, anchor spacing, and anchor retention.
 
 A provider switch must not reset the total attempt or cost budget.
 
@@ -134,17 +137,52 @@ budget ends the run with a stable failure status and preserves its checkpoint.
 ## Backfill and live modes
 
 Backfill and live ingestion have separate schedules, concurrency, log ranges,
-and budgets.
+budgets, and checkpoint streams.
 
-Backfill processes explicit finite ranges and commits checkpoints only after the
-corresponding normalized facts are durable.
+Checkpoint identity includes source deployment, ingestion mode, and an immutable
+stream identifier. The live cursor uses a reserved live identifier. Each
+backfill stream is permanently bound to one explicit finite range and policy
+version; it may update only its own checkpoint and must never read, reset, or
+advance the live cursor. A checkpoint is the highest contiguous block durably
+processed, not merely the highest block observed.
 
-Live ingestion starts from a durable checkpoint, applies the configured
-confirmation policy, detects block-hash changes, and reconciles reorgs
-idempotently.
+Only one writer may advance a checkpoint stream at a time. Use a database lock,
+lease, or compare-and-swap so overlapping executions cannot reorder progress.
+Overlapping backfill and live streams may converge on the same globally unique
+canonical facts, but their cursors remain independent.
 
-Neither mode may silently scan from genesis or repeatedly rescan completed
-ranges.
+Backfill commits its normalized facts and checkpoint only after the
+corresponding finite-range work is durable. Resuming with parameters that do not
+match the stream's immutable range or policy fails closed as
+`CHECKPOINT_STREAM_MISMATCH`.
+
+Live ingestion starts from its own durable checkpoint and applies the configured
+confirmation policy.
+
+Neither mode may silently scan from genesis, skip an uncommitted gap, or
+repeatedly rescan completed ranges.
+
+## Bounded reorg reconciliation
+
+Retain canonical block-hash anchors at configured intervals across a maximum
+reorg lookback window. Anchor spacing and retention must guarantee that the
+complete configured window remains searchable.
+
+Before changing canonical facts or advancing any checkpoint, compare retained
+anchors with the provider and search backward only within that maximum window.
+
+If a common canonical ancestor is found, acquire a source/deployment
+reconciliation lock. In one transaction:
+
+- record the reorg and common ancestor;
+- mark canonical facts above the ancestor as orphaned;
+- rewind every affected checkpoint above the ancestor;
+- replace affected anchors only with newly verified canonical evidence.
+
+If no common ancestor exists within the retained window, stop with stable code
+`REORG_ANCESTOR_NOT_FOUND`. This outcome is non-retryable without explicit
+operator recovery and must leave facts, anchors, and checkpoints unchanged.
+Reconciliation must be deterministic and idempotent.
 
 ## Alerts
 
