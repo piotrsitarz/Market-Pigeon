@@ -2,8 +2,10 @@
 
 Market Pigeon is a trust and intelligence layer for Robinhood Chain.
 
-MP-001 established the monorepo foundation. The current delivery target is
-MP-002A: a read-only, chain-first Pons V2 connectivity proof.
+MP-001 established the monorepo foundation. MP-002A is complete: Market Pigeon
+can verify a reviewed Pons V2 launch against live Robinhood Chain logs, contract
+state, runtime code, canonical block hashes, and curve reserves. The next
+delivery target is MP-003: a bounded, observable, persistent Pons V2 indexer.
 
 ## Requirements
 
@@ -51,8 +53,21 @@ pnpm dev:indexer
 ```
 
 The indexer validates env, logs startup, handles `SIGINT`/`SIGTERM`, and exits
-cleanly. MP-002A will add the first opt-in real-chain connectivity proof; it is
-specified but not implemented by this documentation change.
+cleanly.
+
+## Run the Pons V2 Connectivity Proof
+
+Set `ROBINHOOD_RPC_URL` to an archive-capable Robinhood Chain mainnet endpoint,
+then run:
+
+```bash
+pnpm --filter @market-pigeon/indexer connectivity
+```
+
+The default command verifies a pinned historical launch at its event block and
+therefore requires historical state access. It is read-only, prints
+deterministic redacted `PASS`/`FAIL` output, and never requires
+`DATABASE_URL`.
 
 ## All Apps (Turbo)
 
@@ -74,9 +89,11 @@ pnpm build
 - [`PRODUCT.md`](PRODUCT.md) — product definition and boundaries
 - [`ROADMAP.md`](ROADMAP.md) — delivery sequence
 - [`docs/architecture/README.md`](docs/architecture/README.md) — architecture map
+- [`docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`](docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md) — operational diagnostics and budgets
 - [`docs/product/MVP-V0.md`](docs/product/MVP-V0.md) — first product slice
 - [`docs/research/PONS-V1-V2.md`](docs/research/PONS-V1-V2.md) — protocol research
-- [`tasks/MP-002.md`](tasks/MP-002.md) — next implementation task
+- [`tasks/MP-002.md`](tasks/MP-002.md) — completed connectivity proof
+- [`tasks/MP-003.md`](tasks/MP-003.md) — next implementation task
 
 All on-chain and external data is treated as untrusted application input. See
 ADR-003 before adding a new data source or metadata path.

@@ -62,6 +62,29 @@ For Market Pigeon:
 - snipe-tax quoting, trading, launch transactions, and other write paths remain
   outside MP-002A.
 
+## MP-002A live deployment evidence
+
+Verified on 2026-09-20 by the merged read-only connectivity proof:
+
+- Robinhood Chain ID `4663`;
+- factory `0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e`;
+- reviewed `TokenLaunched` anchor at block `67,363,698`, transaction
+  `0x404f86c1628162b3e7a491c84ce945e5c3d429f5a4da48940a2a71636c6fa4c7`,
+  log index `6`;
+- non-empty factory, token, and curve runtime code at the event block;
+- the minimal `TokenLaunched` event signature;
+- the minimal `getLaunchedToken(address)` return shape used by the adapter;
+- curve `token()`, `pairToken()`, and `getReserves()` reads;
+- event/factory/curve relationship consistency;
+- canonical event and confirmed state block hashes;
+- adapter generation `pons-v2` and version `mp-002a-1`.
+
+The default durable proof requires an archive-capable RPC because it reads
+runtime code at the historical event block. These checks support the minimal
+read-only ABI fragments used by Market Pigeon; they do not establish a
+bytecode-exact match between the full deployed contracts and the candidate
+source commit.
+
 ## Confirmed factories
 
 | Generation | Contract | Address | Repository status |
@@ -235,14 +258,14 @@ Example source labels:
 
 ## Minimal ABI policy
 
-MP-002A should include only the verified V2 fragments required for:
+MP-002A includes only the live-supported V2 fragments required for:
 
 - `TokenLaunched`;
 - `getLaunchedToken(address)`;
 - the selected curve reserve read.
 
-Exact function and event signatures must be verified against the live factory
-and verified source before implementation. The repository root `abi.json`
+The included signatures are supported by the anchored live log, calls, runtime
+code, and relationship checks described above. The repository root `abi.json`
 describes V1 and must not be used as V2 ABI.
 
 Each fragment requires provenance metadata in documentation or code comments.
@@ -251,8 +274,9 @@ Each fragment requires provenance metadata in documentation or code comments.
 
 ### MP-002A
 
-Implement only the V2 connectivity proof. It validates the adapter boundary and
-current launch lifecycle using live data.
+Complete. The V2 connectivity proof validates the adapter boundary using a
+pinned launch and confirmed live state without claiming a full-source bytecode
+match.
 
 ### MP-002B
 
@@ -274,11 +298,8 @@ incrementally, limiting ongoing infrastructure cost.
 ## Open verification items
 
 - exact deployment blocks for every configured factory;
-- current live bytecode and its match, or documented mismatch, against an exact
-  verified source version;
-- exact live V2 `TokenLaunched` signature;
-- exact live `getLaunchedToken` return shape;
-- exact curve reserve read used by MP-002A;
+- exact full-source-to-deployed-bytecode match, or a documented mismatch, for
+  each configured deployment;
 - whether deployed V2 curves expose any snipe-tax interface described by the
   public documentation;
 - active versus historical status of the V1 launch path;

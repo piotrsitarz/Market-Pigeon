@@ -1,21 +1,26 @@
 # Next actions
 
-Updated: 2026-09-19
+Updated: 2026-09-20
 
 ## Now
 
-1. Review and merge the MP-002 documentation foundation.
-2. Start MP-002A from `tasks/MP-002.md`.
-3. Verify the Pons V2 deployment and minimal ABI against live chain evidence.
-4. Implement the read-only connectivity proof in the existing indexer boundary.
-5. Run the opt-in live smoke command only when `ROBINHOOD_RPC_URL` is available.
-6. Review the implementation before starting persistence or MP-002B.
+1. Review and merge the MP-002A completion documentation PR.
+2. Start MP-003 from `tasks/MP-003.md` in a new implementation branch and Codex
+   context.
+3. Design the smallest persistent Pons V2 slice: run state, verified launch
+   facts, checkpoints, quarantined evidence, and reorg handling.
+4. Implement bounded backfill first, then bounded live ingestion.
+5. Add structured diagnostics, metrics, retry policy, circuit breaking, and RPC
+   budget enforcement before any continuous unattended run.
+6. Verify the implementation with offline tests, a controlled database
+   integration test, and an opt-in live smoke run.
 
-## Planned after MP-002A
+## Planned after the persistent V2 foundation
 
+- expose a minimal token directory and Passport data path;
 - evaluate and implement Pons V1 historical coverage as a separate adapter;
-- define the minimal persistent lifecycle indexer;
-- perform `MP-R-001` source discovery without blocking the first V2 slice.
+- perform `MP-R-001` source discovery without blocking the V2 product slice;
+- add metadata only after a dedicated SSRF/content-safety design and review.
 
 ## Do not do yet
 
@@ -25,7 +30,8 @@ Updated: 2026-09-19
 - fetch arbitrary token metadata URLs
 - implement signing, trading, or transaction submission
 - build reviews or Proof of Pigeon
-- pay for production hosting
+- run an unbounded continuous indexer
+- pay for production hosting before measured usage justifies it
 
 ## Contact-Pons trigger
 

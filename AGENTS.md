@@ -73,6 +73,35 @@ Never:
 - log credentials or private RPC URLs;
 - propagate malicious attribution automatically across related wallets.
 
+## Operational reliability and cost control
+
+Continuous ingestion must be observable, bounded, and cost-aware.
+
+Always:
+
+- emit structured, sanitized logs with stable error codes, stage, retryability,
+  adapter version, run ID, chain, and bounded block-range context;
+- distinguish retryable provider failures from deterministic contract,
+  validation, ABI, or configuration failures;
+- apply a maximum request count, runtime, concurrency, retry count, log range,
+  response size, and total attempt budget per run;
+- use exponential backoff with jitter and honor valid `Retry-After` guidance;
+- use checkpoints so completed ranges are not scanned repeatedly;
+- keep backfill and live ingestion as distinct modes with separate budgets;
+- use a bounded circuit breaker and bounded provider fallback;
+- aggregate provider usage and alert before the daily RPC budget is exhausted;
+- hard-stop before exceeding a configured cost or request budget;
+- follow `docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`.
+
+Never:
+
+- retry deterministic ABI, contract-state, address, or source-verification
+  failures;
+- rotate providers indefinitely or reset the total attempt budget on fallback;
+- store one database row for every RPC call or duplicate the log stream in
+  PostgreSQL;
+- log raw provider payloads, credentials, API keys, or full private RPC URLs.
+
 ## Product boundaries
 
 Not part of this repository:

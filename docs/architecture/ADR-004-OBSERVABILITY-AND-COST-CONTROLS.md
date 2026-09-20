@@ -1,0 +1,173 @@
+# ADR-004 — Observability and Cost Controls for Chain Ingestion
+
+Status: ACCEPTED
+Date: 2026-09-20
+Scope: Market Pigeon indexer and source adapters
+Decision type: Reliability, operations, and infrastructure cost
+
+## Context
+
+MP-002A proved a bounded read-only Pons V2 verification path. A persistent
+indexer introduces a different risk profile: unattended retries, repeated block
+scans, provider outages, reorgs, large log responses, noisy diagnostics, and
+uncontrolled RPC or storage cost.
+
+A chain indexer must be diagnosable without exposing credentials or persisting
+an unbounded copy of every provider response. It must also stop predictably
+before a coding error or provider failure produces an infinite loop or an
+unexpected bill.
+
+## Decision
+
+Every ingestion run is bounded, observable, restart-safe, and cost-aware.
+
+The indexer must emit structured sanitized diagnostics, retain durable
+operational state, expose aggregate metrics, and enforce hard execution and RPC
+budgets. Retry policy is driven by stable failure codes and explicit
+retryability rather than arbitrary exception text.
+
+## Structured diagnostics
+
+Each run and material failure should include, where applicable:
+
+- timestamp and run ID;
+- environment and indexer version;
+- source, deployment generation, and adapter version;
+- chain ID and sanitized provider alias;
+- mode: `backfill`, `live`, or `verification`;
+- stage and stable error code;
+- retryable flag and attempt number;
+- bounded block range and checkpoint;
+- request count, duration, and result count;
+- transaction/log identity or block hash when needed for diagnosis.
+
+Logs must not contain API keys, credentials, complete private RPC URLs, raw
+unbounded provider payloads, arbitrary metadata bodies, or unsanitized error
+messages.
+
+Log volume, payload size, frequency, and retention must be bounded.
+
+## Metrics and durable operational state
+
+Metrics are aggregate operational signals, not a second event database.
+Examples include request count, latency, error count by stable code, retries,
+blocks processed, logs decoded, checkpoint lag, reorg count, provider
+availability, and estimated daily usage.
+
+PostgreSQL may retain:
+
+- ingestion run summaries;
+- source checkpoints and canonical block identity;
+- quarantined events with bounded diagnostic provenance;
+- detected reorg and reconciliation records;
+- aggregated provider usage by period;
+- normalized protocol facts.
+
+PostgreSQL must not store one row per RPC attempt merely to duplicate logs, raw
+RPC bodies by default, credentials, or unlimited stack traces.
+
+## Execution and cost budgets
+
+Before unattended continuous indexing, configuration must enforce:
+
+- maximum RPC requests per run;
+- maximum wall-clock duration per run;
+- concurrency limit;
+- maximum retries per operation;
+- exponential backoff with jitter;
+- valid `Retry-After` handling;
+- a provider circuit breaker;
+- restart-safe checkpoints;
+- separate backfill and live modes;
+- maximum `eth_getLogs` block range and response count;
+- daily RPC request or credit budget;
+- alerts at 50%, 75%, and 90% of the configured daily budget;
+- a hard stop before the configured budget is exceeded;
+- log size, rate, and retention limits;
+- bounded provider fallback;
+- one total attempt budget shared across retries and all fallback providers.
+
+A provider switch must not reset the total attempt or cost budget.
+
+## Retry classification
+
+Retry only failures classified as transient, such as bounded timeouts, rate
+limits, temporary transport failures, and explicitly retryable canonicality
+changes.
+
+Do not retry deterministic configuration, chain ID, ABI decoding, contract
+revert, missing interface, invalid address, provenance, or contract-state
+mismatch failures without a new deployment or adapter decision.
+
+Backoff must be capped. Exhausted retries, an open circuit, or an exhausted
+budget ends the run with a stable failure status and preserves its checkpoint.
+
+## Backfill and live modes
+
+Backfill and live ingestion have separate schedules, concurrency, log ranges,
+and budgets.
+
+Backfill processes explicit finite ranges and commits checkpoints only after the
+corresponding normalized facts are durable.
+
+Live ingestion starts from a durable checkpoint, applies the configured
+confirmation policy, detects block-hash changes, and reconciles reorgs
+idempotently.
+
+Neither mode may silently scan from genesis or repeatedly rescan completed
+ranges.
+
+## Alerts
+
+Alert on conditions that require action rather than every failed request.
+Initial alert categories include:
+
+- repeated run failure;
+- growing checkpoint lag;
+- circuit breaker open;
+- daily budget thresholds;
+- unexpected reorg depth;
+- quarantine growth;
+- source-verification mismatch;
+- no progress despite successful RPC responses.
+
+Alert destinations are selected when deployment infrastructure is chosen.
+
+## Consequences
+
+### Positive
+
+- provider failures and adapter mismatches remain distinguishable;
+- runaway retries and scans stop before exceeding configured budgets;
+- checkpoints make restarts predictable and limit duplicate work;
+- operators can diagnose failures without exposing secrets;
+- PostgreSQL remains focused on durable product and run state.
+
+### Negative
+
+- persistent ingestion requires additional state, metrics, and configuration;
+- budget enforcement may intentionally pause ingestion;
+- thresholds require tuning from measured provider behavior;
+- observability infrastructure adds maintenance and storage cost.
+
+## Rejected alternatives
+
+### Store every log and RPC response in PostgreSQL
+
+Rejected because it duplicates operational telemetry, increases cost, and may
+persist secrets or adversarial payloads.
+
+### Retry every error
+
+Rejected because deterministic ABI, contract, and validation failures cannot be
+fixed by repetition and can create loops and cost spikes.
+
+### Unlimited provider failover
+
+Rejected because cycling providers can multiply cost while hiding a broken
+adapter or deployment assumption.
+
+### Add limits only after production traffic
+
+Rejected because the persistent indexer is an unattended cost-producing system;
+budgets and hard stops are prerequisites, not later optimizations.

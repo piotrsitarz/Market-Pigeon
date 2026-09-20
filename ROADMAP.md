@@ -1,7 +1,7 @@
 # Market Pigeon — Roadmap
 
 Status: APPROVED FOR FIRST PRODUCT SLICE
-Updated: 2026-09-19
+Updated: 2026-09-20
 
 Two tracks run in parallel but at different speeds.
 
@@ -26,7 +26,7 @@ Decisions:
 
 ## P1 — MVP v0: Pigeon Passport foundation
 
-Status: NEXT
+Status: IN PROGRESS
 
 Target product flow:
 
@@ -39,7 +39,7 @@ protocol data into understandable, normalized token intelligence.
 
 ### MP-002A — Pons V2 connectivity proof
 
-Status: NEXT IMPLEMENTATION
+Status: COMPLETE — merged in PR #2 on 2026-09-20
 
 - provider-agnostic `viem` JSON-RPC client;
 - verify chain ID `4663` and Pons V2 factory bytecode;
@@ -52,6 +52,21 @@ MP-002A is chain-first and read-only. It excludes persistence, UI, metadata URL
 fetching, snipe-tax or launch quoting, signing, trading, and transactions. The
 known upstream source/documentation drift does not authorize guessing an ABI.
 
+The completed proof uses a pinned historical launch, verifies canonical event
+and state block hashes, preserves adapter provenance, and fails closed. Its
+default anchored mode requires an archive-capable Robinhood Chain RPC.
+
+### MP-003 — Bounded persistent Pons V2 indexer
+
+Status: NEXT IMPLEMENTATION
+
+- persist normalized launch facts and source provenance;
+- store restart-safe checkpoints and ingestion-run state;
+- separate bounded backfill from live ingestion;
+- add structured diagnostics, metrics, retry policy, circuit breaking, and
+  provider-budget enforcement;
+- follow ADR-003 and ADR-004 before fetching arbitrary metadata.
+
 ### MP-002B — Pons V1 historical adapter
 
 Planned after MP-002A. V1 coverage is valuable for origin and deployer history,
@@ -60,8 +75,7 @@ proof.
 
 ### Later P1 slices
 
-- normalized lifecycle persistence;
-- minimal continuous indexer and checkpoints;
+- token lifecycle projection from persisted verified facts;
 - token directory and Passport page;
 - creator history;
 - safely bounded metadata only after a dedicated security review.
