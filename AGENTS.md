@@ -86,8 +86,13 @@ Always:
 - apply a maximum request count, runtime, concurrency, retry count, log range,
   response size, and total attempt budget per run;
 - use exponential backoff with jitter and honor valid `Retry-After` guidance;
-- use checkpoints so completed ranges are not scanned repeatedly;
+- key checkpoints by source deployment, ingestion mode, and immutable stream
+  identity; never let backfill update the live cursor;
+- advance only the highest contiguous durably committed block, with single-writer
+  or compare-and-swap protection per checkpoint stream;
 - keep backfill and live ingestion as distinct modes with separate budgets;
+- retain bounded canonical block-hash anchors, enforce a maximum reorg lookback,
+  and fail closed before mutation when no common ancestor is found;
 - use a bounded circuit breaker and bounded provider fallback;
 - aggregate provider usage and alert before the daily RPC budget is exhausted;
 - hard-stop before exceeding a configured cost or request budget;
