@@ -42,6 +42,13 @@ describe("MP-003A bounded backfill core", () => {
     });
   });
 
+  it("accepts pnpm's leading argument separator", () => {
+    expect(parseBackfillArgs(["--", "--from-block", "10", "--to-block", "10"])).toMatchObject({
+      fromBlock: 10n,
+      toBlock: 10n,
+    });
+  });
+
   it("uses deterministic processing/checkpoint identities including the finite range", () => {
     const left = streamKey({
       sourceDeploymentId: "source",

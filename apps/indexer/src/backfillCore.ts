@@ -23,6 +23,7 @@ export class BackfillFailure extends Error {
   constructor(
     readonly code:
       | "CONFIG_INVALID"
+      | "PERSISTENCE_STARTUP_FAILED"
       | "RPC_LOG_PROVENANCE_INCOMPLETE"
       | "RPC_RESPONSE_TOO_LARGE"
       | "RPC_CONTENT_ENCODING_UNSUPPORTED"
@@ -53,9 +54,10 @@ function finiteDecimal(value: string | undefined): bigint | undefined {
 /** Parses required finite CLI coordinates before any environment or network access. */
 export function parseBackfillArgs(argv: readonly string[]): BackfillArgs {
   const values = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 2) {
-    const key = argv[index];
-    const value = argv[index + 1];
+  const tokens = argv[0] === "--" ? argv.slice(1) : argv;
+  for (let index = 0; index < tokens.length; index += 2) {
+    const key = tokens[index];
+    const value = tokens[index + 1];
     if (!key || !value || !["--from-block", "--to-block", "--provider-alias"].includes(key)) {
       throw new BackfillFailure("CONFIG_INVALID", "argument_validation");
     }

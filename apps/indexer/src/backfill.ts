@@ -120,7 +120,11 @@ async function ensureModel(deps: RuntimeDeps) {
       fingerprint,
       sourceDeploymentId: sourceDeployment.id,
       abiFragmentSetId: abiFragmentSet.id,
-      ...PROCESSING,
+      adapterVersion: PROCESSING.adapterVersion,
+      verificationPolicy: PROCESSING.verificationPolicy,
+      finalityPolicy: PROCESSING.finalityPolicy,
+      normalizationVersion: PROCESSING.normalizationVersion,
+      derivationSchema: PROCESSING.derivationSchema,
     },
     update: {},
   });
@@ -367,26 +371,89 @@ async function commitBatch(
 
 async function blockStream(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
   await deps.prisma.$executeRaw`
-    UPDATE "CheckpointStream" SET status = 'blocked'
+    UPDATE "CheckpointStream"
+    SET status = 'blocked', "writerRunId" = NULL, "leaseExpiresAt" = NULL
     WHERE id = ${streamId} AND "writerRunId" = ${runId} AND "leaseExpiresAt" > CURRENT_TIMESTAMP
   `;
 }
 
+export async function releaseStreamClaim(
+  deps: RuntimeDeps,
+  streamId: string,
+  runId: string,
+): Promise<void> {
+  const released = await deps.prisma.checkpointStream.updateMany({
+    where: { id: streamId, writerRunId: runId, status: "active" },
+    data: { writerRunId: null, leaseExpiresAt: null },
+  });
+  if (released.count !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
+}
+
+async function completeRun(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
+  await deps.prisma.$transaction(async (tx) => {
+    const released = await tx.checkpointStream.updateMany({
+      where: { id: streamId, writerRunId: runId, status: "active" },
+      data: { writerRunId: null, leaseExpiresAt: null },
+    });
+    if (released.count !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
+    await tx.ingestionRun.update({
+      where: { id: runId },
+      data: {
+        status: "completed",
+        finishedAt: new Date(),
+        countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
+      },
+    });
+  });
+}
+
+export function classifyPersistenceStartupFailure(error: unknown): BackfillFailure {
+  if (error instanceof BackfillFailure) return error;
+  return new BackfillFailure("PERSISTENCE_STARTUP_FAILED", "persistence_startup");
+}
+
+export function sanitizedFailureDiagnostic(error: unknown): Record<string, string> {
+  if (!error || typeof error !== "object" || error instanceof BackfillFailure) return {};
+  const value = error as Record<string, unknown>;
+  const name =
+    typeof value.name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(value.name)
+      ? value.name
+      : "UnknownError";
+  const code =
+    typeof value.code === "string" && /^[A-Z0-9_]{1,32}$/.test(value.code) ? value.code : undefined;
+  return code ? { errorClass: name, libraryCode: code } : { errorClass: name };
+}
+
 export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promise<void> {
   const runId = randomUUID();
-  const model = await ensureModel(deps);
-  const run = await deps.prisma.ingestionRun.create({
-    data: {
-      id: runId,
-      mode: "backfill",
-      fromBlock: args.fromBlock,
-      toBlock: args.toBlock,
-      status: "running",
-      providerAlias: args.providerAlias,
-      limitsJson: boundedJson(MP003A_LIMIT_DEFAULTS, 2_048),
-      countersJson: "{}",
-    },
-  });
+  let model: Awaited<ReturnType<typeof ensureModel>>;
+  try {
+    model = await ensureModel(deps);
+    await deps.prisma.ingestionRun.create({
+      data: {
+        id: runId,
+        mode: "backfill",
+        fromBlock: args.fromBlock,
+        toBlock: args.toBlock,
+        status: "running",
+        providerAlias: args.providerAlias,
+        limitsJson: boundedJson(MP003A_LIMIT_DEFAULTS, 2_048),
+        countersJson: "{}",
+      },
+    });
+  } catch (error) {
+    const failure = classifyPersistenceStartupFailure(error);
+    deps.log({
+      event: "run_finish",
+      code: failure.code,
+      stage: failure.stage,
+      retryable: failure.retryable,
+      runId,
+      attempts: deps.rpc.attempts,
+      ...sanitizedFailureDiagnostic(error),
+    });
+    throw failure;
+  }
   let stream: Awaited<ReturnType<typeof claimStream>> | undefined;
   try {
     stream = await claimStream(deps, args, model, runId);
@@ -441,21 +508,15 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       });
       next = end + 1n;
     }
-    await deps.prisma.ingestionRun.update({
-      where: { id: run.id },
-      data: {
-        status: "completed",
-        finishedAt: new Date(),
-        countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
-      },
-    });
+    await completeRun(deps, stream.id, runId);
   } catch (error) {
     const failure =
       error instanceof BackfillFailure ? error : new BackfillFailure("RPC_REQUEST_FAILED", "run");
     if (failure.code === "CANONICALITY_MISMATCH" && stream)
       await blockStream(deps, stream.id, runId);
+    else if (stream) await releaseStreamClaim(deps, stream.id, runId);
     await deps.prisma.ingestionRun.update({
-      where: { id: run.id },
+      where: { id: runId },
       data: {
         status: "failed",
         terminalCode: failure.code,
@@ -504,13 +565,12 @@ async function verifyArchivePreflight(client: PublicClient): Promise<void> {
   await verifyPonsV2Launch(client, anchor, ponsV2Deployment.knownLaunch.blockNumber);
 }
 
-async function main(): Promise<void> {
+export async function main(): Promise<void> {
+  let args: BackfillArgs;
+  let rpc: IdentityRpc;
   try {
-    const args = parseBackfillArgs(process.argv.slice(2));
-    const rpc = new IdentityRpc(rpcUrlFromEnv(process.env), MP003A_LIMIT_DEFAULTS);
-    const { prisma } = await import("@market-pigeon/db");
-    await runBackfill(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
-    safeLog({ event: "run_finish", code: "OK" });
+    args = parseBackfillArgs(process.argv.slice(2));
+    rpc = new IdentityRpc(rpcUrlFromEnv(process.env), MP003A_LIMIT_DEFAULTS);
   } catch (error) {
     const failure =
       error instanceof BackfillFailure ? error : new BackfillFailure("CONFIG_INVALID", "startup");
@@ -519,6 +579,22 @@ async function main(): Promise<void> {
       code: failure.code,
       stage: failure.stage,
       retryable: failure.retryable,
+    });
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    const { prisma } = await import("@market-pigeon/db");
+    await runBackfill(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
+    safeLog({ event: "run_finish", code: "OK" });
+  } catch (error) {
+    const failure = classifyPersistenceStartupFailure(error);
+    safeLog({
+      event: "run_finish",
+      code: failure.code,
+      stage: failure.stage,
+      retryable: failure.retryable,
+      ...sanitizedFailureDiagnostic(error),
     });
     process.exitCode = 1;
   }
