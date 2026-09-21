@@ -131,6 +131,25 @@ function sameHash(left: unknown, right: unknown): boolean {
   );
 }
 
+async function checkedBlockHash(
+  client: PublicClient,
+  blockNumber: bigint,
+  code: Extract<ProofFailureCode, "EVENT_BLOCK_HASH_MISMATCH" | "STATE_BLOCK_HASH_CHANGED">,
+  stage: "event_block" | "state_block",
+  context: { chainId: number; factory: Address },
+): Promise<`0x${string}`> {
+  const header = await client.getBlock({ blockNumber });
+  const hash = header.hash;
+  if (header.number !== blockNumber || !sameHash(hash, hash)) {
+    throw new ProofFailure(code, stage, {
+      ...context,
+      blockNumber,
+      observedBlockHash: sameHash(hash, hash) ? (hash as `0x${string}`) : undefined,
+    });
+  }
+  return hash as `0x${string}`;
+}
+
 export type PonsV2Proof = {
   chainId: number;
   factory: Address;
@@ -358,7 +377,13 @@ export async function provePonsV2(
       blockNumber: head,
     });
   const stateBlockNumber = head - BigInt(confirmations);
-  const stateBlockHash = (await client.getBlock({ blockNumber: stateBlockNumber })).hash;
+  const stateBlockHash = await checkedBlockHash(
+    client,
+    stateBlockNumber,
+    "STATE_BLOCK_HASH_CHANGED",
+    "state_block",
+    { chainId, factory },
+  );
   let toBlock = stateBlockNumber;
   let selected: Awaited<ReturnType<typeof client.getLogs>>[number] | undefined;
   for (let i = 0; i < (anchor ? 1 : maxChunks); i++) {
@@ -434,7 +459,13 @@ export async function provePonsV2(
   const loggedEventHash = selected.blockHash;
   const expectedEventHash = anchor?.blockHash ?? loggedEventHash;
   const checkEventBlock = async (): Promise<void> => {
-    const observedEventHash = (await client.getBlock({ blockNumber: eventBlock })).hash;
+    const observedEventHash = await checkedBlockHash(
+      client,
+      eventBlock,
+      "EVENT_BLOCK_HASH_MISMATCH",
+      "event_block",
+      { chainId, factory },
+    );
     if (
       !sameHash(loggedEventHash, expectedEventHash) ||
       !sameHash(observedEventHash, expectedEventHash)
@@ -493,7 +524,13 @@ export async function provePonsV2(
     blockNumber: stateBlockNumber,
   });
   const checkStateBlock = async (): Promise<void> => {
-    const observedStateHash = (await client.getBlock({ blockNumber: stateBlockNumber })).hash;
+    const observedStateHash = await checkedBlockHash(
+      client,
+      stateBlockNumber,
+      "STATE_BLOCK_HASH_CHANGED",
+      "state_block",
+      { chainId, factory },
+    );
     if (!sameHash(stateBlockHash, observedStateHash)) {
       throw new ProofFailure("STATE_BLOCK_HASH_CHANGED", "state_block", {
         chainId,

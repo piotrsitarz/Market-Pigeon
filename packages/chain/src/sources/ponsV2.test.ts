@@ -39,12 +39,18 @@ const factoryState = {
   graduationThreshold: 4_200_000_000_000_000_000n,
 };
 
+function blockHeader(number: bigint, hash = blockHash) {
+  return { number, hash };
+}
+
 function mockClient() {
   const mock = {
     getChainId: vi.fn().mockResolvedValue(4663),
     getCode: vi.fn().mockResolvedValue("0x6000"),
     getBlockNumber: vi.fn().mockResolvedValue(1000n),
-    getBlock: vi.fn().mockResolvedValue({ hash: blockHash }),
+    getBlock: vi.fn().mockImplementation(({ blockNumber }: { blockNumber: bigint }) =>
+      blockHeader(blockNumber),
+    ),
     getLogs: vi.fn().mockResolvedValue([eventLog]),
     readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
       if (functionName === "getLaunchedToken") return factoryState;
@@ -166,8 +172,8 @@ describe("Pons V2 verification", () => {
   it("codes an event block hash mismatch", async () => {
     const { mock, client } = mockClient();
     mock.getBlock
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
+      .mockResolvedValueOnce(blockHeader(988n))
+      .mockResolvedValueOnce(blockHeader(900n, `0x${"c".repeat(64)}`));
     await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "EVENT_BLOCK_HASH_MISMATCH",
       stage: "event_block",
@@ -177,9 +183,9 @@ describe("Pons V2 verification", () => {
   it("codes a state block hash change", async () => {
     const { mock, client } = mockClient();
     mock.getBlock
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
+      .mockResolvedValueOnce(blockHeader(988n))
+      .mockResolvedValueOnce(blockHeader(900n))
+      .mockResolvedValueOnce(blockHeader(988n, `0x${"c".repeat(64)}`));
     await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "STATE_BLOCK_HASH_CHANGED",
       stage: "state_block",
@@ -195,14 +201,24 @@ describe("Pons V2 verification", () => {
     expect(proof.adapterVersion).toBe(ponsV2Deployment.adapterVersion);
   });
 
+  it("rejects a well-formed block header returned at the wrong requested height", async () => {
+    const { mock, client } = mockClient();
+    mock.getBlock.mockResolvedValueOnce(blockHeader(989n));
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+      code: "STATE_BLOCK_HASH_CHANGED",
+      stage: "state_block",
+      context: { blockNumber: 988n },
+    });
+  });
+
   it("rejects a changed event block at the final canonicality check", async () => {
     const { mock, client } = mockClient();
     mock.getBlock
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: blockHash })
-      .mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
+      .mockResolvedValueOnce(blockHeader(988n))
+      .mockResolvedValueOnce(blockHeader(900n))
+      .mockResolvedValueOnce(blockHeader(988n))
+      .mockResolvedValueOnce(blockHeader(988n))
+      .mockResolvedValueOnce(blockHeader(900n, `0x${"c".repeat(64)}`));
     await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "EVENT_BLOCK_HASH_MISMATCH",
       stage: "event_block",
@@ -212,8 +228,9 @@ describe("Pons V2 verification", () => {
 
   it("rejects a state block change at the final canonicality check", async () => {
     const { mock, client } = mockClient();
-    for (let i = 0; i < 5; i++) mock.getBlock.mockResolvedValueOnce({ hash: blockHash });
-    mock.getBlock.mockResolvedValueOnce({ hash: `0x${"c".repeat(64)}` });
+    for (const blockNumber of [988n, 900n, 988n, 988n, 900n])
+      mock.getBlock.mockResolvedValueOnce(blockHeader(blockNumber));
+    mock.getBlock.mockResolvedValueOnce(blockHeader(988n, `0x${"c".repeat(64)}`));
     await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
       code: "STATE_BLOCK_HASH_CHANGED",
       stage: "state_block",

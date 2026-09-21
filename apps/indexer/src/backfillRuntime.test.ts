@@ -1,16 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
-import { ProofFailure } from "@market-pigeon/chain";
+import { ponsV2Deployment, ProofFailure } from "@market-pigeon/chain";
 
 import {
   BackfillFailure,
   MP003A_LIMIT_DEFAULTS,
   parseBackfillArgs,
+  streamKey,
   type CompleteLog,
 } from "./backfillCore.js";
 import {
   assertBatchAdmission,
+  assertCanonical,
   assertCumulativeQuarantineBudget,
+  assertImmutableSourceDeployment,
   claimStream,
+  classifyRunFailure,
   commitBatch,
   fetchValidatedLogs,
   MAX_ADMITTED_RUN_ATTEMPT_COST,
@@ -52,7 +56,131 @@ function transactionPrisma<T extends object>(tx: T) {
 
 const liveDeadline = { attempts: 0, remainingRuntimeMs: () => 10_000 };
 
+function namedError(name: string, cause?: unknown): Error {
+  return Object.assign(new Error("provider details must not become a public failure message"), {
+    name,
+    cause,
+  });
+}
+
+function sourceDeploymentRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "deployment-id",
+    chainId: 4663,
+    protocol: "pons",
+    generation: ponsV2Deployment.generation,
+    factoryAddress: ponsV2Deployment.factory,
+    descriptorVersion: MP003A_PROCESSING.adapterVersion,
+    runtimeHash: ponsV2Deployment.runtimeCodeHash,
+    runtimeHashAlgorithm: "keccak256",
+    runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
+    runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
+    proxyImplementation: null,
+    proxyImplementationHash: null,
+    ...overrides,
+  };
+}
+
+function abiFragmentSetRecord(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "abi-id",
+    sourceDeploymentId: "deployment-id",
+    version: MP003A_PROCESSING.abiVersion,
+    signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
+    sourceReference: ponsV2Deployment.abiProvenance,
+    verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
+    liveVerified: true,
+    ...overrides,
+  };
+}
+
 describe("MP-003A runtime persistence contracts", () => {
+  it("rejects a canonical header returned for a different requested block height", async () => {
+    await expect(
+      assertCanonical(
+        {
+          getBlock: vi.fn().mockResolvedValue({
+            number: 11n,
+            hash: `0x${"a".repeat(64)}`,
+          }),
+        } as never,
+        10n,
+        `0x${"a".repeat(64)}`,
+      ),
+    ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+  });
+
+  it("rejects immutable deployment descriptor conflicts and accepts exact replay", async () => {
+    const expected = {
+      chainId: 4663,
+      protocol: "pons",
+      generation: ponsV2Deployment.generation,
+      factoryAddress: ponsV2Deployment.factory,
+      descriptorVersion: MP003A_PROCESSING.adapterVersion,
+      runtimeHash: ponsV2Deployment.runtimeCodeHash,
+      runtimeHashAlgorithm: "keccak256",
+      runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
+      runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
+      proxyImplementation: null,
+      proxyImplementationHash: null,
+    };
+    expect(() => assertImmutableSourceDeployment(expected, expected)).not.toThrow();
+    for (const conflictingDescriptor of [
+      { protocol: "other" },
+      { generation: "other" },
+      { runtimeHash: `0x${"f".repeat(64)}` },
+      { runtimeHashAlgorithm: "other" },
+      { runtimeVerifiedBlock: expected.runtimeVerifiedBlock + 1n },
+      { runtimeVerifiedHash: `0x${"e".repeat(64)}` },
+      { proxyImplementation: "0x1111111111111111111111111111111111111111" },
+    ]) {
+      expect(() =>
+        assertImmutableSourceDeployment({ ...expected, ...conflictingDescriptor }, expected),
+      ).toThrow("SOURCE_DEPLOYMENT_CONFLICT");
+    }
+  });
+
+  it("applies deployment descriptor conflict rejection before dependent startup persistence", async () => {
+    const sourceDeployment = { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord({ runtimeHash: `0x${"f".repeat(64)}` })) };
+    const abiFragmentSet = { upsert: vi.fn() };
+    await expect(
+      runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
+        prisma: transactionPrisma({ sourceDeployment, abiFragmentSet }),
+        rpc: liveDeadline,
+        client: {},
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "SOURCE_DEPLOYMENT_CONFLICT", stage: "source_deployment" });
+    expect(abiFragmentSet.upsert).not.toHaveBeenCalled();
+  });
+
+  it("classifies bounded wrapped deterministic viem and adapter failures without provider text", () => {
+    const cases = [
+      [
+        namedError(
+          "ContractFunctionExecutionError",
+          namedError("Error", new ProofFailure("CONTRACT_STATE_MISMATCH", "factory_state")),
+        ),
+        "CONTRACT_STATE_MISMATCH",
+        "factory_state",
+      ],
+      [namedError("ContractFunctionExecutionError", namedError("AbiDecodingError")), "ABI_DECODE_FAILED", "adapter"],
+      [
+        namedError("ContractFunctionExecutionError", new BackfillFailure("RPC_RATE_LIMITED", "rpc", true)),
+        "RPC_RATE_LIMITED",
+        "rpc",
+      ],
+    ] as const;
+    for (const [error, code, stage] of cases) {
+      const failure = classifyRunFailure(error);
+      expect(failure).toMatchObject({ code, stage });
+      expect(failure.message).not.toContain("provider details");
+    }
+    const cyclic = namedError("Error");
+    Object.assign(cyclic, { cause: cyclic });
+    expect(classifyRunFailure(cyclic)).toMatchObject({ code: "INTERNAL_FAILURE" });
+  });
+
   it("classifies an initial persistence failure without creating a run or leaking error text", async () => {
     const secret = "postgresql://private-user:private-password@example.invalid/private";
     const persistenceError = Object.assign(new Error(secret), {
@@ -738,6 +866,15 @@ describe("MP-003A runtime persistence contracts", () => {
   it("returns the current checkpoint row from a successful lease claim", async () => {
     const snapshot = {
       id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
       fromBlock: 10n,
       toBlock: 10n,
       highestCommittedBlock: 10n,
@@ -1004,15 +1141,29 @@ describe("MP-003A runtime persistence contracts", () => {
       const events: Record<string, unknown>[] = [];
       const stream = {
         id: "stream-id",
+        streamKey: streamKey({
+          sourceDeploymentId: "deployment-id",
+          processingIdentityId: "identity-id",
+          fromBlock: 10n,
+          toBlock: 10n,
+        }),
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        mode: "backfill",
         fromBlock: 10n,
         toBlock: 10n,
         highestCommittedBlock: null,
         highestCommittedHash: null,
       };
       const prisma = transactionPrisma({
-        sourceDeployment: { upsert: vi.fn().mockResolvedValue({ id: "deployment-id" }) },
-        abiFragmentSet: { upsert: vi.fn().mockResolvedValue({ id: "abi-id" }) },
-        processingIdentity: { upsert: vi.fn().mockResolvedValue({ id: "identity-id" }) },
+        sourceDeployment: { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord()) },
+        abiFragmentSet: { upsert: vi.fn().mockResolvedValue(abiFragmentSetRecord()) },
+        processingIdentity: {
+          upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+            id: "identity-id",
+            ...create,
+          })),
+        },
         ingestionRun: { create: vi.fn(), update: vi.fn() },
         checkpointStream: {
           upsert: vi.fn().mockResolvedValue(stream),

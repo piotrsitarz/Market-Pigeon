@@ -208,64 +208,116 @@ function processingFingerprint(): string {
   });
 }
 
+type SourceDeploymentDescriptor = {
+  chainId: number;
+  protocol: string;
+  generation: string;
+  factoryAddress: string;
+  descriptorVersion: string;
+  runtimeHash: string;
+  runtimeHashAlgorithm: string;
+  runtimeVerifiedBlock: bigint;
+  runtimeVerifiedHash: string;
+  proxyImplementation: string | null;
+  proxyImplementationHash: string | null;
+};
+
+function sourceDeploymentDescriptor(): SourceDeploymentDescriptor {
+  return {
+    chainId: ROBINHOOD_CHAIN_ID,
+    protocol: "pons",
+    generation: ponsV2Deployment.generation,
+    factoryAddress: ponsV2Deployment.factory,
+    descriptorVersion: MP003A_PROCESSING.adapterVersion,
+    runtimeHash: ponsV2Deployment.runtimeCodeHash,
+    runtimeHashAlgorithm: "keccak256",
+    runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
+    runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
+    proxyImplementation: null,
+    proxyImplementationHash: null,
+  };
+}
+
+export function assertImmutableSourceDeployment(
+  persisted: SourceDeploymentDescriptor,
+  expected: SourceDeploymentDescriptor,
+): void {
+  if (
+    Object.entries(expected).some(
+      ([key, value]) => persisted[key as keyof SourceDeploymentDescriptor] !== value,
+    )
+  )
+    throw new BackfillFailure("SOURCE_DEPLOYMENT_CONFLICT", "source_deployment");
+}
+
 async function ensureModel(deps: RuntimeDeps) {
   const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
   return deps.prisma.$transaction(
     async (prisma) => {
       await setTransactionStatementTimeout(prisma, deps.rpc);
+      const descriptor = sourceDeploymentDescriptor();
       const sourceDeployment = await prisma.sourceDeployment.upsert({
         where: {
           chainId_factoryAddress_descriptorVersion: {
-            chainId: ROBINHOOD_CHAIN_ID,
-            factoryAddress: ponsV2Deployment.factory,
-            descriptorVersion: MP003A_PROCESSING.adapterVersion,
+            chainId: descriptor.chainId,
+            factoryAddress: descriptor.factoryAddress,
+            descriptorVersion: descriptor.descriptorVersion,
           },
         },
-        create: {
-          chainId: ROBINHOOD_CHAIN_ID,
-          protocol: "pons",
-          generation: ponsV2Deployment.generation,
-          factoryAddress: ponsV2Deployment.factory,
-          descriptorVersion: MP003A_PROCESSING.adapterVersion,
-          runtimeHash: ponsV2Deployment.runtimeCodeHash,
-          runtimeHashAlgorithm: "keccak256",
-          runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
-          runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
-        },
+        create: descriptor,
         update: {},
       });
+      assertImmutableSourceDeployment(sourceDeployment, descriptor);
+      const abiDescriptor = {
+        sourceDeploymentId: sourceDeployment.id,
+        version: MP003A_PROCESSING.abiVersion,
+        signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
+        sourceReference: ponsV2Deployment.abiProvenance,
+        verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
+        liveVerified: true,
+      };
       const abiFragmentSet = await prisma.abiFragmentSet.upsert({
         where: {
           sourceDeploymentId_version: {
-            sourceDeploymentId: sourceDeployment.id,
-            version: MP003A_PROCESSING.abiVersion,
+            sourceDeploymentId: abiDescriptor.sourceDeploymentId,
+            version: abiDescriptor.version,
           },
         },
-        create: {
-          sourceDeploymentId: sourceDeployment.id,
-          version: MP003A_PROCESSING.abiVersion,
-          signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
-          sourceReference: ponsV2Deployment.abiProvenance,
-          verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
-          liveVerified: true,
-        },
+        create: abiDescriptor,
         update: {},
       });
+      if (
+        abiFragmentSet.sourceDeploymentId !== abiDescriptor.sourceDeploymentId ||
+        abiFragmentSet.version !== abiDescriptor.version ||
+        abiFragmentSet.signatures !== abiDescriptor.signatures ||
+        abiFragmentSet.sourceReference !== abiDescriptor.sourceReference ||
+        abiFragmentSet.verifiedAt.getTime() !== abiDescriptor.verifiedAt.getTime() ||
+        abiFragmentSet.liveVerified !== abiDescriptor.liveVerified
+      )
+        throw new BackfillFailure("ABI_FRAGMENT_SET_CONFLICT", "abi_fragment_set");
       const fingerprint = processingFingerprint();
+      const processingDescriptor = {
+        fingerprint,
+        sourceDeploymentId: sourceDeployment.id,
+        abiFragmentSetId: abiFragmentSet.id,
+        adapterVersion: MP003A_PROCESSING.adapterVersion,
+        verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+        finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+        normalizationVersion: MP003A_PROCESSING.normalizationVersion,
+        derivationSchema: MP003A_PROCESSING.derivationSchema,
+      };
       const processingIdentity = await prisma.processingIdentity.upsert({
         where: { fingerprint },
-        create: {
-          fingerprint,
-          sourceDeploymentId: sourceDeployment.id,
-          abiFragmentSetId: abiFragmentSet.id,
-          adapterVersion: MP003A_PROCESSING.adapterVersion,
-          verificationPolicy: MP003A_PROCESSING.verificationPolicy,
-          finalityPolicy: MP003A_PROCESSING.finalityPolicy,
-          normalizationVersion: MP003A_PROCESSING.normalizationVersion,
-          derivationSchema: MP003A_PROCESSING.derivationSchema,
-        },
+        create: processingDescriptor,
         update: {},
       });
+      if (
+        Object.entries(processingDescriptor).some(
+          ([key, value]) =>
+            processingIdentity[key as keyof typeof processingDescriptor] !== value,
+        )
+      )
+        throw new BackfillFailure("PROCESSING_IDENTITY_CONFLICT", "processing_identity");
       return { sourceDeployment, abiFragmentSet, processingIdentity };
     },
     { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
@@ -300,7 +352,14 @@ export async function claimStream(
         },
         update: {},
       });
-      if (stream.fromBlock !== args.fromBlock || stream.toBlock !== args.toBlock)
+      if (
+        stream.streamKey !== key ||
+        stream.sourceDeploymentId !== model.sourceDeployment.id ||
+        stream.processingIdentityId !== model.processingIdentity.id ||
+        stream.mode !== "backfill" ||
+        stream.fromBlock !== args.fromBlock ||
+        stream.toBlock !== args.toBlock
+      )
         throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
       const claimed = await prisma.$queryRaw<ClaimedStream[]>`
     UPDATE "CheckpointStream"
@@ -452,14 +511,18 @@ async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: stri
   );
 }
 
-async function assertCanonical(
+export async function assertCanonical(
   client: PublicClient,
   blockNumber: bigint,
   expectedHash?: string,
 ): Promise<string> {
   const block = await client.getBlock({ blockNumber });
   const hash = block.hash?.toLowerCase();
-  if (!hash || (expectedHash && hash !== expectedHash.toLowerCase()))
+  if (
+    block.number !== blockNumber ||
+    !hash ||
+    (expectedHash && hash !== expectedHash.toLowerCase())
+  )
     throw new BackfillFailure("CANONICALITY_MISMATCH", "canonicality");
   return hash;
 }
@@ -1066,19 +1129,66 @@ function isPersistenceError(error: unknown): boolean {
   );
 }
 
+const MAX_FAILURE_CAUSE_DEPTH = 8;
+
+function failureCauseChain(error: unknown): unknown[] {
+  const chain: unknown[] = [];
+  const seen = new Set<object>();
+  let current: unknown = error;
+  for (
+    let depth = 0;
+    depth < MAX_FAILURE_CAUSE_DEPTH && current && typeof current === "object";
+    depth += 1
+  ) {
+    if (seen.has(current)) break;
+    seen.add(current);
+    chain.push(current);
+    current = (current as { cause?: unknown }).cause;
+  }
+  return chain;
+}
+
+function deterministicWrappedFailure(error: unknown): BackfillFailure | undefined {
+  const chain = failureCauseChain(error);
+  for (const item of chain) {
+    if (item instanceof BackfillFailure) return item;
+    if (item instanceof ProofFailure && deterministicAdapterCodes.has(item.code as BackfillFailureCode))
+      return new BackfillFailure(item.code as BackfillFailureCode, safeAdapterStage(item.stage), false);
+  }
+  let rateLimited = false;
+  let timedOut = false;
+  let abiDecodeFailed = false;
+  let contractStateFailed = false;
+  for (const item of chain) {
+    if (isPersistenceError(item))
+      return new BackfillFailure("PERSISTENCE_OPERATION_FAILED", "persistence_operation");
+    const value = item as { name?: unknown; status?: unknown; code?: unknown };
+    if (
+      value.status === 429 ||
+      value.code === 429 ||
+      value.code === -32005 ||
+      value.name === "LimitExceededRpcError"
+    )
+      rateLimited = true;
+    if (value.name === "TimeoutError" || value.name === "HttpRequestTimeoutError") timedOut = true;
+    if (typeof value.name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(value.name))
+      abiDecodeFailed = true;
+    if (
+      value.name === "ContractFunctionRevertedError" ||
+      value.name === "ContractFunctionZeroDataError"
+    )
+      contractStateFailed = true;
+  }
+  if (rateLimited) return new BackfillFailure("RPC_RATE_LIMITED", "rpc", true);
+  if (timedOut) return new BackfillFailure("RPC_TIMEOUT", "rpc", true);
+  if (abiDecodeFailed) return new BackfillFailure("ABI_DECODE_FAILED", "adapter");
+  if (contractStateFailed) return new BackfillFailure("CONTRACT_STATE_MISMATCH", "adapter");
+  return undefined;
+}
+
 export function classifyRunFailure(error: unknown): BackfillFailure {
-  if (error instanceof BackfillFailure) return error;
-  if (
-    error instanceof ProofFailure &&
-    deterministicAdapterCodes.has(error.code as BackfillFailureCode)
-  )
-    return new BackfillFailure(
-      error.code as BackfillFailureCode,
-      safeAdapterStage(error.stage),
-      false,
-    );
-  if (isPersistenceError(error))
-    return new BackfillFailure("PERSISTENCE_OPERATION_FAILED", "persistence_operation");
+  const wrapped = deterministicWrappedFailure(error);
+  if (wrapped) return wrapped;
   return new BackfillFailure("INTERNAL_FAILURE", "run");
 }
 

@@ -50,7 +50,10 @@ describe("connectivity command", () => {
       getChainId: vi.fn().mockResolvedValue(4663),
       getCode: vi.fn().mockResolvedValue("0x6000"),
       getBlockNumber: vi.fn().mockResolvedValue(anchor.blockNumber + 100_000n),
-      getBlock: vi.fn().mockResolvedValue({ hash: anchor.blockHash }),
+      getBlock: vi.fn().mockImplementation(({ blockNumber }: { blockNumber: bigint }) => ({
+        number: blockNumber,
+        hash: anchor.blockHash,
+      })),
       getLogs,
     } as unknown as Parameters<typeof runConnectivityProof>[0];
     await expect(runConnectivityProof(client)).rejects.toMatchObject({
