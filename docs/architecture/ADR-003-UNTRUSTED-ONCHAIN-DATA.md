@@ -67,6 +67,13 @@ identity.
 Addresses must be parsed and normalized by the chain library. Identity keys
 must never be constructed from display strings.
 
+Address validation is field-specific. The zero address is rejected for required
+contract identities, but it may be a legitimate sentinel when that meaning is
+verified for the configured protocol deployment. Preserve the raw sentinel and
+normalize its meaning into a typed domain value. A sentinel is not an ERC-20
+identity and must never create an asset keyed as `(chainId, zeroAddress)`. For
+Pons V2, `pairToken == zeroAddress` means the native ETH quote asset.
+
 ## Source verification
 
 Before Market Pigeon marks a protocol source as verified, it must validate:
@@ -79,11 +86,14 @@ Before Market Pigeon marks a protocol source as verified, it must validate:
    the deployment is upgradeable;
 5. event emitter address;
 6. successful decoding with a minimal verified ABI;
-7. required non-zero addresses;
-8. consistency between the event and authoritative contract state;
-9. expected token, curve, factory, pair asset, and deployer relationships where
-   the protocol exposes them;
-10. deployment provenance and adapter version.
+7. field-specific address invariants: required contract identities are non-zero,
+   while zero is accepted only as a reviewed protocol sentinel;
+8. typed sentinel interpretation without manufacturing a contract or asset
+   identity;
+9. consistency between the event and authoritative contract state;
+10. expected token, curve, factory, pair asset, and deployer relationships where
+    the protocol exposes them;
+11. deployment provenance and adapter version.
 
 Any source-verification mismatch fails closed. The record may remain visible as
 unverified evidence, but it must not be presented as a verified protocol launch.

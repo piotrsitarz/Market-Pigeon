@@ -53,6 +53,10 @@ Always:
 - identify assets by `(chainId, tokenAddress)`;
 - validate chain ID, deployment address, versioned runtime-bytecode identity,
   log emitter, decoding, and required cross-contract relationships;
+- validate addresses by field-specific reviewed protocol semantics: reject zero
+  for required contract identities, but preserve a verified zero-address sentinel
+  as a typed domain value; Pons V2 `pairToken == zeroAddress` means native ETH
+  and must never become an ERC-20 asset at `(chainId, zeroAddress)`;
 - pin reviewed runtime-code hashes and their block evidence to the deployment
   descriptor and adapter version; never learn a replacement baseline silently;
 - resolve and verify proxy implementation identity at the same block when a
