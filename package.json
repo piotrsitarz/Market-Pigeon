@@ -16,7 +16,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --check .",
-    "db:generate": "pnpm --filter @market-pigeon/db db:generate"
+    "db:generate": "pnpm --filter @market-pigeon/db db:generate",
+    "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

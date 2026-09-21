@@ -3,6 +3,8 @@ import { zeroAddress } from "viem";
 
 import {
   BackfillFailure,
+  boundedJson,
+  MP003A_LIMIT_DEFAULTS,
   normalizeQuoteAsset,
   parseBackfillArgs,
   stableFingerprint,
@@ -83,6 +85,33 @@ describe("MP-003A bounded backfill core", () => {
     expect(() => validateLogProvenance([log, { ...log, data: "0x12" }], 10n, 10n)).toThrow(
       "RPC_LOG_PROVENANCE_INCOMPLETE",
     );
+  });
+
+  it("rejects oversized raw contents before persistence and preserves valid boundary JSON", () => {
+    const boundary = {
+      ...log,
+      data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes)}`,
+      topics: Array.from(
+        { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics },
+        () => `0x${"a".repeat(64)}`,
+      ),
+    };
+    expect(validateLogProvenance([boundary], 10n, 10n)).toHaveLength(1);
+    for (const oversized of [
+      {
+        ...log,
+        topics: Array.from(
+          { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics + 1 },
+          () => log.topics[0],
+        ),
+      },
+      { ...log, topics: [`0x${"a".repeat(66)}`] },
+      { ...log, data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes + 1)}` },
+    ]) {
+      expect(() => validateLogProvenance([oversized], 10n, 10n)).toThrow("RAW_LOG_CONTENT_INVALID");
+    }
+    const reduced = boundedJson({ payload: "x".repeat(100) }, 20);
+    expect(() => JSON.parse(reduced)).not.toThrow();
   });
 
   it("preserves the native zero sentinel without creating an ERC-20 identity", () => {

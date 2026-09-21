@@ -81,12 +81,25 @@ type RuntimeDeps = {
   log: (event: Record<string, unknown>) => void;
 };
 
+type IngestionEvent = {
+  event: "run_start" | "checkpoint_commit" | "run_finish";
+  code: "OK" | BackfillFailureCode;
+  stage: string;
+  retryable: boolean;
+  attempts?: number;
+  fromBlock?: string;
+  toBlock?: string;
+  errorClass?: string;
+  libraryCode?: string;
+};
+
 type CheckpointState = {
   highestCommittedBlock: bigint | null;
   highestCommittedHash: string | null;
   inProgressBlockNumber: bigint | null;
   inProgressBlockHash: string | null;
   inProgressLogIndex: number | null;
+  inProgressRemainderJson: string | null;
 };
 
 type ClaimedStream = CheckpointState & {
@@ -99,7 +112,18 @@ type BlockWork = {
   logs: CompleteLog[];
   complete: boolean;
   nextCursor: number | null;
+  remainder: CompleteLog[];
 };
+
+type ObservedRemainder = Array<{
+  blockHash: string;
+  transactionHash: string;
+  logIndex: number;
+  contentHash: string;
+}>;
+
+const blockHashPattern = /^0x[0-9a-f]{64}$/;
+const fingerprintPattern = /^[0-9a-f]{64}$/;
 
 export function assertBatchAdmission(rpc: IdentityRpc): void {
   if (MP003A_LIMIT_DEFAULTS.maxAttempts - rpc.attempts < MAX_BATCH_ATTEMPT_COST)
@@ -130,6 +154,33 @@ function safeLog(event: Record<string, unknown>): void {
   console.log(boundedJson(event, MP003A_LIMIT_DEFAULTS.maxLogBytes));
 }
 
+export function runLogger(
+  deps: RuntimeDeps,
+  args: BackfillArgs,
+  runId: string,
+  model?: Awaited<ReturnType<typeof ensureModel>>,
+): (event: IngestionEvent) => void {
+  const context = {
+    runId,
+    chainId: ROBINHOOD_CHAIN_ID,
+    sourceDeploymentId: model?.sourceDeployment.id ?? null,
+    processingIdentityId: model?.processingIdentity.id ?? null,
+    adapterVersion: MP003A_PROCESSING.adapterVersion,
+    verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+    providerAlias: args.providerAlias,
+  };
+  return (event) => deps.log({ ...context, ...event });
+}
+
+async function setTransactionStatementTimeout(
+  tx: { $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => Promise<unknown> },
+  rpc: IdentityRpc,
+): Promise<void> {
+  // SET LOCAL is released automatically when this transaction ends, so no
+  // statement-timeout setting can leak into Prisma's pooled connections.
+  await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(persistenceTimeoutMs(rpc))}, true)`;
+}
+
 function rpcUrlFromEnv(env: NodeJS.ProcessEnv): string {
   const value = env.ROBINHOOD_RPC_URL;
   try {
@@ -158,61 +209,67 @@ function processingFingerprint(): string {
 }
 
 async function ensureModel(deps: RuntimeDeps) {
-  const { prisma } = deps;
-  const sourceDeployment = await prisma.sourceDeployment.upsert({
-    where: {
-      chainId_factoryAddress_descriptorVersion: {
-        chainId: ROBINHOOD_CHAIN_ID,
-        factoryAddress: ponsV2Deployment.factory,
-        descriptorVersion: MP003A_PROCESSING.adapterVersion,
-      },
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  return deps.prisma.$transaction(
+    async (prisma) => {
+      await setTransactionStatementTimeout(prisma, deps.rpc);
+      const sourceDeployment = await prisma.sourceDeployment.upsert({
+        where: {
+          chainId_factoryAddress_descriptorVersion: {
+            chainId: ROBINHOOD_CHAIN_ID,
+            factoryAddress: ponsV2Deployment.factory,
+            descriptorVersion: MP003A_PROCESSING.adapterVersion,
+          },
+        },
+        create: {
+          chainId: ROBINHOOD_CHAIN_ID,
+          protocol: "pons",
+          generation: ponsV2Deployment.generation,
+          factoryAddress: ponsV2Deployment.factory,
+          descriptorVersion: MP003A_PROCESSING.adapterVersion,
+          runtimeHash: ponsV2Deployment.runtimeCodeHash,
+          runtimeHashAlgorithm: "keccak256",
+          runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
+          runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
+        },
+        update: {},
+      });
+      const abiFragmentSet = await prisma.abiFragmentSet.upsert({
+        where: {
+          sourceDeploymentId_version: {
+            sourceDeploymentId: sourceDeployment.id,
+            version: MP003A_PROCESSING.abiVersion,
+          },
+        },
+        create: {
+          sourceDeploymentId: sourceDeployment.id,
+          version: MP003A_PROCESSING.abiVersion,
+          signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
+          sourceReference: ponsV2Deployment.abiProvenance,
+          verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
+          liveVerified: true,
+        },
+        update: {},
+      });
+      const fingerprint = processingFingerprint();
+      const processingIdentity = await prisma.processingIdentity.upsert({
+        where: { fingerprint },
+        create: {
+          fingerprint,
+          sourceDeploymentId: sourceDeployment.id,
+          abiFragmentSetId: abiFragmentSet.id,
+          adapterVersion: MP003A_PROCESSING.adapterVersion,
+          verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+          finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+          normalizationVersion: MP003A_PROCESSING.normalizationVersion,
+          derivationSchema: MP003A_PROCESSING.derivationSchema,
+        },
+        update: {},
+      });
+      return { sourceDeployment, abiFragmentSet, processingIdentity };
     },
-    create: {
-      chainId: ROBINHOOD_CHAIN_ID,
-      protocol: "pons",
-      generation: ponsV2Deployment.generation,
-      factoryAddress: ponsV2Deployment.factory,
-      descriptorVersion: MP003A_PROCESSING.adapterVersion,
-      runtimeHash: ponsV2Deployment.runtimeCodeHash,
-      runtimeHashAlgorithm: "keccak256",
-      runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
-      runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
-    },
-    update: {},
-  });
-  const abiFragmentSet = await prisma.abiFragmentSet.upsert({
-    where: {
-      sourceDeploymentId_version: {
-        sourceDeploymentId: sourceDeployment.id,
-        version: MP003A_PROCESSING.abiVersion,
-      },
-    },
-    create: {
-      sourceDeploymentId: sourceDeployment.id,
-      version: MP003A_PROCESSING.abiVersion,
-      signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
-      sourceReference: ponsV2Deployment.abiProvenance,
-      verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
-      liveVerified: true,
-    },
-    update: {},
-  });
-  const fingerprint = processingFingerprint();
-  const processingIdentity = await prisma.processingIdentity.upsert({
-    where: { fingerprint },
-    create: {
-      fingerprint,
-      sourceDeploymentId: sourceDeployment.id,
-      abiFragmentSetId: abiFragmentSet.id,
-      adapterVersion: MP003A_PROCESSING.adapterVersion,
-      verificationPolicy: MP003A_PROCESSING.verificationPolicy,
-      finalityPolicy: MP003A_PROCESSING.finalityPolicy,
-      normalizationVersion: MP003A_PROCESSING.normalizationVersion,
-      derivationSchema: MP003A_PROCESSING.derivationSchema,
-    },
-    update: {},
-  });
-  return { sourceDeployment, abiFragmentSet, processingIdentity };
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
 }
 
 export async function claimStream(
@@ -227,34 +284,41 @@ export async function claimStream(
     fromBlock: args.fromBlock,
     toBlock: args.toBlock,
   });
-  const stream = await deps.prisma.checkpointStream.upsert({
-    where: { streamKey: key },
-    create: {
-      streamKey: key,
-      sourceDeploymentId: model.sourceDeployment.id,
-      processingIdentityId: model.processingIdentity.id,
-      mode: "backfill",
-      fromBlock: args.fromBlock,
-      toBlock: args.toBlock,
-    },
-    update: {},
-  });
-  if (stream.fromBlock !== args.fromBlock || stream.toBlock !== args.toBlock)
-    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
-  const claimed = await deps.prisma.$queryRaw<ClaimedStream[]>`
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  return deps.prisma.$transaction(
+    async (prisma) => {
+      await setTransactionStatementTimeout(prisma, deps.rpc);
+      const stream = await prisma.checkpointStream.upsert({
+        where: { streamKey: key },
+        create: {
+          streamKey: key,
+          sourceDeploymentId: model.sourceDeployment.id,
+          processingIdentityId: model.processingIdentity.id,
+          mode: "backfill",
+          fromBlock: args.fromBlock,
+          toBlock: args.toBlock,
+        },
+        update: {},
+      });
+      if (stream.fromBlock !== args.fromBlock || stream.toBlock !== args.toBlock)
+        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
+      const claimed = await prisma.$queryRaw<ClaimedStream[]>`
     UPDATE "CheckpointStream"
     SET "writerRunId" = ${runId},
         "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
     WHERE id = ${stream.id} AND status = 'active'
       AND ("writerRunId" IS NULL OR "writerRunId" = ${runId} OR "leaseExpiresAt" <= CURRENT_TIMESTAMP)
     RETURNING id, "fromBlock", "toBlock", "highestCommittedBlock", "highestCommittedHash",
-      "inProgressBlockNumber", "inProgressBlockHash", "inProgressLogIndex"
-  `;
-  const current = claimed[0];
-  if (!current) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
-  if (current.fromBlock !== args.fromBlock || current.toBlock !== args.toBlock)
-    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
-  return current;
+      "inProgressBlockNumber", "inProgressBlockHash", "inProgressLogIndex", "inProgressRemainderJson"
+      `;
+      const current = claimed[0];
+      if (!current) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
+      if (current.fromBlock !== args.fromBlock || current.toBlock !== args.toBlock)
+        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
+      return current;
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
 }
 
 function checkpointState(stream: ClaimedStream): CheckpointState {
@@ -264,7 +328,90 @@ function checkpointState(stream: ClaimedStream): CheckpointState {
     inProgressBlockNumber: stream.inProgressBlockNumber,
     inProgressBlockHash: stream.inProgressBlockHash,
     inProgressLogIndex: stream.inProgressLogIndex,
+    inProgressRemainderJson: stream.inProgressRemainderJson,
   };
+}
+
+function logContentHash(log: CompleteLog): string {
+  return stableFingerprint({
+    address: log.address,
+    data: log.data,
+    topics: log.topics.join(","),
+    blockNumber: log.blockNumber.toString(10),
+  });
+}
+
+export function observedRemainder(logs: CompleteLog[]): string {
+  const value: ObservedRemainder = logs.map((log) => ({
+    blockHash: log.blockHash,
+    transactionHash: log.transactionHash,
+    logIndex: log.logIndex,
+    contentHash: logContentHash(log),
+  }));
+  const json = JSON.stringify(value);
+  if (Buffer.byteLength(json) > MP003A_LIMIT_DEFAULTS.maxInProgressRemainderBytes)
+    throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "observed_remainder");
+  return json;
+}
+
+export function parseObservedRemainder(value: string | null): ObservedRemainder {
+  if (value === null) return [];
+  if (Buffer.byteLength(value) > MP003A_LIMIT_DEFAULTS.maxInProgressRemainderBytes)
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "observed_remainder");
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (
+      !Array.isArray(parsed) ||
+      parsed.length > MP003A_LIMIT_DEFAULTS.maxLogs ||
+      !parsed.every(
+        (entry) =>
+          entry &&
+          typeof entry === "object" &&
+          typeof (entry as { blockHash?: unknown }).blockHash === "string" &&
+          blockHashPattern.test((entry as { blockHash: string }).blockHash) &&
+          typeof (entry as { transactionHash?: unknown }).transactionHash === "string" &&
+          blockHashPattern.test((entry as { transactionHash: string }).transactionHash) &&
+          Number.isSafeInteger((entry as { logIndex?: unknown }).logIndex) &&
+          (entry as { logIndex: number }).logIndex >= 0 &&
+          typeof (entry as { contentHash?: unknown }).contentHash === "string" &&
+          fingerprintPattern.test((entry as { contentHash: string }).contentHash),
+      )
+    )
+      throw new Error();
+    const remainder = parsed as ObservedRemainder;
+    if (
+      remainder.some(
+        (entry, index) => index > 0 && remainder[index - 1]!.logIndex >= entry.logIndex,
+      )
+    )
+      throw new Error();
+    return remainder;
+  } catch {
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "observed_remainder");
+  }
+}
+
+export function validateObservedRemainder(
+  logs: CompleteLog[],
+  cursor: number | null,
+  contract: ObservedRemainder,
+): void {
+  if (contract.length === 0) return;
+  const remaining = logs.filter((log) => cursor === null || log.logIndex > cursor);
+  if (
+    contract.length > remaining.length ||
+    !contract.every((expected, index) => {
+      const actual = remaining[index];
+      return (
+        actual?.blockHash === expected.blockHash &&
+        actual.transactionHash === expected.transactionHash &&
+        actual.logIndex === expected.logIndex &&
+        logContentHash(actual) === expected.contentHash
+      );
+    })
+  ) {
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "observed_remainder", true);
+  }
 }
 
 /**
@@ -279,23 +426,30 @@ export function selectBlockWork(logs: CompleteLog[], cursor: number | null): Blo
     throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_cursor", true);
   const remaining = cursor === null ? ordered : ordered.filter((log) => log.logIndex > cursor);
   const selected = remaining.slice(0, MP003A_LIMIT_DEFAULTS.maxLogsPerCommit);
+  const remainder = remaining.slice(selected.length);
   return {
     logs: selected,
-    complete: selected.length === remaining.length,
+    complete: remainder.length === 0,
     nextCursor: selected.at(-1)?.logIndex ?? cursor,
+    remainder,
   };
 }
 
 async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
-  if (deps.rpc.remainingRuntimeMs() <= 0)
-    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
-  const renewed = await deps.prisma.$executeRaw`
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  await deps.prisma.$transaction(
+    async (tx) => {
+      await setTransactionStatementTimeout(tx, deps.rpc);
+      const renewed = await tx.$executeRaw`
     UPDATE "CheckpointStream"
     SET "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
     WHERE id = ${streamId} AND "writerRunId" = ${runId}
       AND "leaseExpiresAt" > CURRENT_TIMESTAMP AND status = 'active'
-  `;
-  if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_renewal");
+      `;
+      if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_renewal");
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
 }
 
 async function assertCanonical(
@@ -561,13 +715,14 @@ export async function commitBatch(
     checkpoint?: CheckpointState;
     completeBlock?: boolean;
     nextLogIndex?: number | null;
+    nextRemainderJson?: string | null;
   },
 ): Promise<CheckpointState> {
   const { prisma } = deps;
   const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
   return prisma.$transaction(
     async (tx) => {
-      persistenceTimeoutMs(deps.rpc);
+      await setTransactionStatementTimeout(tx, deps.rpc);
       const renewed = await tx.$executeRaw`
       UPDATE "CheckpointStream"
       SET "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
@@ -607,36 +762,43 @@ export async function commitBatch(
           transactionHash: log.transactionHash,
           logIndex: log.logIndex,
           emitterAddress: log.address,
-          topicsJson: boundedJson(log.topics, 8_192),
+          topicsJson: JSON.stringify(log.topics),
           data: log.data,
-          contentHash: stableFingerprint({
-            address: log.address,
-            data: log.data,
-            topics: log.topics.join(","),
-            blockNumber: log.blockNumber.toString(10),
-          }),
+          contentHash: logContentHash(log),
           sourceDeploymentId: input.model.sourceDeployment.id,
           canonicalStatus: "canonical_at_verification",
         });
+        const outcomeWhere = {
+          rawLogEvidenceId_processingIdentityId: {
+            rawLogEvidenceId: raw.id,
+            processingIdentityId: input.model.processingIdentity.id,
+          },
+        };
+        const existingOutcome = await tx.processingOutcome.findUnique({ where: outcomeWhere });
         if (disposition.kind === "quarantined") {
-          await tx.processingOutcome.upsert({
-            where: {
-              rawLogEvidenceId_processingIdentityId: {
+          const quarantineJson = quarantinePayload(disposition, input.quarantineBytes);
+          if (existingOutcome) {
+            if (
+              existingOutcome.disposition !== "quarantined" ||
+              existingOutcome.quarantineCode !== disposition.code ||
+              existingOutcome.quarantineJson !== quarantineJson
+            )
+              throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+          } else {
+            await tx.processingOutcome.create({
+              data: {
                 rawLogEvidenceId: raw.id,
                 processingIdentityId: input.model.processingIdentity.id,
+                disposition: "quarantined",
+                quarantineCode: disposition.code,
+                quarantineJson,
               },
-            },
-            create: {
-              rawLogEvidenceId: raw.id,
-              processingIdentityId: input.model.processingIdentity.id,
-              disposition: "quarantined",
-              quarantineCode: disposition.code,
-              quarantineJson: quarantinePayload(disposition, input.quarantineBytes),
-            },
-            update: {},
-          });
+            });
+          }
           continue;
         }
+        if (existingOutcome && existingOutcome.disposition !== "verified")
+          throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
         const quote = normalizeQuoteAsset(disposition.launch.pairToken);
         const tokenAsset = await tx.asset.upsert({
           where: {
@@ -661,39 +823,48 @@ export async function commitBatch(
                 update: {},
               })
             : null;
-        const outcome = await tx.processingOutcome.upsert({
-          where: {
-            rawLogEvidenceId_processingIdentityId: {
-              rawLogEvidenceId: raw.id,
-              processingIdentityId: input.model.processingIdentity.id,
-            },
-          },
-          create: {
+        const factData = {
+          sourceDeploymentId: input.model.sourceDeployment.id,
+          tokenAssetId: tokenAsset.id,
+          curveAddress: disposition.launch.curve,
+          deployerAddress: disposition.launch.deployer,
+          rawPairToken: quote.rawPairToken,
+          quoteKind: quote.kind,
+          quoteAssetId: quoteAsset?.id ?? null,
+          launchConfigId: disposition.launch.launchConfigId.toString(10),
+          graduationThreshold: disposition.launch.graduationThreshold.toString(10),
+          finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+          adapterVersion: MP003A_PROCESSING.adapterVersion,
+          abiVersion: MP003A_PROCESSING.abiVersion,
+          derivationVersion: MP003A_PROCESSING.derivationSchema,
+        };
+        if (existingOutcome) {
+          if (existingOutcome.quarantineCode !== null || existingOutcome.quarantineJson !== null)
+            throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+          const existingFact = await tx.ponsV2LaunchFact.findUnique({
+            where: { processingOutcomeId: existingOutcome.id },
+          });
+          if (
+            !existingFact ||
+            Object.entries(factData).some(
+              ([key, value]) => existingFact[key as keyof typeof factData] !== value,
+            )
+          )
+            throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+          continue;
+        }
+        const outcome = await tx.processingOutcome.create({
+          data: {
             rawLogEvidenceId: raw.id,
             processingIdentityId: input.model.processingIdentity.id,
             disposition: "verified",
           },
-          update: {},
         });
-        await tx.ponsV2LaunchFact.upsert({
-          where: { processingOutcomeId: outcome.id },
-          create: {
+        await tx.ponsV2LaunchFact.create({
+          data: {
             processingOutcomeId: outcome.id,
-            sourceDeploymentId: input.model.sourceDeployment.id,
-            tokenAssetId: tokenAsset.id,
-            curveAddress: disposition.launch.curve,
-            deployerAddress: disposition.launch.deployer,
-            rawPairToken: quote.rawPairToken,
-            quoteKind: quote.kind,
-            quoteAssetId: quoteAsset?.id,
-            launchConfigId: disposition.launch.launchConfigId.toString(10),
-            graduationThreshold: disposition.launch.graduationThreshold.toString(10),
-            finalityPolicy: MP003A_PROCESSING.finalityPolicy,
-            adapterVersion: MP003A_PROCESSING.adapterVersion,
-            abiVersion: MP003A_PROCESSING.abiVersion,
-            derivationVersion: MP003A_PROCESSING.derivationSchema,
+            ...factData,
           },
-          update: {},
         });
       }
       persistenceTimeoutMs(deps.rpc);
@@ -705,6 +876,7 @@ export async function commitBatch(
         inProgressBlockNumber: null,
         inProgressBlockHash: null,
         inProgressLogIndex: null,
+        inProgressRemainderJson: null,
       };
       const completeBlock = input.completeBlock ?? true;
       const next: CheckpointState = completeBlock
@@ -714,6 +886,7 @@ export async function commitBatch(
             inProgressBlockNumber: null,
             inProgressBlockHash: null,
             inProgressLogIndex: null,
+            inProgressRemainderJson: null,
           }
         : {
             highestCommittedBlock: expected.highestCommittedBlock,
@@ -721,8 +894,14 @@ export async function commitBatch(
             inProgressBlockNumber: input.toBlock,
             inProgressBlockHash: input.toHash,
             inProgressLogIndex: input.nextLogIndex ?? null,
+            inProgressRemainderJson: input.nextRemainderJson ?? null,
           };
-      if (!completeBlock && next.inProgressLogIndex === null)
+      if (
+        !completeBlock &&
+        (next.inProgressLogIndex === null ||
+          next.inProgressRemainderJson === null ||
+          parseObservedRemainder(next.inProgressRemainderJson).length === 0)
+      )
         throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
       const advanced = await tx.checkpointStream.updateMany({
         where: {
@@ -734,6 +913,7 @@ export async function commitBatch(
           inProgressBlockNumber: expected.inProgressBlockNumber,
           inProgressBlockHash: expected.inProgressBlockHash,
           inProgressLogIndex: expected.inProgressLogIndex,
+          inProgressRemainderJson: expected.inProgressRemainderJson,
         },
         data: next,
       });
@@ -741,16 +921,23 @@ export async function commitBatch(
         throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
       return next;
     },
-    { timeout: transactionTimeoutMs },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
   );
 }
 
 async function blockStream(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
-  await deps.prisma.$executeRaw`
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  await deps.prisma.$transaction(
+    async (tx) => {
+      await setTransactionStatementTimeout(tx, deps.rpc);
+      await tx.$executeRaw`
     UPDATE "CheckpointStream"
     SET status = 'blocked', "writerRunId" = NULL, "leaseExpiresAt" = NULL
     WHERE id = ${streamId} AND "writerRunId" = ${runId} AND "leaseExpiresAt" > CURRENT_TIMESTAMP
-  `;
+      `;
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
 }
 
 export async function releaseStreamClaim(
@@ -758,18 +945,26 @@ export async function releaseStreamClaim(
   streamId: string,
   runId: string,
 ): Promise<void> {
-  const released = await deps.prisma.checkpointStream.updateMany({
-    where: { id: streamId, writerRunId: runId, status: "active" },
-    data: { writerRunId: null, leaseExpiresAt: null },
-  });
-  if (released.count !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  await deps.prisma.$transaction(
+    async (tx) => {
+      await setTransactionStatementTimeout(tx, deps.rpc);
+      const released = await tx.checkpointStream.updateMany({
+        where: { id: streamId, writerRunId: runId, status: "active" },
+        data: { writerRunId: null, leaseExpiresAt: null },
+      });
+      if (released.count !== 1)
+        throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
 }
 
 async function completeRun(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
   const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
   await deps.prisma.$transaction(
     async (tx) => {
-      persistenceTimeoutMs(deps.rpc);
+      await setTransactionStatementTimeout(tx, deps.rpc);
       const released = await tx.checkpointStream.updateMany({
         where: { id: streamId, writerRunId: runId, status: "active" },
         data: { writerRunId: null, leaseExpiresAt: null },
@@ -786,7 +981,48 @@ async function completeRun(deps: RuntimeDeps, streamId: string, runId: string): 
         },
       });
     },
-    { timeout: transactionTimeoutMs },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
+}
+
+async function createRun(deps: RuntimeDeps, args: BackfillArgs, runId: string): Promise<void> {
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  await deps.prisma.$transaction(
+    async (tx) => {
+      await setTransactionStatementTimeout(tx, deps.rpc);
+      await tx.ingestionRun.create({
+        data: {
+          id: runId,
+          mode: "backfill",
+          fromBlock: args.fromBlock,
+          toBlock: args.toBlock,
+          status: "running",
+          providerAlias: args.providerAlias,
+          limitsJson: boundedJson(MP003A_LIMIT_DEFAULTS, 2_048),
+          countersJson: "{}",
+        },
+      });
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
+}
+
+async function failRun(deps: RuntimeDeps, runId: string, failure: BackfillFailure): Promise<void> {
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  await deps.prisma.$transaction(
+    async (tx) => {
+      await setTransactionStatementTimeout(tx, deps.rpc);
+      await tx.ingestionRun.update({
+        where: { id: runId },
+        data: {
+          status: "failed",
+          terminalCode: failure.code,
+          finishedAt: new Date(),
+          countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
+        },
+      });
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
   );
 }
 
@@ -851,6 +1087,7 @@ export async function fetchValidatedLogs(
   rpc: IdentityRpc,
   fromBlock: bigint,
   toBlock: bigint,
+  validateObserved?: (logs: CompleteLog[]) => void,
 ): Promise<CompleteLog[]> {
   const logs = await rpc.retryProvenanceOperation(async () => {
     const providerLogs = await client.getLogs({
@@ -859,7 +1096,9 @@ export async function fetchValidatedLogs(
       fromBlock,
       toBlock,
     });
-    return validateLogProvenance(providerLogs, fromBlock, toBlock);
+    const validated = validateLogProvenance(providerLogs, fromBlock, toBlock);
+    validateObserved?.(validated);
+    return validated;
   });
   if (logs.length > MP003A_LIMIT_DEFAULTS.maxLogs)
     throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "log_count");
@@ -868,29 +1107,28 @@ export async function fetchValidatedLogs(
 
 export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promise<void> {
   const runId = randomUUID();
+  let log = runLogger(deps, args, runId);
   let model: Awaited<ReturnType<typeof ensureModel>>;
   try {
     model = await ensureModel(deps);
-    await deps.prisma.ingestionRun.create({
-      data: {
-        id: runId,
-        mode: "backfill",
-        fromBlock: args.fromBlock,
-        toBlock: args.toBlock,
-        status: "running",
-        providerAlias: args.providerAlias,
-        limitsJson: boundedJson(MP003A_LIMIT_DEFAULTS, 2_048),
-        countersJson: "{}",
-      },
+    log = runLogger(deps, args, runId, model);
+    await createRun(deps, args, runId);
+    log({
+      event: "run_start",
+      code: "OK",
+      stage: "run_start",
+      retryable: false,
+      attempts: deps.rpc.attempts,
+      fromBlock: args.fromBlock.toString(10),
+      toBlock: args.toBlock.toString(10),
     });
   } catch (error) {
     const failure = classifyPersistenceStartupFailure(error);
-    deps.log({
+    log({
       event: "run_finish",
       code: failure.code,
       stage: failure.stage,
       retryable: failure.retryable,
-      runId,
       attempts: deps.rpc.attempts,
       ...sanitizedFailureDiagnostic(error),
     });
@@ -914,11 +1152,13 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
     if (
       (checkpoint.inProgressBlockNumber === null ||
         checkpoint.inProgressBlockHash === null ||
-        checkpoint.inProgressLogIndex === null) &&
+        checkpoint.inProgressLogIndex === null ||
+        checkpoint.inProgressRemainderJson === null) &&
       !(
         checkpoint.inProgressBlockNumber === null &&
         checkpoint.inProgressBlockHash === null &&
-        checkpoint.inProgressLogIndex === null
+        checkpoint.inProgressLogIndex === null &&
+        checkpoint.inProgressRemainderJson === null
       )
     ) {
       throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
@@ -937,7 +1177,10 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         checkpoint.inProgressBlockHash.toLowerCase() !== initialEndHash.toLowerCase()
       )
         throw new BackfillFailure("CANONICALITY_MISMATCH", "in_progress_canonicality");
-      const logs = await fetchValidatedLogs(deps.client, deps.rpc, next, end);
+      const observedContract = parseObservedRemainder(checkpoint.inProgressRemainderJson);
+      const logs = await fetchValidatedLogs(deps.client, deps.rpc, next, end, (candidate) =>
+        validateObservedRemainder(candidate, checkpoint.inProgressLogIndex, observedContract),
+      );
       const work = selectBlockWork(logs, checkpoint.inProgressLogIndex);
       const dispositions = await processLogs(deps.client, work.logs);
       const canonicalBlocks = new Map<bigint, string>([[end, initialEndHash]]);
@@ -960,43 +1203,45 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         checkpoint,
         completeBlock: work.complete,
         nextLogIndex: work.nextCursor,
+        nextRemainderJson: work.complete ? null : observedRemainder(work.remainder),
       });
-      deps.log({
+      log({
         event: "checkpoint_commit",
         code: "OK",
-        runId,
-        fromBlock: next,
-        toBlock: end,
+        stage: "checkpoint_commit",
+        retryable: false,
+        fromBlock: next.toString(10),
+        toBlock: end.toString(10),
         attempts: deps.rpc.attempts,
       });
       if (work.complete) next = end + 1n;
     }
     persistenceTimeoutMs(deps.rpc);
     await completeRun(deps, stream.id, runId);
+    log({
+      event: "run_finish",
+      code: "OK",
+      stage: "run_complete",
+      retryable: false,
+      attempts: deps.rpc.attempts,
+      fromBlock: args.fromBlock.toString(10),
+      toBlock: args.toBlock.toString(10),
+    });
   } catch (error) {
     let failure = classifyRunFailure(error);
     try {
       if (failure.code === "CANONICALITY_MISMATCH" && stream)
         await blockStream(deps, stream.id, runId);
       else if (stream) await releaseStreamClaim(deps, stream.id, runId);
-      await deps.prisma.ingestionRun.update({
-        where: { id: runId },
-        data: {
-          status: "failed",
-          terminalCode: failure.code,
-          finishedAt: new Date(),
-          countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
-        },
-      });
+      await failRun(deps, runId, failure);
     } catch (persistenceError) {
       failure = classifyRunFailure(persistenceError);
     }
-    deps.log({
+    log({
       event: "run_finish",
       code: failure.code,
       stage: failure.stage,
       retryable: failure.retryable,
-      runId,
       attempts: deps.rpc.attempts,
     });
     throw failure;
@@ -1048,10 +1293,9 @@ export async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
+  let prisma: typeof import("@market-pigeon/db").prisma;
   try {
-    const { prisma } = await import("@market-pigeon/db");
-    await runBackfill(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
-    safeLog({ event: "run_finish", code: "OK" });
+    ({ prisma } = await import("@market-pigeon/db"));
   } catch (error) {
     const failure = classifyRunFailure(error);
     safeLog({
@@ -1059,8 +1303,22 @@ export async function main(): Promise<void> {
       code: failure.code,
       stage: failure.stage,
       retryable: failure.retryable,
+      runId: null,
+      chainId: ROBINHOOD_CHAIN_ID,
+      sourceDeploymentId: null,
+      processingIdentityId: null,
+      adapterVersion: MP003A_PROCESSING.adapterVersion,
+      verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+      providerAlias: args.providerAlias,
       ...sanitizedFailureDiagnostic(error),
     });
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    await runBackfill(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
+  } catch {
+    // runBackfill owns the terminal event once a run ID exists.
     process.exitCode = 1;
   }
 }

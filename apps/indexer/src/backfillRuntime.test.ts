@@ -19,10 +19,14 @@ import {
   MAX_BATCH_RUNTIME_MS,
   MP003A_PROCESSING,
   persistImmutableRawEvidence,
+  observedRemainder,
+  parseObservedRemainder,
   processLogs,
   releaseStreamClaim,
+  runLogger,
   runBackfill,
   selectBlockWork,
+  validateObservedRemainder,
 } from "./backfill.js";
 import { IdentityRpc } from "./identityRpc.js";
 
@@ -35,6 +39,18 @@ const eventLog: CompleteLog = {
   transactionHash: `0x${"c".repeat(64)}`,
   logIndex: 1,
 };
+
+function transactionPrisma<T extends object>(tx: T) {
+  const transactionTx = { $executeRaw: vi.fn().mockResolvedValue(1), ...tx };
+  return {
+    ...tx,
+    $transaction: vi.fn(async (callback: (value: typeof transactionTx) => Promise<unknown>) =>
+      callback(transactionTx),
+    ),
+  };
+}
+
+const liveDeadline = { attempts: 0, remainingRuntimeMs: () => 10_000 };
 
 describe("MP-003A runtime persistence contracts", () => {
   it("classifies an initial persistence failure without creating a run or leaking error text", async () => {
@@ -49,8 +65,8 @@ describe("MP-003A runtime persistence contracts", () => {
 
     await expect(
       runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
-        prisma: { sourceDeployment, ingestionRun },
-        rpc: { attempts: 0 },
+        prisma: transactionPrisma({ sourceDeployment, ingestionRun }),
+        rpc: liveDeadline,
         client: {},
         log: (event: Record<string, unknown>) => events.push(event),
       } as never),
@@ -99,12 +115,47 @@ describe("MP-003A runtime persistence contracts", () => {
     }
   });
 
+  it("attaches the complete safe ingestion identity to start, checkpoint, and terminal events", () => {
+    const events: Record<string, unknown>[] = [];
+    const emit = runLogger(
+      { log: (event: Record<string, unknown>) => events.push(event) } as never,
+      parseBackfillArgs(["--from-block", "10", "--to-block", "10", "--provider-alias", "archive"]),
+      "run-id",
+      {
+        sourceDeployment: { id: "deployment-id" },
+        processingIdentity: { id: "identity-id" },
+      } as never,
+    );
+    emit({ event: "run_start", code: "OK", stage: "run_start", retryable: false });
+    emit({ event: "checkpoint_commit", code: "OK", stage: "checkpoint_commit", retryable: false });
+    emit({
+      event: "run_finish",
+      code: "RUN_DEADLINE_EXCEEDED",
+      stage: "persistence_deadline",
+      retryable: false,
+    });
+    for (const event of events) {
+      expect(event).toMatchObject({
+        runId: "run-id",
+        chainId: 4663,
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        adapterVersion: MP003A_PROCESSING.adapterVersion,
+        verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+        providerAlias: "archive",
+      });
+    }
+  });
+
   it("releases an active writer claim before a finite stream can be rerun", async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
 
     await expect(
       releaseStreamClaim(
-        { prisma: { checkpointStream: { updateMany } } } as never,
+        {
+          prisma: transactionPrisma({ checkpointStream: { updateMany } }),
+          rpc: liveDeadline,
+        } as never,
         "stream-id",
         "run-id",
       ),
@@ -156,6 +207,110 @@ describe("MP-003A runtime persistence contracts", () => {
       });
     }
   });
+
+  it.each([
+    {
+      name: "quarantined then verified",
+      persisted: {
+        id: "outcome-id",
+        disposition: "quarantined",
+        quarantineCode: "ABI_DECODE_FAILED",
+        quarantineJson: "{}",
+      },
+      proposed: "verified",
+    },
+    {
+      name: "verified then quarantined",
+      persisted: {
+        id: "outcome-id",
+        disposition: "verified",
+        quarantineCode: null,
+        quarantineJson: null,
+      },
+      proposed: "quarantined",
+    },
+  ])(
+    "rejects contradictory immutable processing disposition: $name",
+    async ({ persisted, proposed }) => {
+      const asset = vi.fn();
+      const outcomeCreate = vi.fn();
+      const factCreate = vi.fn();
+      const exactRaw = (values: unknown[]) => ({
+        id: "raw-id",
+        chainId: values[1],
+        blockNumber: values[2],
+        blockHash: values[3],
+        transactionHash: values[4],
+        logIndex: values[5],
+        emitterAddress: values[6],
+        topicsJson: values[7],
+        data: values[8],
+        contentHash: values[9],
+        sourceDeploymentId: values[10],
+        canonicalStatus: values[11],
+      });
+      const tx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) =>
+          strings[0].includes("SELECT") ? [{ records: 0n, bytes: 0n }] : [exactRaw(values)],
+        ),
+        rawLogEvidence: { findUnique: vi.fn().mockResolvedValue(null) },
+        processingOutcome: {
+          findUnique: vi.fn().mockResolvedValue(persisted),
+          create: outcomeCreate,
+        },
+        canonicalBlockEvidence: { upsert: vi.fn() },
+        checkpointStream: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+        asset: { upsert: asset },
+        ponsV2LaunchFact: { findUnique: vi.fn(), create: factCreate },
+      };
+      const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
+        callback(tx),
+      );
+      const disposition =
+        proposed === "quarantined"
+          ? {
+              kind: "quarantined" as const,
+              log: eventLog,
+              code: "ABI_DECODE_FAILED",
+              stage: "decode",
+            }
+          : {
+              kind: "verified" as const,
+              log: eventLog,
+              launch: {
+                token: "0x2222222222222222222222222222222222222222",
+                curve: "0x3333333333333333333333333333333333333333",
+                deployer: "0x4444444444444444444444444444444444444444",
+                pairToken: "0x5555555555555555555555555555555555555555",
+                launchConfigId: 1n,
+                graduationThreshold: 2n,
+              },
+            };
+      await expect(
+        commitBatch(
+          { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+          {
+            streamId: "stream-id",
+            runId: "run-id",
+            model: {
+              sourceDeployment: { id: "deployment-id" },
+              processingIdentity: { id: "identity-id" },
+            },
+            fromBlock: 10n,
+            toBlock: 10n,
+            toHash: eventLog.blockHash,
+            canonicalBlocks: new Map([[10n, eventLog.blockHash]]),
+            dispositions: [disposition],
+            quarantineBytes: 1_024,
+          } as never,
+        ),
+      ).rejects.toMatchObject({ code: "PROCESSING_OUTCOME_CONFLICT" });
+      expect(outcomeCreate).not.toHaveBeenCalled();
+      expect(factCreate).not.toHaveBeenCalled();
+      expect(asset).not.toHaveBeenCalled();
+    },
+  );
 
   it("enforces quarantine records and bytes cumulatively from durable earlier batches", () => {
     expect(() =>
@@ -326,7 +481,12 @@ describe("MP-003A runtime persistence contracts", () => {
       ),
       rawLogEvidence: { findUnique: vi.fn().mockResolvedValue({ id: "raw-id" }) },
       processingOutcome: {
-        findUnique: vi.fn().mockResolvedValue({ id: "outcome-id" }),
+        findUnique: vi.fn().mockResolvedValue({
+          id: "outcome-id",
+          disposition: "quarantined",
+          quarantineCode: "ABI_DECODE_FAILED",
+          quarantineJson: '{"code":"ABI_DECODE_FAILED","stage":"decode"}',
+        }),
         upsert: vi.fn(),
       },
       canonicalBlockEvidence: { upsert: canonical },
@@ -494,9 +654,11 @@ describe("MP-003A runtime persistence contracts", () => {
           inProgressBlockNumber: null,
           inProgressBlockHash: null,
           inProgressLogIndex: null,
+          inProgressRemainderJson: null,
         },
         completeBlock: false,
         nextLogIndex: 2,
+        nextRemainderJson: observedRemainder([{ ...eventLog, logIndex: 3 }]),
       } as never,
     );
     expect(state).toEqual({
@@ -505,6 +667,7 @@ describe("MP-003A runtime persistence contracts", () => {
       inProgressBlockNumber: 10n,
       inProgressBlockHash: `0x${"a".repeat(64)}`,
       inProgressLogIndex: 2,
+      inProgressRemainderJson: observedRemainder([{ ...eventLog, logIndex: 3 }]),
     });
     expect(checkpoint).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -541,6 +704,7 @@ describe("MP-003A runtime persistence contracts", () => {
       inProgressBlockNumber: null,
       inProgressBlockHash: null,
       inProgressLogIndex: null,
+      inProgressRemainderJson: null,
     });
   });
 
@@ -589,7 +753,10 @@ describe("MP-003A runtime persistence contracts", () => {
 
     await expect(
       claimStream(
-        { prisma: { checkpointStream: { upsert }, $queryRaw: query } } as never,
+        {
+          prisma: transactionPrisma({ checkpointStream: { upsert }, $queryRaw: query }),
+          rpc: liveDeadline,
+        } as never,
         parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
         {
           sourceDeployment: { id: "deployment-id" },
@@ -598,6 +765,39 @@ describe("MP-003A runtime persistence contracts", () => {
         "run-id",
       ),
     ).resolves.toEqual(current);
+  });
+
+  it("does not start setup, claim, or release persistence after the run deadline margin", async () => {
+    const transaction = vi.fn();
+    const expired = { attempts: 0, remainingRuntimeMs: () => 1_000 };
+    const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
+    await expect(
+      runBackfill(args, {
+        prisma: { $transaction: transaction },
+        rpc: expired,
+        client: {},
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "persistence_deadline" });
+    await expect(
+      claimStream(
+        { prisma: { $transaction: transaction }, rpc: expired } as never,
+        args,
+        {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        } as never,
+        "run-id",
+      ),
+    ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "persistence_deadline" });
+    await expect(
+      releaseStreamClaim(
+        { prisma: { $transaction: transaction }, rpc: expired } as never,
+        "stream-id",
+        "run-id",
+      ),
+    ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "persistence_deadline" });
+    expect(transaction).not.toHaveBeenCalled();
   });
 
   it("uses each raw log block as its immutable verification snapshot across overlapping ranges", async () => {
@@ -671,6 +871,58 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(second).toMatchObject({ complete: true, nextCursor: 3 });
     expect(second.logs.map((log) => log.logIndex)).toEqual([3]);
     expect([...first.logs, ...second.logs].map((log) => log.logIndex)).toEqual([1, 2, 3]);
+  });
+
+  it("retains and validates the observed partial-block remainder before final checkpoint advance", () => {
+    const logs = [1, 2, 3, 4].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const first = selectBlockWork(logs, null);
+    const persistedRemainder = observedRemainder(first.remainder);
+    const contract = parseObservedRemainder(persistedRemainder);
+
+    expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
+    expect(first.remainder.map((log) => log.logIndex)).toEqual([3, 4]);
+    expect(() => validateObservedRemainder(logs, first.nextCursor, contract)).not.toThrow();
+    expect(() => validateObservedRemainder(logs.slice(0, 2), first.nextCursor, contract)).toThrow(
+      "RPC_LOG_PROVENANCE_INCOMPLETE",
+    );
+    expect(() =>
+      validateObservedRemainder(
+        [...logs.slice(0, 3), { ...logs[3], data: "0x34" }],
+        first.nextCursor,
+        contract,
+      ),
+    ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+    expect(() =>
+      validateObservedRemainder([logs[0], logs[1], logs[3], logs[2]], first.nextCursor, contract),
+    ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+
+    const final = selectBlockWork(logs, first.nextCursor);
+    expect(final).toMatchObject({ complete: true, nextCursor: 4 });
+    expect(final.logs.map((log) => log.logIndex)).toEqual([3, 4]);
+  });
+
+  it("retries a transient shorter observed-remainder response once and then resumes exact replay", async () => {
+    const logs = [1, 2, 3].map((logIndex) => ({ ...eventLog, logIndex }));
+    const first = selectBlockWork(logs, null);
+    const contract = parseObservedRemainder(observedRemainder(first.remainder));
+    const rpc = new IdentityRpc("https://provider.example", {
+      maxAttempts: 80,
+      maxRetriesPerOperation: 1,
+      maxRuntimeMs: 300_000,
+      requestTimeoutMs: 3_000,
+      maxResponseBytes: 1_024,
+    });
+    const getLogs = vi.fn().mockResolvedValueOnce(logs.slice(0, 2)).mockResolvedValueOnce(logs);
+    await expect(
+      fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n, (candidate) =>
+        validateObservedRemainder(candidate, first.nextCursor, contract),
+      ),
+    ).resolves.toEqual(logs);
+    expect(getLogs).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an over-limit log response before verification or persistence", async () => {
@@ -757,7 +1009,7 @@ describe("MP-003A runtime persistence contracts", () => {
         highestCommittedBlock: null,
         highestCommittedHash: null,
       };
-      const prisma = {
+      const prisma = transactionPrisma({
         sourceDeployment: { upsert: vi.fn().mockResolvedValue({ id: "deployment-id" }) },
         abiFragmentSet: { upsert: vi.fn().mockResolvedValue({ id: "abi-id" }) },
         processingIdentity: { upsert: vi.fn().mockResolvedValue({ id: "identity-id" }) },
@@ -767,11 +1019,11 @@ describe("MP-003A runtime persistence contracts", () => {
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
         },
         $queryRaw: vi.fn().mockResolvedValue([stream]),
-      };
+      });
       await expect(
         runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
           prisma,
-          rpc: { attempts: 0, setBeforeRequest: vi.fn() },
+          rpc: { ...liveDeadline, setBeforeRequest: vi.fn() },
           client: { getChainId: vi.fn().mockRejectedValue(error) },
           log: (event: Record<string, unknown>) => events.push(event),
         } as never),

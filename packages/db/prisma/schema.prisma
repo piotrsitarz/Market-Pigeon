@@ -121,6 +121,7 @@ model CheckpointStream {
   inProgressBlockNumber  BigInt?
   inProgressBlockHash    String?
   inProgressLogIndex     Int?
+  inProgressRemainderJson String?
   status                 CheckpointStreamStatus @default(active)
   writerRunId            String?
   leaseExpiresAt         DateTime?

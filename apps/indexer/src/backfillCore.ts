@@ -10,6 +10,12 @@ export const MP003A_LIMIT_DEFAULTS = {
   // therefore implied by the 2 MiB response bound, not an arbitrary block cap.
   maxLogs: 4_096,
   maxLogsPerCommit: 2,
+  // TokenLaunched has exactly four indexed topics and 96 bytes of data. Keep a
+  // little decoding headroom while never allowing response-sized raw evidence.
+  maxRawLogTopics: 4,
+  maxRawLogTopicBytes: 32,
+  maxRawLogDataBytes: 1_024,
+  maxInProgressRemainderBytes: 1_024 * 1_024,
   maxAttempts: 80,
   maxRetriesPerOperation: 1,
   maxRuntimeMs: 5 * 60_000,
@@ -30,6 +36,8 @@ export type BackfillFailureCode =
   | "PERSISTENCE_OPERATION_FAILED"
   | "INTERNAL_FAILURE"
   | "RAW_EVIDENCE_CONFLICT"
+  | "PROCESSING_OUTCOME_CONFLICT"
+  | "RAW_LOG_CONTENT_INVALID"
   | "RPC_LOG_PROVENANCE_INCOMPLETE"
   | "RPC_RESPONSE_TOO_LARGE"
   | "RPC_CONTENT_ENCODING_UNSUPPORTED"
@@ -131,6 +139,10 @@ export type CompleteLog = {
 const hashPattern = /^0x[0-9a-fA-F]{64}$/;
 const bytesPattern = /^0x(?:[0-9a-fA-F]{2})*$/;
 
+function hexByteLength(value: string): number {
+  return (value.length - 2) / 2;
+}
+
 /** The provenance gate intentionally precedes decoding and any quarantine identity. */
 export function validateLogProvenance(
   value: unknown,
@@ -149,7 +161,7 @@ export function validateLogProvenance(
       !isAddress(log.address) ||
       !bytesPattern.test(String(log.data)) ||
       !Array.isArray(log.topics) ||
-      !log.topics.every((topic) => typeof topic === "string" && hashPattern.test(topic)) ||
+      !log.topics.every((topic) => typeof topic === "string" && bytesPattern.test(topic)) ||
       blockNumber === undefined ||
       blockNumber < fromBlock ||
       blockNumber > toBlock ||
@@ -163,6 +175,17 @@ export function validateLogProvenance(
     ) {
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     }
+    if (
+      log.topics.length > MP003A_LIMIT_DEFAULTS.maxRawLogTopics ||
+      log.topics.some(
+        (topic) => hexByteLength(topic) > MP003A_LIMIT_DEFAULTS.maxRawLogTopicBytes,
+      ) ||
+      hexByteLength(log.data as string) > MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes
+    ) {
+      throw new BackfillFailure("RAW_LOG_CONTENT_INVALID", "raw_log", false);
+    }
+    if (!log.topics.every((topic) => hashPattern.test(topic)))
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     const normalized: CompleteLog = {
       address: getAddress(log.address),
       data: log.data as `0x${string}`,
@@ -187,13 +210,10 @@ export function validateLogProvenance(
       accepted.push(normalized);
     }
   }
-  return accepted.sort((left, right) => {
-    if (left.blockNumber < right.blockNumber) return -1;
-    if (left.blockNumber > right.blockNumber) return 1;
-    return (
-      left.transactionHash.localeCompare(right.transactionHash) || left.logIndex - right.logIndex
-    );
-  });
+  // Preserve provider order here. The in-block state machine separately sorts
+  // for work selection, but validates a saved observed remainder against the
+  // response order before it can treat a partial block as complete.
+  return accepted;
 }
 
 export function normalizeQuoteAsset(
@@ -206,8 +226,13 @@ export function normalizeQuoteAsset(
 }
 
 export function boundedJson(value: unknown, limit: number): string {
-  const json = JSON.stringify(value, (_key, item: unknown) =>
-    typeof item === "bigint" ? item.toString(10) : item,
-  );
-  return json.length <= limit ? json : json.slice(0, Math.max(0, limit - 3)) + "...";
+  const json =
+    JSON.stringify(value, (_key, item: unknown) =>
+      typeof item === "bigint" ? item.toString(10) : item,
+    ) ?? "null";
+  if (Buffer.byteLength(json) <= limit) return json;
+  // Structured diagnostics may be reduced, but must remain valid JSON. Raw
+  // evidence never calls this helper: its exact bytes are validated above.
+  const fallback = '{"truncated":true}';
+  return Buffer.byteLength(fallback) <= limit ? fallback : "null";
 }
