@@ -5,7 +5,9 @@ import {
   BackfillFailure,
   MP003A_LIMIT_DEFAULTS,
   parseBackfillArgs,
+  stableFingerprint,
   streamKey,
+  validateLogProvenance,
   type CompleteLog,
 } from "./backfillCore.js";
 import {
@@ -13,6 +15,7 @@ import {
   assertCanonical,
   assertCumulativeQuarantineBudget,
   assertImmutableSourceDeployment,
+  assertReviewedAnchor,
   claimStream,
   classifyRunFailure,
   commitBatch,
@@ -23,6 +26,8 @@ import {
   MAX_BATCH_RUNTIME_MS,
   MP003A_PROCESSING,
   persistImmutableRawEvidence,
+  persistQuarantineAdmission,
+  persistedQuarantineTotals,
   observedRemainder,
   parseObservedRemainder,
   processLogs,
@@ -110,6 +115,20 @@ describe("MP-003A runtime persistence contracts", () => {
     ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
   });
 
+  it("rejects a reviewed anchor whose log hash differs from reviewed canonical evidence", () => {
+    const reviewedHash = ponsV2Deployment.knownLaunch.blockHash;
+    expect(() =>
+      assertReviewedAnchor(
+        { ...eventLog, blockHash: `0x${"d".repeat(64)}` as `0x${string}` },
+        reviewedHash,
+        reviewedHash,
+      ),
+    ).toThrow("CANONICALITY_MISMATCH");
+    expect(() =>
+      assertReviewedAnchor({ ...eventLog, blockHash: reviewedHash }, reviewedHash, reviewedHash),
+    ).not.toThrow();
+  });
+
   it("rejects immutable deployment descriptor conflicts and accepts exact replay", async () => {
     const expected = {
       chainId: 4663,
@@ -141,7 +160,11 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("applies deployment descriptor conflict rejection before dependent startup persistence", async () => {
-    const sourceDeployment = { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord({ runtimeHash: `0x${"f".repeat(64)}` })) };
+    const sourceDeployment = {
+      upsert: vi
+        .fn()
+        .mockResolvedValue(sourceDeploymentRecord({ runtimeHash: `0x${"f".repeat(64)}` })),
+    };
     const abiFragmentSet = { upsert: vi.fn() };
     await expect(
       runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
@@ -164,9 +187,16 @@ describe("MP-003A runtime persistence contracts", () => {
         "CONTRACT_STATE_MISMATCH",
         "factory_state",
       ],
-      [namedError("ContractFunctionExecutionError", namedError("AbiDecodingError")), "ABI_DECODE_FAILED", "adapter"],
       [
-        namedError("ContractFunctionExecutionError", new BackfillFailure("RPC_RATE_LIMITED", "rpc", true)),
+        namedError("ContractFunctionExecutionError", namedError("AbiDecodingError")),
+        "ABI_DECODE_FAILED",
+        "adapter",
+      ],
+      [
+        namedError(
+          "ContractFunctionExecutionError",
+          new BackfillFailure("RPC_RATE_LIMITED", "rpc", true),
+        ),
         "RPC_RATE_LIMITED",
         "rpc",
       ],
@@ -229,6 +259,7 @@ describe("MP-003A runtime persistence contracts", () => {
         "canonicalBlockEvidence",
         "rawLogEvidence",
         "processingOutcome",
+        "ingestionRunQuarantine",
         "asset",
         "ponsV2LaunchFact",
       ] as const;
@@ -334,6 +365,58 @@ describe("MP-003A runtime persistence contracts", () => {
         code: "RAW_EVIDENCE_CONFLICT",
       });
     }
+  });
+
+  it("persists byte-equivalent hexadecimal logs as one immutable raw-evidence payload", async () => {
+    const [lower] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          data: "0xabcd",
+          topics: [`0x${"ab".repeat(32)}`],
+        },
+      ],
+      10n,
+      10n,
+    );
+    const [upper] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          data: "0xABCD",
+          topics: [`0x${"AB".repeat(32)}`],
+        },
+      ],
+      10n,
+      10n,
+    );
+    const rawData = (log: CompleteLog) => ({
+      chainId: 4663,
+      blockNumber: log.blockNumber,
+      blockHash: log.blockHash,
+      transactionHash: log.transactionHash,
+      logIndex: log.logIndex,
+      emitterAddress: log.address,
+      topicsJson: JSON.stringify(log.topics),
+      data: log.data,
+      contentHash: stableFingerprint({
+        address: log.address,
+        data: log.data,
+        topics: log.topics.join(","),
+        blockNumber: log.blockNumber.toString(10),
+      }),
+      sourceDeploymentId: "deployment-id",
+      canonicalStatus: "canonical_at_verification" as const,
+    });
+    const expected = rawData(lower!);
+    const store = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      rawLogEvidence: { findUnique: vi.fn().mockResolvedValue({ ...expected, id: "raw-id" }) },
+    };
+
+    await expect(persistImmutableRawEvidence(store, rawData(upper!))).resolves.toMatchObject({
+      id: "raw-id",
+    });
   });
 
   it.each([
@@ -450,6 +533,141 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(() =>
       assertCumulativeQuarantineBudget({ records: 1, bytes: 100 }, { records: 1, bytes: 100 }),
     ).not.toThrow();
+  });
+
+  it("scopes durable quarantine totals to the active ingestion run", async () => {
+    const query = vi.fn(async (_strings: TemplateStringsArray, ...values: unknown[]) => {
+      const runId = values[0];
+      return runId === "current-run" ? [{ records: 2n, bytes: 48n }] : [{ records: 0n, bytes: 0n }];
+    });
+    await expect(
+      persistedQuarantineTotals({ $queryRaw: query } as never, "current-run"),
+    ).resolves.toEqual({ records: 2, bytes: 48 });
+    await expect(
+      persistedQuarantineTotals({ $queryRaw: query } as never, "later-run"),
+    ).resolves.toEqual({ records: 0, bytes: 0 });
+
+    expect(query.mock.calls[0]?.[0]?.[0]).toContain('FROM "IngestionRunQuarantine"');
+    expect(query.mock.calls[0]?.[0]?.[0]).not.toContain('FROM "ProcessingOutcome"');
+    expect(query.mock.calls.map((call) => call[1])).toEqual(["current-run", "later-run"]);
+  });
+
+  it("persists one immutable admission per run/outcome and rejects byte conflicts", async () => {
+    const admissions = new Map<string, { quarantineBytes: number }>();
+    const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      admissions.set(`${data.ingestionRunId}:${data.processingOutcomeId}`, {
+        quarantineBytes: data.quarantineBytes as number,
+      });
+    });
+    const store = {
+      ingestionRunQuarantine: {
+        findUnique: vi.fn(
+          async ({
+            where,
+          }: {
+            where: Record<string, { ingestionRunId: string; processingOutcomeId: string }>;
+          }) => {
+            const key = where.ingestionRunId_processingOutcomeId;
+            return admissions.get(`${key.ingestionRunId}:${key.processingOutcomeId}`) ?? null;
+          },
+        ),
+        create,
+      },
+    };
+    const runA = { ingestionRunId: "run-a", processingOutcomeId: "outcome-x", quarantineBytes: 48 };
+
+    await persistQuarantineAdmission(store, runA);
+    await persistQuarantineAdmission(store, runA);
+    await persistQuarantineAdmission(store, { ...runA, ingestionRunId: "run-b" });
+
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(admissions).toEqual(
+      new Map([
+        ["run-a:outcome-x", { quarantineBytes: 48 }],
+        ["run-b:outcome-x", { quarantineBytes: 48 }],
+      ]),
+    );
+    await expect(
+      persistQuarantineAdmission(store, { ...runA, quarantineBytes: 49 }),
+    ).rejects.toMatchObject({
+      code: "PROCESSING_OUTCOME_CONFLICT",
+      stage: "quarantine_admission",
+    });
+  });
+
+  it("persists a new quarantine outcome and its active-run admission atomically", async () => {
+    const outcomeCreate = vi.fn();
+    outcomeCreate.mockResolvedValue({ id: "outcome-id" });
+    const admissionCreate = vi.fn();
+    const checkpoint = vi.fn().mockResolvedValue({ count: 1 });
+    const exactRaw = (values: unknown[]) => ({
+      id: "raw-id",
+      chainId: values[1],
+      blockNumber: values[2],
+      blockHash: values[3],
+      transactionHash: values[4],
+      logIndex: values[5],
+      emitterAddress: values[6],
+      topicsJson: values[7],
+      data: values[8],
+      contentHash: values[9],
+      sourceDeploymentId: values[10],
+      canonicalStatus: values[11],
+    });
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) =>
+        strings[0].includes("SELECT COUNT") ? [{ records: 0n, bytes: 0n }] : [exactRaw(values)],
+      ),
+      rawLogEvidence: { findUnique: vi.fn().mockResolvedValue(null) },
+      processingOutcome: { findUnique: vi.fn().mockResolvedValue(null), create: outcomeCreate },
+      ingestionRunQuarantine: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: admissionCreate,
+      },
+      canonicalBlockEvidence: { upsert: vi.fn() },
+      checkpointStream: { updateMany: checkpoint },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    );
+
+    await expect(
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+        {
+          streamId: "stream-id",
+          runId: "current-run",
+          model: {
+            sourceDeployment: { id: "deployment-id" },
+            processingIdentity: { id: "identity-id" },
+          },
+          fromBlock: 10n,
+          toBlock: 10n,
+          toHash: eventLog.blockHash,
+          canonicalBlocks: new Map([[10n, eventLog.blockHash]]),
+          dispositions: [
+            {
+              kind: "quarantined",
+              code: "ABI_DECODE_FAILED",
+              stage: "decode",
+              log: eventLog,
+            },
+          ],
+          quarantineBytes: 1_024,
+        } as never,
+      ),
+    ).resolves.toMatchObject({ highestCommittedBlock: 10n });
+
+    expect(outcomeCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ disposition: "quarantined" }),
+    });
+    expect(admissionCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        ingestionRunId: "current-run",
+        processingOutcomeId: "outcome-id",
+      }),
+    });
   });
 
   it.each([
@@ -616,6 +834,12 @@ describe("MP-003A runtime persistence contracts", () => {
           quarantineJson: '{"code":"ABI_DECODE_FAILED","stage":"decode"}',
         }),
         upsert: vi.fn(),
+      },
+      ingestionRunQuarantine: {
+        findUnique: vi.fn().mockResolvedValue({
+          quarantineBytes: Buffer.byteLength('{"code":"ABI_DECODE_FAILED","stage":"decode"}'),
+        }),
+        create: vi.fn(),
       },
       canonicalBlockEvidence: { upsert: canonical },
       checkpointStream: { updateMany: checkpoint },

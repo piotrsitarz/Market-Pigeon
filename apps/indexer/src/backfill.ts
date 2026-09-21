@@ -313,8 +313,7 @@ async function ensureModel(deps: RuntimeDeps) {
       });
       if (
         Object.entries(processingDescriptor).some(
-          ([key, value]) =>
-            processingIdentity[key as keyof typeof processingDescriptor] !== value,
+          ([key, value]) => processingIdentity[key as keyof typeof processingDescriptor] !== value,
         )
       )
         throw new BackfillFailure("PROCESSING_IDENTITY_CONFLICT", "processing_identity");
@@ -527,6 +526,18 @@ export async function assertCanonical(
   return hash;
 }
 
+export function assertReviewedAnchor(
+  anchor: CompleteLog | undefined,
+  reviewedBlockHash: string,
+  canonicalBlockHash: string,
+): asserts anchor is CompleteLog {
+  if (!anchor) throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
+  const reviewed = reviewedBlockHash.toLowerCase();
+  const canonical = canonicalBlockHash.toLowerCase();
+  if (anchor.blockHash !== reviewed || anchor.blockHash !== canonical)
+    throw new BackfillFailure("CANONICALITY_MISMATCH", "archive_preflight");
+}
+
 function isQuarantinable(error: unknown): boolean {
   return (
     error instanceof ProofFailure &&
@@ -676,7 +687,27 @@ function quarantinePayload(
   return boundedJson({ code: disposition.code, stage: disposition.stage }, limit);
 }
 
-type QuarantineAdmissionStore = {
+type RunQuarantineStore = {
+  ingestionRunQuarantine: {
+    findUnique: (input: {
+      where: {
+        ingestionRunId_processingOutcomeId: {
+          ingestionRunId: string;
+          processingOutcomeId: string;
+        };
+      };
+    }) => Promise<{ quarantineBytes: number } | null>;
+    create: (input: {
+      data: {
+        ingestionRunId: string;
+        processingOutcomeId: string;
+        quarantineBytes: number;
+      };
+    }) => Promise<unknown>;
+  };
+};
+
+type QuarantineAdmissionStore = RunQuarantineStore & {
   rawLogEvidence: {
     findUnique: (input: {
       where: ReturnType<typeof rawEvidenceWhereLog>;
@@ -690,13 +721,14 @@ type QuarantineAdmissionStore = {
           processingIdentityId: string;
         };
       };
-    }) => Promise<unknown>;
+    }) => Promise<{ id: string } | null>;
   };
 };
 
 async function newQuarantineTotals(
   tx: QuarantineAdmissionStore,
   dispositions: Disposition[],
+  ingestionRunId: string,
   processingIdentityId: string,
   limit: number,
 ): Promise<QuarantineTotals> {
@@ -716,9 +748,24 @@ async function newQuarantineTotals(
           },
         },
       }));
-    if (existingOutcome) continue;
     const payload = quarantinePayload(disposition, limit);
-    total = { records: total.records + 1, bytes: total.bytes + Buffer.byteLength(payload) };
+    const quarantineBytes = Buffer.byteLength(payload);
+    if (existingOutcome) {
+      const admission = await tx.ingestionRunQuarantine.findUnique({
+        where: {
+          ingestionRunId_processingOutcomeId: {
+            ingestionRunId,
+            processingOutcomeId: existingOutcome.id,
+          },
+        },
+      });
+      if (admission) {
+        if (admission.quarantineBytes !== quarantineBytes)
+          throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "quarantine_admission");
+        continue;
+      }
+    }
+    total = { records: total.records + 1, bytes: total.bytes + quarantineBytes };
   }
   return total;
 }
@@ -727,28 +774,38 @@ function databaseTotal(value: bigint): number {
   return value > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(value);
 }
 
-async function persistedQuarantineTotals(
+export async function persistedQuarantineTotals(
   tx: { $queryRaw: <T>(query: TemplateStringsArray, ...values: unknown[]) => Promise<T> },
-  input: {
-    sourceDeploymentId: string;
-    processingIdentityId: string;
-    fromBlock: bigint;
-    toBlock: bigint;
-  },
+  ingestionRunId: string,
 ): Promise<QuarantineTotals> {
   const rows = await tx.$queryRaw<Array<{ records: bigint; bytes: bigint }>>`
     SELECT COUNT(*)::bigint AS "records",
-           COALESCE(SUM(octet_length(outcome."quarantineJson")), 0)::bigint AS "bytes"
-    FROM "ProcessingOutcome" AS outcome
-    INNER JOIN "RawLogEvidence" AS evidence ON evidence.id = outcome."rawLogEvidenceId"
-    WHERE outcome."processingIdentityId" = ${input.processingIdentityId}
-      AND outcome.disposition = 'quarantined'
-      AND evidence."sourceDeploymentId" = ${input.sourceDeploymentId}
-      AND evidence."blockNumber" >= ${input.fromBlock}
-      AND evidence."blockNumber" <= ${input.toBlock}
+           COALESCE(SUM(admission."quarantineBytes"), 0)::bigint AS "bytes"
+    FROM "IngestionRunQuarantine" AS admission
+    WHERE admission."ingestionRunId" = ${ingestionRunId}
   `;
   const totals = rows[0] ?? { records: 0n, bytes: 0n };
   return { records: databaseTotal(totals.records), bytes: databaseTotal(totals.bytes) };
+}
+
+export async function persistQuarantineAdmission(
+  tx: RunQuarantineStore,
+  input: { ingestionRunId: string; processingOutcomeId: string; quarantineBytes: number },
+): Promise<void> {
+  const existing = await tx.ingestionRunQuarantine.findUnique({
+    where: {
+      ingestionRunId_processingOutcomeId: {
+        ingestionRunId: input.ingestionRunId,
+        processingOutcomeId: input.processingOutcomeId,
+      },
+    },
+  });
+  if (existing) {
+    if (existing.quarantineBytes !== input.quarantineBytes)
+      throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "quarantine_admission");
+    return;
+  }
+  await tx.ingestionRunQuarantine.create({ data: input });
 }
 
 export function assertCumulativeQuarantineBudget(
@@ -794,18 +851,15 @@ export async function commitBatch(
     `;
       if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
       const batchQuarantines = await newQuarantineTotals(
-        tx,
+        tx as unknown as QuarantineAdmissionStore,
         input.dispositions,
+        input.runId,
         input.model.processingIdentity.id,
         input.quarantineBytes,
       );
-      const existingQuarantines = await persistedQuarantineTotals(tx, {
-        sourceDeploymentId: input.model.sourceDeployment.id,
-        processingIdentityId: input.model.processingIdentity.id,
-        fromBlock: input.fromBlock,
-        toBlock: input.toBlock,
-      });
-      // Outcomes are the durable stream-level source of truth across resumes and replays.
+      const existingQuarantines = await persistedQuarantineTotals(tx, input.runId);
+      // Immutable outcomes capture the event result; admissions capture each
+      // bounded run that durably consumed a quarantine allowance.
       assertCumulativeQuarantineBudget(existingQuarantines, batchQuarantines);
       for (const [blockNumber, blockHash] of input.canonicalBlocks) {
         await tx.canonicalBlockEvidence.upsert({
@@ -840,6 +894,8 @@ export async function commitBatch(
         const existingOutcome = await tx.processingOutcome.findUnique({ where: outcomeWhere });
         if (disposition.kind === "quarantined") {
           const quarantineJson = quarantinePayload(disposition, input.quarantineBytes);
+          const quarantineBytes = Buffer.byteLength(quarantineJson);
+          let outcomeId: string;
           if (existingOutcome) {
             if (
               existingOutcome.disposition !== "quarantined" ||
@@ -847,8 +903,9 @@ export async function commitBatch(
               existingOutcome.quarantineJson !== quarantineJson
             )
               throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+            outcomeId = existingOutcome.id;
           } else {
-            await tx.processingOutcome.create({
+            const outcome = await tx.processingOutcome.create({
               data: {
                 rawLogEvidenceId: raw.id,
                 processingIdentityId: input.model.processingIdentity.id,
@@ -857,7 +914,13 @@ export async function commitBatch(
                 quarantineJson,
               },
             });
+            outcomeId = outcome.id;
           }
+          await persistQuarantineAdmission(tx as unknown as QuarantineAdmissionStore, {
+            ingestionRunId: input.runId,
+            processingOutcomeId: outcomeId,
+            quarantineBytes,
+          });
           continue;
         }
         if (existingOutcome && existingOutcome.disposition !== "verified")
@@ -1152,8 +1215,15 @@ function deterministicWrappedFailure(error: unknown): BackfillFailure | undefine
   const chain = failureCauseChain(error);
   for (const item of chain) {
     if (item instanceof BackfillFailure) return item;
-    if (item instanceof ProofFailure && deterministicAdapterCodes.has(item.code as BackfillFailureCode))
-      return new BackfillFailure(item.code as BackfillFailureCode, safeAdapterStage(item.stage), false);
+    if (
+      item instanceof ProofFailure &&
+      deterministicAdapterCodes.has(item.code as BackfillFailureCode)
+    )
+      return new BackfillFailure(
+        item.code as BackfillFailureCode,
+        safeAdapterStage(item.stage),
+        false,
+      );
   }
   let rateLimited = false;
   let timedOut = false;
@@ -1171,7 +1241,10 @@ function deterministicWrappedFailure(error: unknown): BackfillFailure | undefine
     )
       rateLimited = true;
     if (value.name === "TimeoutError" || value.name === "HttpRequestTimeoutError") timedOut = true;
-    if (typeof value.name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(value.name))
+    if (
+      typeof value.name === "string" &&
+      /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(value.name)
+    )
       abiDecodeFailed = true;
     if (
       value.name === "ContractFunctionRevertedError" ||
@@ -1362,6 +1435,12 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
 
 async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
   const { client, rpc } = deps;
+  const knownLaunch = ponsV2Deployment.knownLaunch;
+  const canonicalKnownBlockHash = await assertCanonical(
+    client,
+    knownLaunch.blockNumber,
+    knownLaunch.blockHash,
+  );
   const code = await client.getCode({
     address: ponsV2Deployment.factory,
     blockNumber: ponsV2Deployment.runtimeVerifiedBlock,
@@ -1373,16 +1452,15 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
   const checked = await fetchValidatedLogs(
     client,
     rpc,
-    ponsV2Deployment.knownLaunch.blockNumber,
-    ponsV2Deployment.knownLaunch.blockNumber,
+    knownLaunch.blockNumber,
+    knownLaunch.blockNumber,
   );
   const anchor = checked.find(
     (log) =>
-      log.transactionHash === ponsV2Deployment.knownLaunch.transactionHash &&
-      log.logIndex === ponsV2Deployment.knownLaunch.logIndex,
+      log.transactionHash === knownLaunch.transactionHash && log.logIndex === knownLaunch.logIndex,
   );
-  if (!anchor) throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
-  await verifyPonsV2Launch(client, anchor, ponsV2Deployment.knownLaunch.blockNumber);
+  assertReviewedAnchor(anchor, knownLaunch.blockHash, canonicalKnownBlockHash);
+  await verifyPonsV2Launch(client, anchor, knownLaunch.blockNumber);
 }
 
 export async function main(): Promise<void> {

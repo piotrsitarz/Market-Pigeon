@@ -205,14 +205,14 @@ It analyzes three connected levels:
 
 Potential signal groups include:
 
-| Signal group | Examples |
-| --- | --- |
-| Adoption | new and returning buyers, launch growth, user retention |
-| Ecosystem quality | graduation rate, time to graduation, token survival |
-| Economics | realized fees, creator revenue, buybacks, treasury flows |
-| Market structure | organic volume, liquidity depth, slippage, concentration |
-| Actors | deployer history, creator history, wallet clusters, proven traders |
-| Catalysts | releases, partnerships, CEX listings, social events |
+| Signal group      | Examples                                                           |
+| ----------------- | ------------------------------------------------------------------ |
+| Adoption          | new and returning buyers, launch growth, user retention            |
+| Ecosystem quality | graduation rate, time to graduation, token survival                |
+| Economics         | realized fees, creator revenue, buybacks, treasury flows           |
+| Market structure  | organic volume, liquidity depth, slippage, concentration           |
+| Actors            | deployer history, creator history, wallet clusters, proven traders |
+| Catalysts         | releases, partnerships, CEX listings, social events                |
 
 Pigeon Radar should look for confirmation across independent signal groups. A
 single increase in volume, wallet count, launch count, or social engagement is
@@ -358,11 +358,11 @@ still supported by an adapter.
 
 Market Pigeon should model at least:
 
-| Axis | Example values |
-| --- | --- |
-| Lifecycle | `discovered`, `curve-active`, `graduating`, `graduated`, `inactive`, `abandoned` |
-| Source verification | `verified-source`, `unverified-source`, `unsupported-source` |
-| Risk assessment | `not-assessed`, `no-material-flags`, `suspected-malicious`, `confirmed-malicious`, `disputed` |
+| Axis                | Example values                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| Lifecycle           | `discovered`, `curve-active`, `graduating`, `graduated`, `inactive`, `abandoned`              |
+| Source verification | `verified-source`, `unverified-source`, `unsupported-source`                                  |
+| Risk assessment     | `not-assessed`, `no-material-flags`, `suspected-malicious`, `confirmed-malicious`, `disputed` |
 
 Every non-neutral risk assessment must retain evidence, source, timestamp,
 method version, confidence, and correction or dispute history.

@@ -178,21 +178,25 @@ export function validateLogProvenance(
     ) {
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     }
+    // The preceding gate establishes these runtime shapes; retain the explicit
+    // narrowing because Record<string, unknown> does not carry it forward.
+    const rawData = log.data as string;
+    const rawTopics = log.topics as string[];
+    const data = rawData.toLowerCase() as `0x${string}`;
+    const topics = rawTopics.map((topic) => topic.toLowerCase() as `0x${string}`);
     if (
-      log.topics.length > MP003A_LIMIT_DEFAULTS.maxRawLogTopics ||
-      log.topics.some(
-        (topic) => hexByteLength(topic) > MP003A_LIMIT_DEFAULTS.maxRawLogTopicBytes,
-      ) ||
-      hexByteLength(log.data as string) > MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes
+      topics.length > MP003A_LIMIT_DEFAULTS.maxRawLogTopics ||
+      topics.some((topic) => hexByteLength(topic) > MP003A_LIMIT_DEFAULTS.maxRawLogTopicBytes) ||
+      hexByteLength(data) > MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes
     ) {
       throw new BackfillFailure("RAW_LOG_CONTENT_INVALID", "raw_log", false);
     }
-    if (!log.topics.every((topic) => hashPattern.test(topic)))
+    if (!topics.every((topic) => hashPattern.test(topic)))
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     const normalized: CompleteLog = {
       address: getAddress(log.address),
-      data: log.data as `0x${string}`,
-      topics: log.topics as `0x${string}`[],
+      data,
+      topics,
       blockNumber,
       blockHash: log.blockHash.toLowerCase() as `0x${string}`,
       transactionHash: log.transactionHash.toLowerCase() as `0x${string}`,

@@ -269,22 +269,8 @@ export async function verifyPonsV2Launch(
       blockNumber: stateBlockNumber,
     });
   }
-  const [tokenCode, curveCode, curveToken, curvePair] = await Promise.all([
-    client.getCode({ address: token, blockNumber: log.blockNumber }),
-    client.getCode({ address: curve, blockNumber: log.blockNumber }),
-    client.readContract({
-      address: curve,
-      abi: curveAbi,
-      functionName: "token",
-      blockNumber: stateBlockNumber,
-    }),
-    client.readContract({
-      address: curve,
-      abi: curveAbi,
-      functionName: "pairToken",
-      blockNumber: stateBlockNumber,
-    }),
-  ]);
+  const tokenCode = await client.getCode({ address: token, blockNumber: log.blockNumber });
+  const curveCode = await client.getCode({ address: curve, blockNumber: log.blockNumber });
   if (!tokenCode || tokenCode === "0x" || !curveCode || curveCode === "0x") {
     throw new ProofFailure("CONTRACT_CODE_MISSING", "launch_code", {
       chainId: ROBINHOOD_CHAIN_ID,
@@ -292,6 +278,18 @@ export async function verifyPonsV2Launch(
       blockNumber: log.blockNumber,
     });
   }
+  const curveToken = await client.readContract({
+    address: curve,
+    abi: curveAbi,
+    functionName: "token",
+    blockNumber: stateBlockNumber,
+  });
+  const curvePair = await client.readContract({
+    address: curve,
+    abi: curveAbi,
+    functionName: "pairToken",
+    blockNumber: stateBlockNumber,
+  });
   try {
     assertSameAddress(token, requiredAddress(curveToken, "curve token"), "curve token");
     assertSameAddress(pairToken, getAddress(curvePair), "curve pair token");
@@ -556,10 +554,8 @@ export async function provePonsV2(
       blockNumber: stateBlockNumber,
     });
   }
-  const [tokenCode, curveCode] = await Promise.all([
-    client.getCode({ address: token, blockNumber: eventBlock }),
-    client.getCode({ address: curve, blockNumber: eventBlock }),
-  ]);
+  const tokenCode = await client.getCode({ address: token, blockNumber: eventBlock });
+  const curveCode = await client.getCode({ address: curve, blockNumber: eventBlock });
   if (!tokenCode || tokenCode === "0x")
     throw new ProofFailure("CONTRACT_CODE_MISSING", "token_code", {
       chainId,
@@ -572,26 +568,24 @@ export async function provePonsV2(
       factory,
       blockNumber: eventBlock,
     });
-  const [curveToken, curvePair, reserves] = await Promise.all([
-    client.readContract({
-      address: curve,
-      abi: curveAbi,
-      functionName: "token",
-      blockNumber: stateBlockNumber,
-    }),
-    client.readContract({
-      address: curve,
-      abi: curveAbi,
-      functionName: "pairToken",
-      blockNumber: stateBlockNumber,
-    }),
-    client.readContract({
-      address: curve,
-      abi: curveAbi,
-      functionName: "getReserves",
-      blockNumber: stateBlockNumber,
-    }),
-  ]);
+  const curveToken = await client.readContract({
+    address: curve,
+    abi: curveAbi,
+    functionName: "token",
+    blockNumber: stateBlockNumber,
+  });
+  const curvePair = await client.readContract({
+    address: curve,
+    abi: curveAbi,
+    functionName: "pairToken",
+    blockNumber: stateBlockNumber,
+  });
+  const reserves = await client.readContract({
+    address: curve,
+    abi: curveAbi,
+    functionName: "getReserves",
+    blockNumber: stateBlockNumber,
+  });
   await checkStateBlock();
   try {
     assertSameAddress(token, requiredAddress(curveToken, "curve token"), "curve token");

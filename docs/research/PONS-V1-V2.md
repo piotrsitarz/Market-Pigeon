@@ -87,10 +87,10 @@ source commit.
 
 ## Confirmed factories
 
-| Generation | Contract | Address | Repository status |
-| --- | --- | --- | --- |
-| V1 | `PonsLaunchFactory` | `0xA5aAb3F0c6EeadF30Ef1D3Eb997108E976351feB` | listed and described as verified |
-| V2 | `PonsV2LaunchFactory` | `0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e` | listed and described as verified |
+| Generation | Contract              | Address                                      | Repository status                |
+| ---------- | --------------------- | -------------------------------------------- | -------------------------------- |
+| V1         | `PonsLaunchFactory`   | `0xA5aAb3F0c6EeadF30Ef1D3Eb997108E976351feB` | listed and described as verified |
+| V2         | `PonsV2LaunchFactory` | `0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e` | listed and described as verified |
 
 These are Pons factory addresses, not a complete list of contracts on Robinhood
 Chain and not a complete list of the Pons V2 stack.

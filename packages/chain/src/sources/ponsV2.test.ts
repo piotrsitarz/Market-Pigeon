@@ -7,6 +7,7 @@ import {
   ponsV2Event,
   provePonsV2,
   requiredAddress,
+  type PonsV2LaunchLog,
 } from "./ponsV2.js";
 
 // Live factory log at block 0x403e372, transaction
@@ -21,7 +22,7 @@ const data =
   "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003a4965bf58a40000";
 const blockHash = `0x${"a".repeat(64)}` as const;
 const transactionHash = `0x${"b".repeat(64)}` as const;
-const eventLog = {
+const eventLog: PonsV2LaunchLog = {
   address: ponsV2Deployment.factory,
   topics: [...topics],
   data,
@@ -48,9 +49,9 @@ function mockClient() {
     getChainId: vi.fn().mockResolvedValue(4663),
     getCode: vi.fn().mockResolvedValue("0x6000"),
     getBlockNumber: vi.fn().mockResolvedValue(1000n),
-    getBlock: vi.fn().mockImplementation(({ blockNumber }: { blockNumber: bigint }) =>
-      blockHeader(blockNumber),
-    ),
+    getBlock: vi
+      .fn()
+      .mockImplementation(({ blockNumber }: { blockNumber: bigint }) => blockHeader(blockNumber)),
     getLogs: vi.fn().mockResolvedValue([eventLog]),
     readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
       if (functionName === "getLaunchedToken") return factoryState;
@@ -199,6 +200,47 @@ describe("Pons V2 verification", () => {
     expect(proof.stateBlockHash).toBe(blockHash);
     expect(proof.generation).toBe(ponsV2Deployment.generation);
     expect(proof.adapterVersion).toBe(ponsV2Deployment.adapterVersion);
+  });
+
+  it("runs Pons V2 proof provider reads sequentially", async () => {
+    const { mock, client } = mockClient();
+    const calls: string[] = [];
+    let active = 0;
+    const sequential = async <T>(name: string, value: T): Promise<T> => {
+      expect(active).toBe(0);
+      active += 1;
+      await Promise.resolve();
+      calls.push(name);
+      active -= 1;
+      return value;
+    };
+    mock.getCode.mockImplementation(({ address }: { address: string }) =>
+      sequential(`code:${address.toLowerCase()}`, "0x6000"),
+    );
+    mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+      const value =
+        functionName === "getLaunchedToken"
+          ? factoryState
+          : functionName === "token"
+            ? factoryState.token
+            : functionName === "pairToken"
+              ? zeroAddress
+              : [1n, 2n];
+      return sequential(`read:${functionName}`, value);
+    });
+
+    const proof = await provePonsV2(client, { mode: "recent" });
+    expect(proof.token.toLowerCase()).toBe(factoryState.token);
+    expect(calls).toEqual([
+      `code:${ponsV2Deployment.factory.toLowerCase()}`,
+      `code:${ponsV2Deployment.factory.toLowerCase()}`,
+      "read:getLaunchedToken",
+      `code:${factoryState.token.toLowerCase()}`,
+      `code:${factoryState.curve.toLowerCase()}`,
+      "read:token",
+      "read:pairToken",
+      "read:getReserves",
+    ]);
   });
 
   it("rejects a well-formed block header returned at the wrong requested height", async () => {

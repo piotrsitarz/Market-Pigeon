@@ -106,6 +106,7 @@ model IngestionRun {
   startedAt        DateTime           @default(now())
   finishedAt       DateTime?
   checkpointStreams CheckpointStream[] @relation("WriterRun")
+  quarantines       IngestionRunQuarantine[]
 }
 
 model CheckpointStream {
@@ -174,9 +175,22 @@ model ProcessingOutcome {
   createdAt            DateTime              @default(now())
   rawLogEvidence       RawLogEvidence        @relation(fields: [rawLogEvidenceId], references: [id])
   processingIdentity   ProcessingIdentity    @relation(fields: [processingIdentityId], references: [id])
+  runQuarantines       IngestionRunQuarantine[]
   launchFact           PonsV2LaunchFact?
 
   @@unique([rawLogEvidenceId, processingIdentityId])
+}
+
+model IngestionRunQuarantine {
+  id                  String            @id @default(cuid())
+  ingestionRunId      String
+  processingOutcomeId String
+  quarantineBytes     Int
+  createdAt           DateTime          @default(now())
+  ingestionRun        IngestionRun      @relation(fields: [ingestionRunId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  processingOutcome   ProcessingOutcome @relation(fields: [processingOutcomeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([ingestionRunId, processingOutcomeId])
 }
 
 model Asset {

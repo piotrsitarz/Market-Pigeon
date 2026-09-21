@@ -87,6 +87,21 @@ describe("MP-003A bounded backfill core", () => {
     );
   });
 
+  it("canonicalizes byte-equivalent data and topics before immutable evidence identity", () => {
+    const lower = validateLogProvenance(
+      [{ ...log, data: "0xabcd", topics: [`0x${"ab".repeat(32)}`] }],
+      10n,
+      10n,
+    )[0];
+    const upper = validateLogProvenance(
+      [{ ...log, data: "0xABCD", topics: [`0x${"AB".repeat(32)}`] }],
+      10n,
+      10n,
+    )[0];
+    expect(upper).toEqual(lower);
+    expect(upper).toMatchObject({ data: "0xabcd", topics: [`0x${"ab".repeat(32)}`] });
+  });
+
   it("rejects oversized raw contents before persistence and preserves valid boundary JSON", () => {
     const boundary = {
       ...log,
