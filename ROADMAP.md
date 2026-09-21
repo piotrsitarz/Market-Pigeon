@@ -58,18 +58,12 @@ default anchored mode requires an archive-capable Robinhood Chain RPC.
 
 ### MP-003 — Staged persistent Pons V2 indexing
 
-Status: MP-003A NEXT IMPLEMENTATION
+Status: MP-003A COMPLETE; MP-003B/MP-003C DEFERRED
 
-- MP-003A persists a finite, operator-invoked Pons V2 backfill with one worker,
-  one archive-capable provider, hard per-run limits, and a restart-safe
-  versioned checkpoint;
-- MP-003A detects canonicality mismatch and stops; it does not run continuously
-  or perform automatic reorg repair;
-- MP-003B is a separate reviewed single-worker live slice with an isolated live
-  cursor, persistent daily cap/alerts, circuit breaking, and bounded reorg
-  reconciliation;
-- MP-003C is deferred production hardening for concurrency, provider fallback,
-  compression, shared multi-scope budgets, and version handover;
+- MP-003A provides finite, operator-invoked Pons V2 backfill with durable
+  PostgreSQL/Prisma records, idempotent replay, provenance and canonical
+  evidence, checkpoint leases, bounded quarantine, and sanitized logging;
+- Live polling, provider fallback, and automatic reorg repair remain deferred;
 - all stages follow ADR-003 and the staged gates in ADR-004.
 
 ### MP-002B — Pons V1 historical adapter

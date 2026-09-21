@@ -3,7 +3,7 @@
 Status: ACTIVE
 Updated: 2026-09-20
 Primary network: Robinhood Chain
-Current delivery stage: MP-002A complete; MP-003A bounded backfill next
+Current delivery stage: MP-002A and MP-003A complete; live indexing remains deferred
 
 ## Vision
 
