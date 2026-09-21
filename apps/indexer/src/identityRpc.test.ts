@@ -47,4 +47,55 @@ describe("identity-only bounded RPC", () => {
       ).request("eth_chainId"),
     ).rejects.toMatchObject({ code: "RPC_RESPONSE_TOO_LARGE" });
   });
+
+  it("fails deterministic JSON-RPC errors after one attempt without exposing provider text", async () => {
+    const secret = "https://provider.example/private-error";
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(
+        response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32602, message: secret } })),
+      );
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 3,
+        maxRetriesPerOperation: 2,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      fetchFn,
+    );
+
+    await expect(rpc.request("eth_call")).rejects.toMatchObject({
+      code: "RPC_JSONRPC_DETERMINISTIC",
+      stage: "rpc_jsonrpc",
+      retryable: false,
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries only the documented transient JSON-RPC code and renews before each attempt", async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(response('{"jsonrpc":"2.0","error":{"code":-32005}}'))
+      .mockResolvedValueOnce(response('{"jsonrpc":"2.0","result":"0x1"}'));
+    const renew = vi.fn().mockResolvedValue(undefined);
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 3,
+        maxRetriesPerOperation: 1,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      fetchFn,
+    );
+    rpc.setBeforeRequest(renew);
+
+    await expect(rpc.request("eth_chainId")).resolves.toBe("0x1");
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(renew).toHaveBeenCalledTimes(2);
+  });
 });

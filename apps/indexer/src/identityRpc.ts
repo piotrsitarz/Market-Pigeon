@@ -8,9 +8,17 @@ export type RpcLimits = {
   maxResponseBytes: number;
 };
 
+type BeforeRequest = () => Promise<void>;
+
+// Only this numeric provider code is treated as transient. Generic server errors
+// can represent deterministic contract or archive-state failures and must not retry.
+const transientJsonRpcCodes = new Set([-32005]);
+export const MAX_RETRY_AFTER_MS = 30_000;
+
 export class IdentityRpc {
   private readonly runDeadline: number;
   private nextId = 1;
+  private beforeRequest: BeforeRequest | undefined;
   attempts = 0;
 
   constructor(
@@ -24,6 +32,14 @@ export class IdentityRpc {
   }
 
   private readonly now: () => number;
+
+  setBeforeRequest(hook: BeforeRequest | undefined): void {
+    this.beforeRequest = hook;
+  }
+
+  remainingRuntimeMs(): number {
+    return Math.max(0, this.runDeadline - this.now());
+  }
 
   private reserveAttempt(): void {
     if (this.now() >= this.runDeadline)
@@ -53,6 +69,7 @@ export class IdentityRpc {
   }
 
   private async requestOnce<T>(method: string, params: unknown[]): Promise<T> {
+    await this.beforeRequest?.();
     this.reserveAttempt();
     const requestStartedAt = this.now();
     const deadline = Math.min(this.runDeadline, requestStartedAt + this.limits.requestTimeoutMs);
@@ -78,7 +95,7 @@ export class IdentityRpc {
       } catch {
         throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
       }
-      if (parsed.error !== undefined) throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+      if (parsed.error !== undefined) throw classifyJsonRpcError(parsed.error);
       return parsed.result as T;
     } catch (error) {
       if (error instanceof BackfillFailure || error instanceof RpcTransportFailure) throw error;
@@ -92,6 +109,16 @@ export class IdentityRpc {
       clearTimeout(timer);
     }
   }
+}
+
+function classifyJsonRpcError(error: unknown): BackfillFailure | RpcTransportFailure {
+  const code =
+    error && typeof error === "object" && typeof (error as { code?: unknown }).code === "number"
+      ? (error as { code: number }).code
+      : undefined;
+  if (code !== undefined && Number.isSafeInteger(code) && transientJsonRpcCodes.has(code))
+    return new RpcTransportFailure("RPC_RATE_LIMITED", true);
+  return new BackfillFailure("RPC_JSONRPC_DETERMINISTIC", "rpc_jsonrpc");
 }
 
 class RpcTransportFailure extends Error {
@@ -108,7 +135,9 @@ function retryAfter(response: Response): number | undefined {
   const value = response.headers.get("retry-after");
   if (!value || !/^[0-9]+$/.test(value)) return undefined;
   const milliseconds = Number(value) * 1_000;
-  return Number.isSafeInteger(milliseconds) && milliseconds <= 30_000 ? milliseconds : undefined;
+  return Number.isSafeInteger(milliseconds) && milliseconds <= MAX_RETRY_AFTER_MS
+    ? milliseconds
+    : undefined;
 }
 
 async function readIdentityBody(
