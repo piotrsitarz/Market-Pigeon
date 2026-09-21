@@ -1,0 +1,144 @@
+import { BackfillFailure } from "./backfillCore.js";
+
+export type RpcLimits = {
+  maxAttempts: number;
+  maxRetriesPerOperation: number;
+  maxRuntimeMs: number;
+  requestTimeoutMs: number;
+  maxResponseBytes: number;
+};
+
+export class IdentityRpc {
+  private readonly runDeadline: number;
+  private nextId = 1;
+  attempts = 0;
+
+  constructor(
+    private readonly url: string,
+    private readonly limits: RpcLimits,
+    private readonly fetchFn: typeof fetch = fetch,
+    now: () => number = Date.now,
+  ) {
+    this.now = now;
+    this.runDeadline = now() + limits.maxRuntimeMs;
+  }
+
+  private readonly now: () => number;
+
+  private reserveAttempt(): void {
+    if (this.now() >= this.runDeadline)
+      throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
+    if (this.attempts >= this.limits.maxAttempts)
+      throw new BackfillFailure("RPC_ATTEMPT_LIMIT_EXCEEDED", "rpc_admission");
+    this.attempts += 1;
+  }
+
+  async request<T>(method: string, params: unknown[] = []): Promise<T> {
+    let retries = 0;
+    for (;;) {
+      try {
+        return await this.requestOnce<T>(method, params);
+      } catch (error) {
+        if (!(error instanceof RpcTransportFailure) || !error.retryable) throw error;
+        if (retries >= this.limits.maxRetriesPerOperation)
+          throw new BackfillFailure(error.code, "rpc", false);
+        const delay = error.retryAfterMs ?? Math.min(250 * 2 ** retries, 2_000);
+        const completeBy = this.now() + delay + this.limits.requestTimeoutMs;
+        if (completeBy > this.runDeadline)
+          throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
+        retries += 1;
+        await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  private async requestOnce<T>(method: string, params: unknown[]): Promise<T> {
+    this.reserveAttempt();
+    const requestStartedAt = this.now();
+    const deadline = Math.min(this.runDeadline, requestStartedAt + this.limits.requestTimeoutMs);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - this.now()));
+    try {
+      const response = await this.fetchFn(this.url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "accept-encoding": "identity" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method, params }),
+        signal: controller.signal,
+      });
+      const encoding = response.headers.get("content-encoding");
+      if (encoding && encoding.toLowerCase() !== "identity")
+        throw new BackfillFailure("RPC_CONTENT_ENCODING_UNSUPPORTED", "rpc_response");
+      if (response.status === 429)
+        throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response));
+      if (!response.ok) throw new RpcTransportFailure("RPC_REQUEST_FAILED", response.status >= 500);
+      const body = await readIdentityBody(response, this.limits.maxResponseBytes, controller);
+      let parsed: { result?: T; error?: unknown };
+      try {
+        parsed = JSON.parse(body) as { result?: T; error?: unknown };
+      } catch {
+        throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+      }
+      if (parsed.error !== undefined) throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+      return parsed.result as T;
+    } catch (error) {
+      if (error instanceof BackfillFailure || error instanceof RpcTransportFailure) throw error;
+      if (controller.signal.aborted) {
+        if (this.now() >= this.runDeadline)
+          throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
+        throw new RpcTransportFailure("RPC_TIMEOUT", true);
+      }
+      throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+}
+
+class RpcTransportFailure extends Error {
+  constructor(
+    readonly code: "RPC_RATE_LIMITED" | "RPC_REQUEST_FAILED" | "RPC_TIMEOUT",
+    readonly retryable: boolean,
+    readonly retryAfterMs?: number,
+  ) {
+    super(code);
+  }
+}
+
+function retryAfter(response: Response): number | undefined {
+  const value = response.headers.get("retry-after");
+  if (!value || !/^[0-9]+$/.test(value)) return undefined;
+  const milliseconds = Number(value) * 1_000;
+  return Number.isSafeInteger(milliseconds) && milliseconds <= 30_000 ? milliseconds : undefined;
+}
+
+async function readIdentityBody(
+  response: Response,
+  maxBytes: number,
+  controller: AbortController,
+): Promise<string> {
+  if (!response.body) throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let bytes = 0;
+  try {
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      bytes += part.value.byteLength;
+      if (bytes > maxBytes) {
+        controller.abort();
+        throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "rpc_response");
+      }
+      chunks.push(part.value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const combined = new Uint8Array(bytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(combined);
+}

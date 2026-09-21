@@ -2,6 +2,7 @@ import {
   decodeEventLog,
   getAddress,
   isAddress,
+  keccak256,
   parseAbi,
   zeroAddress,
   type Address,
@@ -30,6 +31,11 @@ export const ponsV2Deployment = {
     logIndex: 6,
   },
   candidateSourceCommit: "162310fbd1217717e2f5e4cde794d6a11322b469",
+  // keccak256(eth_getCode(factory, 67_363_698)) reviewed against the MP-002A
+  // archive proof on 2026-09-21. This is an observed runtime identity, not a
+  // claim that the current upstream source compiles bytecode-identically.
+  runtimeCodeHash: "0x89a27da6f703e0a7cdd4f233e7cb57604ff75b164530962d3ff7cf8483a67d84",
+  runtimeVerifiedBlock: 67_363_698n,
   abiProvenance:
     "ponsdotdev/pons-labs contractsV2/src/v2 @ 162310fbd1217717e2f5e4cde794d6a11322b469, candidate ABI reviewed 2026-09-19; live log/call cross-check; not a bytecode-exact match",
   deploymentProvenance:
@@ -66,6 +72,7 @@ export type ProofFailureCode =
   | "CHAIN_ID_MISMATCH"
   | "CHAIN_HEIGHT_INSUFFICIENT"
   | "CONTRACT_CODE_MISSING"
+  | "DEPLOYMENT_CODE_MISMATCH"
   | "LOG_RESPONSE_LIMIT_EXCEEDED"
   | "LOG_EMITTER_MISMATCH"
   | "LOG_PROVENANCE_INCOMPLETE"
@@ -91,6 +98,26 @@ export class ProofFailure extends Error {
   ) {
     super(code);
     this.name = "ProofFailure";
+  }
+}
+
+export function assertPonsV2FactoryRuntime(
+  code: `0x${string}` | undefined,
+  blockNumber?: bigint,
+): void {
+  if (!code || code === "0x") {
+    throw new ProofFailure("CONTRACT_CODE_MISSING", "factory_code", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber,
+    });
+  }
+  if (keccak256(code) !== ponsV2Deployment.runtimeCodeHash) {
+    throw new ProofFailure("DEPLOYMENT_CODE_MISMATCH", "factory_code", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber,
+    });
   }
 }
 
@@ -128,6 +155,144 @@ export type PonsV2Proof = {
   deploymentProvenance: string;
   verification: Record<string, true>;
 };
+
+export type PonsV2LaunchLog = {
+  address: Address;
+  data: `0x${string}`;
+  topics: readonly `0x${string}`[];
+  blockNumber: bigint;
+  blockHash: `0x${string}`;
+  transactionHash: `0x${string}`;
+  logIndex: number;
+};
+
+export type VerifiedPonsV2Launch = {
+  token: Address;
+  curve: Address;
+  deployer: Address;
+  pairToken: Address;
+  launchConfigId: bigint;
+  graduationThreshold: bigint;
+  stateBlockNumber: bigint;
+};
+
+/**
+ * The MP-003A adapter entry point. It deliberately accepts a provenance-checked
+ * log from the indexer and verifies only the reviewed minimal live interface.
+ */
+export async function verifyPonsV2Launch(
+  client: PublicClient,
+  log: PonsV2LaunchLog,
+  stateBlockNumber: bigint,
+): Promise<VerifiedPonsV2Launch> {
+  if (log.address.toLowerCase() !== ponsV2Deployment.factory.toLowerCase()) {
+    throw new ProofFailure("LOG_EMITTER_MISMATCH", "event_lookup", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: log.blockNumber,
+    });
+  }
+  const factoryCode = await client.getCode({
+    address: ponsV2Deployment.factory,
+    blockNumber: log.blockNumber,
+  });
+  assertPonsV2FactoryRuntime(factoryCode, log.blockNumber);
+
+  let decoded: ReturnType<typeof decodeEventLog<(typeof ponsV2Event)[]>>;
+  try {
+    decoded = decodeEventLog({
+      abi: [ponsV2Event],
+      data: log.data,
+      topics: log.topics as [signature: `0x${string}`, ...args: `0x${string}`[]],
+    });
+  } catch {
+    throw new ProofFailure("ABI_DECODE_FAILED", "event_decode", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: log.blockNumber,
+    });
+  }
+  const event = decoded.args;
+  let token: Address;
+  let curve: Address;
+  let deployer: Address;
+  let pairToken: Address;
+  try {
+    token = requiredAddress(event.token, "event token");
+    curve = requiredAddress(event.curve, "event curve");
+    deployer = requiredAddress(event.deployer, "event deployer");
+    pairToken = getAddress(event.pairToken);
+  } catch {
+    throw new ProofFailure("ONCHAIN_ADDRESS_INVALID", "event_decode", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: log.blockNumber,
+    });
+  }
+  const state = await client.readContract({
+    address: ponsV2Deployment.factory,
+    abi: factoryAbi,
+    functionName: "getLaunchedToken",
+    args: [token],
+    blockNumber: stateBlockNumber,
+  });
+  try {
+    if (!state.exists) throw new Error();
+    assertSameAddress(token, requiredAddress(state.token, "factory token"), "token");
+    assertSameAddress(curve, requiredAddress(state.curve, "factory curve"), "curve");
+    assertSameAddress(deployer, requiredAddress(state.deployer, "factory deployer"), "deployer");
+    assertSameAddress(pairToken, getAddress(state.pairToken), "pair token");
+    if (event.graduationThreshold !== state.graduationThreshold) throw new Error();
+  } catch {
+    throw new ProofFailure("CONTRACT_STATE_MISMATCH", "factory_state", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: stateBlockNumber,
+    });
+  }
+  const [tokenCode, curveCode, curveToken, curvePair] = await Promise.all([
+    client.getCode({ address: token, blockNumber: log.blockNumber }),
+    client.getCode({ address: curve, blockNumber: log.blockNumber }),
+    client.readContract({
+      address: curve,
+      abi: curveAbi,
+      functionName: "token",
+      blockNumber: stateBlockNumber,
+    }),
+    client.readContract({
+      address: curve,
+      abi: curveAbi,
+      functionName: "pairToken",
+      blockNumber: stateBlockNumber,
+    }),
+  ]);
+  if (!tokenCode || tokenCode === "0x" || !curveCode || curveCode === "0x") {
+    throw new ProofFailure("CONTRACT_CODE_MISSING", "launch_code", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: log.blockNumber,
+    });
+  }
+  try {
+    assertSameAddress(token, requiredAddress(curveToken, "curve token"), "curve token");
+    assertSameAddress(pairToken, getAddress(curvePair), "curve pair token");
+  } catch {
+    throw new ProofFailure("CONTRACT_STATE_MISMATCH", "curve_state", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: stateBlockNumber,
+    });
+  }
+  return {
+    token,
+    curve,
+    deployer,
+    pairToken,
+    launchConfigId: event.launchConfigId,
+    graduationThreshold: event.graduationThreshold,
+    stateBlockNumber,
+  };
+}
 
 export async function provePonsV2(
   client: PublicClient,

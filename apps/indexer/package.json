@@ -8,12 +8,15 @@
     "build": "tsup src/main.ts --format esm --dts --out-dir dist --clean",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "connectivity": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/connectivity.ts",
+    "backfill": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/backfill.ts",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
     "test": "pnpm --filter @market-pigeon/chain build && vitest run --passWithNoTests"
   },
   "dependencies": {
     "@market-pigeon/chain": "workspace:*",
-    "@market-pigeon/config": "workspace:*"
+    "@market-pigeon/config": "workspace:*",
+    "@market-pigeon/db": "workspace:*",
+    "viem": "2.55.0"
   }
 }
