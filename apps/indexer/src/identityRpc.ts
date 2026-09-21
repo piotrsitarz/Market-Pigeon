@@ -13,7 +13,7 @@ type BeforeRequest = () => Promise<void>;
 // Only this numeric provider code is treated as transient. Generic server errors
 // can represent deterministic contract or archive-state failures and must not retry.
 const transientJsonRpcCodes = new Set([-32005]);
-export const MAX_RETRY_AFTER_MS = 30_000;
+export const MAX_RETRY_AFTER_MS = 1_000;
 
 export class IdentityRpc {
   private readonly runDeadline: number;
@@ -61,6 +61,31 @@ export class IdentityRpc {
         const delay = error.retryAfterMs ?? Math.min(250 * 2 ** retries, 2_000);
         const completeBy = this.now() + delay + this.limits.requestTimeoutMs;
         if (completeBy > this.runDeadline)
+          throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
+        retries += 1;
+        await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  /** Retries a full log-fetch/provenance-validation operation, not just its HTTP request. */
+  async retryProvenanceOperation<T>(operation: () => Promise<T>): Promise<T> {
+    let retries = 0;
+    for (;;) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (
+          !(error instanceof BackfillFailure) ||
+          error.code !== "RPC_LOG_PROVENANCE_INCOMPLETE" ||
+          !error.retryable
+        ) {
+          throw error;
+        }
+        if (retries >= this.limits.maxRetriesPerOperation)
+          throw new BackfillFailure(error.code, error.stage, false);
+        const delay = Math.min(250 * 2 ** retries, MAX_RETRY_AFTER_MS);
+        if (this.now() + delay + this.limits.requestTimeoutMs > this.runDeadline)
           throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
         retries += 1;
         await new Promise<void>((resolve) => setTimeout(resolve, delay));

@@ -21,14 +21,16 @@ import {
   streamKey,
   validateLogProvenance,
   type BackfillArgs,
+  type BackfillFailureCode,
   type CompleteLog,
 } from "./backfillCore.js";
 import { IdentityRpc, MAX_RETRY_AFTER_MS } from "./identityRpc.js";
 
-const PROCESSING = {
+export const MP003A_PROCESSING = {
   adapterVersion: "mp-003a-1",
   abiVersion: "pons-v2-minimal-mp-002a-1",
-  verificationPolicy: "mp-003a-source-verification-1",
+  // Every launch is verified against its own immutable canonical event block.
+  verificationPolicy: "mp-003a-source-verification-log-block-2",
   finalityPolicy: "operator-explicit-range-1",
   normalizationVersion: "pons-v2-launch-1",
   derivationSchema: "launch-fact-1",
@@ -36,12 +38,75 @@ const PROCESSING = {
 
 const LEASE_SAFETY_MARGIN_MS = 5_000;
 const COMMIT_SAFETY_MARGIN_MS = 1_000;
+const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
+const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
+const PROVENANCE_FETCH_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
+const PREFLIGHT_ATTEMPT_COST =
+  2 * RPC_ATTEMPTS_PER_OPERATION +
+  PROVENANCE_FETCH_ATTEMPT_COST +
+  RPC_OPERATIONS_PER_LAUNCH_VERIFICATION * RPC_ATTEMPTS_PER_OPERATION;
+const RESUME_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION;
+export const MAX_BATCH_ATTEMPT_COST =
+  2 * RPC_ATTEMPTS_PER_OPERATION +
+  PROVENANCE_FETCH_ATTEMPT_COST +
+  MP003A_LIMIT_DEFAULTS.maxLogsPerCommit *
+    RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
+    RPC_ATTEMPTS_PER_OPERATION;
+const MAX_BATCH_RETRY_DELAYS =
+  3 + MP003A_LIMIT_DEFAULTS.maxLogsPerCommit * RPC_OPERATIONS_PER_LAUNCH_VERIFICATION + 2;
+export const MAX_BATCH_RUNTIME_MS =
+  MAX_BATCH_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
+  MAX_BATCH_RETRY_DELAYS * MAX_RETRY_AFTER_MS +
+  LEASE_SAFETY_MARGIN_MS +
+  COMMIT_SAFETY_MARGIN_MS;
+export const MAX_ADMITTED_RUN_ATTEMPT_COST =
+  PREFLIGHT_ATTEMPT_COST + RESUME_ATTEMPT_COST + MAX_BATCH_ATTEMPT_COST;
+const PREFLIGHT_RUNTIME_MS =
+  PREFLIGHT_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
+  (1 + 1 + 2 + RPC_OPERATIONS_PER_LAUNCH_VERIFICATION + 1) * MAX_RETRY_AFTER_MS;
+const RESUME_RUNTIME_MS =
+  RESUME_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs + MAX_RETRY_AFTER_MS;
+export const MAX_ADMITTED_RUN_RUNTIME_MS =
+  PREFLIGHT_RUNTIME_MS + RESUME_RUNTIME_MS + MAX_BATCH_RUNTIME_MS;
+
+if (MAX_ADMITTED_RUN_ATTEMPT_COST > MP003A_LIMIT_DEFAULTS.maxAttempts) {
+  throw new Error("MP-003A attempt model exceeds its configured total budget");
+}
+if (MAX_ADMITTED_RUN_RUNTIME_MS > MP003A_LIMIT_DEFAULTS.maxRuntimeMs)
+  throw new Error("MP-003A runtime model exceeds its configured total budget");
 type RuntimeDeps = {
   prisma: typeof import("@market-pigeon/db").prisma;
   client: PublicClient;
   rpc: IdentityRpc;
   log: (event: Record<string, unknown>) => void;
 };
+
+type CheckpointState = {
+  highestCommittedBlock: bigint | null;
+  highestCommittedHash: string | null;
+  inProgressBlockNumber: bigint | null;
+  inProgressBlockHash: string | null;
+  inProgressLogIndex: number | null;
+};
+
+type ClaimedStream = CheckpointState & {
+  id: string;
+  fromBlock: bigint;
+  toBlock: bigint;
+};
+
+type BlockWork = {
+  logs: CompleteLog[];
+  complete: boolean;
+  nextCursor: number | null;
+};
+
+export function assertBatchAdmission(rpc: IdentityRpc): void {
+  if (MP003A_LIMIT_DEFAULTS.maxAttempts - rpc.attempts < MAX_BATCH_ATTEMPT_COST)
+    throw new BackfillFailure("RPC_ATTEMPT_LIMIT_EXCEEDED", "batch_admission");
+  if (rpc.remainingRuntimeMs() < MAX_BATCH_RUNTIME_MS)
+    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "batch_admission");
+}
 
 function leaseDurationMs(): number {
   const retries = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation;
@@ -88,7 +153,7 @@ function processingFingerprint(): string {
     chainId: String(ROBINHOOD_CHAIN_ID),
     factory: ponsV2Deployment.factory,
     runtimeHash: ponsV2Deployment.runtimeCodeHash,
-    ...PROCESSING,
+    ...MP003A_PROCESSING,
   });
 }
 
@@ -99,7 +164,7 @@ async function ensureModel(deps: RuntimeDeps) {
       chainId_factoryAddress_descriptorVersion: {
         chainId: ROBINHOOD_CHAIN_ID,
         factoryAddress: ponsV2Deployment.factory,
-        descriptorVersion: PROCESSING.adapterVersion,
+        descriptorVersion: MP003A_PROCESSING.adapterVersion,
       },
     },
     create: {
@@ -107,7 +172,7 @@ async function ensureModel(deps: RuntimeDeps) {
       protocol: "pons",
       generation: ponsV2Deployment.generation,
       factoryAddress: ponsV2Deployment.factory,
-      descriptorVersion: PROCESSING.adapterVersion,
+      descriptorVersion: MP003A_PROCESSING.adapterVersion,
       runtimeHash: ponsV2Deployment.runtimeCodeHash,
       runtimeHashAlgorithm: "keccak256",
       runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
@@ -119,12 +184,12 @@ async function ensureModel(deps: RuntimeDeps) {
     where: {
       sourceDeploymentId_version: {
         sourceDeploymentId: sourceDeployment.id,
-        version: PROCESSING.abiVersion,
+        version: MP003A_PROCESSING.abiVersion,
       },
     },
     create: {
       sourceDeploymentId: sourceDeployment.id,
-      version: PROCESSING.abiVersion,
+      version: MP003A_PROCESSING.abiVersion,
       signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
       sourceReference: ponsV2Deployment.abiProvenance,
       verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
@@ -139,18 +204,18 @@ async function ensureModel(deps: RuntimeDeps) {
       fingerprint,
       sourceDeploymentId: sourceDeployment.id,
       abiFragmentSetId: abiFragmentSet.id,
-      adapterVersion: PROCESSING.adapterVersion,
-      verificationPolicy: PROCESSING.verificationPolicy,
-      finalityPolicy: PROCESSING.finalityPolicy,
-      normalizationVersion: PROCESSING.normalizationVersion,
-      derivationSchema: PROCESSING.derivationSchema,
+      adapterVersion: MP003A_PROCESSING.adapterVersion,
+      verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+      finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+      normalizationVersion: MP003A_PROCESSING.normalizationVersion,
+      derivationSchema: MP003A_PROCESSING.derivationSchema,
     },
     update: {},
   });
   return { sourceDeployment, abiFragmentSet, processingIdentity };
 }
 
-async function claimStream(
+export async function claimStream(
   deps: RuntimeDeps,
   args: BackfillArgs,
   model: Awaited<ReturnType<typeof ensureModel>>,
@@ -176,15 +241,49 @@ async function claimStream(
   });
   if (stream.fromBlock !== args.fromBlock || stream.toBlock !== args.toBlock)
     throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
-  const claimed = await deps.prisma.$executeRaw`
+  const claimed = await deps.prisma.$queryRaw<ClaimedStream[]>`
     UPDATE "CheckpointStream"
     SET "writerRunId" = ${runId},
         "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
     WHERE id = ${stream.id} AND status = 'active'
       AND ("writerRunId" IS NULL OR "writerRunId" = ${runId} OR "leaseExpiresAt" <= CURRENT_TIMESTAMP)
+    RETURNING id, "fromBlock", "toBlock", "highestCommittedBlock", "highestCommittedHash",
+      "inProgressBlockNumber", "inProgressBlockHash", "inProgressLogIndex"
   `;
-  if (claimed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
-  return stream;
+  const current = claimed[0];
+  if (!current) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
+  if (current.fromBlock !== args.fromBlock || current.toBlock !== args.toBlock)
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
+  return current;
+}
+
+function checkpointState(stream: ClaimedStream): CheckpointState {
+  return {
+    highestCommittedBlock: stream.highestCommittedBlock,
+    highestCommittedHash: stream.highestCommittedHash,
+    inProgressBlockNumber: stream.inProgressBlockNumber,
+    inProgressBlockHash: stream.inProgressBlockHash,
+    inProgressLogIndex: stream.inProgressLogIndex,
+  };
+}
+
+/**
+ * Selects one transaction-sized prefix of a single block. A committed cursor is
+ * an immutable log index from that block, so retries resume strictly after it.
+ */
+export function selectBlockWork(logs: CompleteLog[], cursor: number | null): BlockWork {
+  const ordered = [...logs].sort((left, right) => left.logIndex - right.logIndex);
+  if (ordered.some((log, index) => index > 0 && ordered[index - 1]?.logIndex === log.logIndex))
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_index", true);
+  if (cursor !== null && !ordered.some((log) => log.logIndex === cursor))
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_cursor", true);
+  const remaining = cursor === null ? ordered : ordered.filter((log) => log.logIndex > cursor);
+  const selected = remaining.slice(0, MP003A_LIMIT_DEFAULTS.maxLogsPerCommit);
+  return {
+    logs: selected,
+    complete: selected.length === remaining.length,
+    nextCursor: selected.at(-1)?.logIndex ?? cursor,
+  };
 }
 
 async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
@@ -214,18 +313,28 @@ async function assertCanonical(
 function isQuarantinable(error: unknown): boolean {
   return (
     error instanceof ProofFailure &&
-    ["ABI_DECODE_FAILED", "ONCHAIN_ADDRESS_INVALID", "CONTRACT_STATE_MISMATCH"].includes(error.code)
+    (["ABI_DECODE_FAILED", "ONCHAIN_ADDRESS_INVALID", "CONTRACT_STATE_MISMATCH"].includes(
+      error.code,
+    ) ||
+      (error.code === "CONTRACT_CODE_MISSING" && error.stage === "launch_code"))
   );
 }
 
+type VerifiedLaunch = Awaited<ReturnType<typeof verifyPonsV2Launch>>;
+type LaunchVerifier = (
+  client: PublicClient,
+  log: CompleteLog,
+  stateBlockNumber: bigint,
+) => Promise<VerifiedLaunch>;
+
 type Disposition =
-  | { kind: "verified"; log: CompleteLog; launch: Awaited<ReturnType<typeof verifyPonsV2Launch>> }
+  | { kind: "verified"; log: CompleteLog; launch: VerifiedLaunch }
   | { kind: "quarantined"; log: CompleteLog; code: string; stage: string };
 
-async function processLogs(
+export async function processLogs(
   client: PublicClient,
   logs: CompleteLog[],
-  stateBlockNumber: bigint,
+  verify: LaunchVerifier = verifyPonsV2Launch,
 ): Promise<Disposition[]> {
   const processed: Disposition[] = [];
   for (const log of logs) {
@@ -233,7 +342,7 @@ async function processLogs(
       processed.push({
         kind: "verified",
         log,
-        launch: await verifyPonsV2Launch(client, log, stateBlockNumber),
+        launch: await verify(client, log, log.blockNumber),
       });
     } catch (error) {
       if (isQuarantinable(error)) {
@@ -449,11 +558,14 @@ export async function commitBatch(
     canonicalBlocks: Map<bigint, string>;
     dispositions: Disposition[];
     quarantineBytes: number;
+    checkpoint?: CheckpointState;
+    completeBlock?: boolean;
+    nextLogIndex?: number | null;
   },
-): Promise<void> {
+): Promise<CheckpointState> {
   const { prisma } = deps;
   const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  await prisma.$transaction(
+  return prisma.$transaction(
     async (tx) => {
       persistenceTimeoutMs(deps.rpc);
       const renewed = await tx.$executeRaw`
@@ -576,21 +688,58 @@ export async function commitBatch(
             quoteAssetId: quoteAsset?.id,
             launchConfigId: disposition.launch.launchConfigId.toString(10),
             graduationThreshold: disposition.launch.graduationThreshold.toString(10),
-            finalityPolicy: PROCESSING.finalityPolicy,
-            adapterVersion: PROCESSING.adapterVersion,
-            abiVersion: PROCESSING.abiVersion,
-            derivationVersion: PROCESSING.derivationSchema,
+            finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+            adapterVersion: MP003A_PROCESSING.adapterVersion,
+            abiVersion: MP003A_PROCESSING.abiVersion,
+            derivationVersion: MP003A_PROCESSING.derivationSchema,
           },
           update: {},
         });
       }
       persistenceTimeoutMs(deps.rpc);
+      // Direct unit callers may omit the initial all-null state; production
+      // always supplies the claim snapshot for an exact compare-and-swap.
+      const expected: CheckpointState = input.checkpoint ?? {
+        highestCommittedBlock: null,
+        highestCommittedHash: null,
+        inProgressBlockNumber: null,
+        inProgressBlockHash: null,
+        inProgressLogIndex: null,
+      };
+      const completeBlock = input.completeBlock ?? true;
+      const next: CheckpointState = completeBlock
+        ? {
+            highestCommittedBlock: input.toBlock,
+            highestCommittedHash: input.toHash,
+            inProgressBlockNumber: null,
+            inProgressBlockHash: null,
+            inProgressLogIndex: null,
+          }
+        : {
+            highestCommittedBlock: expected.highestCommittedBlock,
+            highestCommittedHash: expected.highestCommittedHash,
+            inProgressBlockNumber: input.toBlock,
+            inProgressBlockHash: input.toHash,
+            inProgressLogIndex: input.nextLogIndex ?? null,
+          };
+      if (!completeBlock && next.inProgressLogIndex === null)
+        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
       const advanced = await tx.checkpointStream.updateMany({
-        where: { id: input.streamId, writerRunId: input.runId, status: "active" },
-        data: { highestCommittedBlock: input.toBlock, highestCommittedHash: input.toHash },
+        where: {
+          id: input.streamId,
+          writerRunId: input.runId,
+          status: "active",
+          highestCommittedBlock: expected.highestCommittedBlock,
+          highestCommittedHash: expected.highestCommittedHash,
+          inProgressBlockNumber: expected.inProgressBlockNumber,
+          inProgressBlockHash: expected.inProgressBlockHash,
+          inProgressLogIndex: expected.inProgressLogIndex,
+        },
+        data: next,
       });
       if (advanced.count !== 1)
         throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
+      return next;
     },
     { timeout: transactionTimeoutMs },
   );
@@ -658,6 +807,65 @@ export function sanitizedFailureDiagnostic(error: unknown): Record<string, strin
   return code ? { errorClass: name, libraryCode: code } : { errorClass: name };
 }
 
+const deterministicAdapterCodes = new Set<BackfillFailureCode>([
+  "DEPLOYMENT_CODE_MISMATCH",
+  "CHAIN_ID_MISMATCH",
+  "CONTRACT_CODE_MISSING",
+  "CONTRACT_STATE_MISMATCH",
+  "ABI_DECODE_FAILED",
+  "ONCHAIN_ADDRESS_INVALID",
+  "LOG_EMITTER_MISMATCH",
+]);
+
+function safeAdapterStage(stage: unknown): string {
+  return typeof stage === "string" && /^[a-z][a-z0-9_]{0,63}$/.test(stage) ? stage : "adapter";
+}
+
+function isPersistenceError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const value = error as { name?: unknown; code?: unknown };
+  return (
+    (typeof value.name === "string" && value.name.startsWith("Prisma")) ||
+    (typeof value.code === "string" && /^P[0-9]{4}$/.test(value.code))
+  );
+}
+
+export function classifyRunFailure(error: unknown): BackfillFailure {
+  if (error instanceof BackfillFailure) return error;
+  if (
+    error instanceof ProofFailure &&
+    deterministicAdapterCodes.has(error.code as BackfillFailureCode)
+  )
+    return new BackfillFailure(
+      error.code as BackfillFailureCode,
+      safeAdapterStage(error.stage),
+      false,
+    );
+  if (isPersistenceError(error))
+    return new BackfillFailure("PERSISTENCE_OPERATION_FAILED", "persistence_operation");
+  return new BackfillFailure("INTERNAL_FAILURE", "run");
+}
+
+export async function fetchValidatedLogs(
+  client: PublicClient,
+  rpc: IdentityRpc,
+  fromBlock: bigint,
+  toBlock: bigint,
+): Promise<CompleteLog[]> {
+  const logs = await rpc.retryProvenanceOperation(async () => {
+    const providerLogs = await client.getLogs({
+      address: ponsV2Deployment.factory,
+      event: ponsV2Event,
+      fromBlock,
+      toBlock,
+    });
+    return validateLogProvenance(providerLogs, fromBlock, toBlock);
+  });
+  if (logs.length > MP003A_LIMIT_DEFAULTS.maxLogs)
+    throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "log_count");
+  return logs;
+}
+
 export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promise<void> {
   const runId = randomUUID();
   let model: Awaited<ReturnType<typeof ensureModel>>;
@@ -699,33 +907,47 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
     if (chainId !== ROBINHOOD_CHAIN_ID) throw new BackfillFailure("CHAIN_ID_MISMATCH", "preflight");
     // Historical deployment code is checked by the adapter before every launch;
     // this archive anchor makes the preflight mandatory even for empty ranges.
-    await verifyArchivePreflight(deps.client);
+    await verifyArchivePreflight(deps);
     let next =
       stream.highestCommittedBlock === null ? args.fromBlock : stream.highestCommittedBlock + 1n;
+    let checkpoint = checkpointState(stream);
+    if (
+      (checkpoint.inProgressBlockNumber === null ||
+        checkpoint.inProgressBlockHash === null ||
+        checkpoint.inProgressLogIndex === null) &&
+      !(
+        checkpoint.inProgressBlockNumber === null &&
+        checkpoint.inProgressBlockHash === null &&
+        checkpoint.inProgressLogIndex === null
+      )
+    ) {
+      throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+    }
+    if (checkpoint.inProgressBlockNumber !== null && checkpoint.inProgressBlockNumber !== next)
+      throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
     while (next <= args.toBlock) {
+      assertBatchAdmission(deps.rpc);
       const end =
         next + BigInt(MP003A_LIMIT_DEFAULTS.maxBlockRange - 1) > args.toBlock
           ? args.toBlock
           : next + BigInt(MP003A_LIMIT_DEFAULTS.maxBlockRange - 1);
       const initialEndHash = await assertCanonical(deps.client, end);
-      const providerLogs = await deps.client.getLogs({
-        address: ponsV2Deployment.factory,
-        event: ponsV2Event,
-        fromBlock: next,
-        toBlock: end,
-      });
-      const logs = validateLogProvenance(providerLogs, next, end);
-      if (logs.length > MP003A_LIMIT_DEFAULTS.maxLogs)
-        throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "log_count");
-      const dispositions = await processLogs(deps.client, logs, end);
+      if (
+        checkpoint.inProgressBlockHash !== null &&
+        checkpoint.inProgressBlockHash.toLowerCase() !== initialEndHash.toLowerCase()
+      )
+        throw new BackfillFailure("CANONICALITY_MISMATCH", "in_progress_canonicality");
+      const logs = await fetchValidatedLogs(deps.client, deps.rpc, next, end);
+      const work = selectBlockWork(logs, checkpoint.inProgressLogIndex);
+      const dispositions = await processLogs(deps.client, work.logs);
       const canonicalBlocks = new Map<bigint, string>([[end, initialEndHash]]);
-      for (const log of logs) canonicalBlocks.set(log.blockNumber, log.blockHash);
+      for (const log of work.logs) canonicalBlocks.set(log.blockNumber, log.blockHash);
       for (const [blockNumber, expectedHash] of canonicalBlocks) {
         await assertCanonical(deps.client, blockNumber, expectedHash);
       }
       persistenceTimeoutMs(deps.rpc);
       await renewStreamLease(deps, stream.id, runId);
-      await commitBatch(deps, {
+      checkpoint = await commitBatch(deps, {
         streamId: stream.id,
         runId,
         model,
@@ -735,6 +957,9 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         canonicalBlocks,
         dispositions,
         quarantineBytes: MP003A_LIMIT_DEFAULTS.maxQuarantineBytes,
+        checkpoint,
+        completeBlock: work.complete,
+        nextLogIndex: work.nextCursor,
       });
       deps.log({
         event: "checkpoint_commit",
@@ -744,25 +969,28 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         toBlock: end,
         attempts: deps.rpc.attempts,
       });
-      next = end + 1n;
+      if (work.complete) next = end + 1n;
     }
     persistenceTimeoutMs(deps.rpc);
     await completeRun(deps, stream.id, runId);
   } catch (error) {
-    const failure =
-      error instanceof BackfillFailure ? error : new BackfillFailure("RPC_REQUEST_FAILED", "run");
-    if (failure.code === "CANONICALITY_MISMATCH" && stream)
-      await blockStream(deps, stream.id, runId);
-    else if (stream) await releaseStreamClaim(deps, stream.id, runId);
-    await deps.prisma.ingestionRun.update({
-      where: { id: runId },
-      data: {
-        status: "failed",
-        terminalCode: failure.code,
-        finishedAt: new Date(),
-        countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
-      },
-    });
+    let failure = classifyRunFailure(error);
+    try {
+      if (failure.code === "CANONICALITY_MISMATCH" && stream)
+        await blockStream(deps, stream.id, runId);
+      else if (stream) await releaseStreamClaim(deps, stream.id, runId);
+      await deps.prisma.ingestionRun.update({
+        where: { id: runId },
+        data: {
+          status: "failed",
+          terminalCode: failure.code,
+          finishedAt: new Date(),
+          countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
+        },
+      });
+    } catch (persistenceError) {
+      failure = classifyRunFailure(persistenceError);
+    }
     deps.log({
       event: "run_finish",
       code: failure.code,
@@ -777,7 +1005,8 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
   }
 }
 
-async function verifyArchivePreflight(client: PublicClient): Promise<void> {
+async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
+  const { client, rpc } = deps;
   const code = await client.getCode({
     address: ponsV2Deployment.factory,
     blockNumber: ponsV2Deployment.runtimeVerifiedBlock,
@@ -786,14 +1015,9 @@ async function verifyArchivePreflight(client: PublicClient): Promise<void> {
   // known launch; it proves archive log, code, state, and curve reads together.
   if (!code || code === "0x")
     throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
-  const logs = await client.getLogs({
-    address: ponsV2Deployment.factory,
-    event: ponsV2Event,
-    fromBlock: ponsV2Deployment.knownLaunch.blockNumber,
-    toBlock: ponsV2Deployment.knownLaunch.blockNumber,
-  });
-  const checked = validateLogProvenance(
-    logs,
+  const checked = await fetchValidatedLogs(
+    client,
+    rpc,
     ponsV2Deployment.knownLaunch.blockNumber,
     ponsV2Deployment.knownLaunch.blockNumber,
   );
@@ -829,7 +1053,7 @@ export async function main(): Promise<void> {
     await runBackfill(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
     safeLog({ event: "run_finish", code: "OK" });
   } catch (error) {
-    const failure = classifyPersistenceStartupFailure(error);
+    const failure = classifyRunFailure(error);
     safeLog({
       event: "run_finish",
       code: failure.code,

@@ -118,6 +118,9 @@ model CheckpointStream {
   toBlock                BigInt
   highestCommittedBlock  BigInt?
   highestCommittedHash   String?
+  inProgressBlockNumber  BigInt?
+  inProgressBlockHash    String?
+  inProgressLogIndex     Int?
   status                 CheckpointStreamStatus @default(active)
   writerRunId            String?
   leaseExpiresAt         DateTime?

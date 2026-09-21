@@ -1,13 +1,40 @@
 import { describe, expect, it, vi } from "vitest";
+import { ProofFailure } from "@market-pigeon/chain";
 
-import { parseBackfillArgs } from "./backfillCore.js";
 import {
+  BackfillFailure,
+  MP003A_LIMIT_DEFAULTS,
+  parseBackfillArgs,
+  type CompleteLog,
+} from "./backfillCore.js";
+import {
+  assertBatchAdmission,
   assertCumulativeQuarantineBudget,
+  claimStream,
   commitBatch,
+  fetchValidatedLogs,
+  MAX_ADMITTED_RUN_ATTEMPT_COST,
+  MAX_ADMITTED_RUN_RUNTIME_MS,
+  MAX_BATCH_ATTEMPT_COST,
+  MAX_BATCH_RUNTIME_MS,
+  MP003A_PROCESSING,
   persistImmutableRawEvidence,
+  processLogs,
   releaseStreamClaim,
   runBackfill,
+  selectBlockWork,
 } from "./backfill.js";
+import { IdentityRpc } from "./identityRpc.js";
+
+const eventLog: CompleteLog = {
+  address: "0x1111111111111111111111111111111111111111",
+  data: "0x12",
+  topics: [`0x${"a".repeat(64)}`],
+  blockNumber: 10n,
+  blockHash: `0x${"b".repeat(64)}`,
+  transactionHash: `0x${"c".repeat(64)}`,
+  logIndex: 1,
+};
 
 describe("MP-003A runtime persistence contracts", () => {
   it("classifies an initial persistence failure without creating a run or leaking error text", async () => {
@@ -345,7 +372,11 @@ describe("MP-003A runtime persistence contracts", () => {
           quarantineBytes: 1_024,
         } as never,
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toMatchObject({
+      highestCommittedBlock: 10n,
+      highestCommittedHash: `0x${"a".repeat(64)}`,
+      inProgressBlockNumber: null,
+    });
     expect(canonical).toHaveBeenCalledTimes(1);
     expect(checkpoint).toHaveBeenCalledTimes(1);
   });
@@ -384,6 +415,135 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(checkpoint).not.toHaveBeenCalled();
   });
 
+  it("refuses to overwrite a higher or hash-conflicting checkpoint cursor", async () => {
+    const checkpoint = vi.fn().mockResolvedValue({ count: 0 });
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
+      canonicalBlockEvidence: { upsert: vi.fn() },
+      checkpointStream: { updateMany: checkpoint },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<void>) =>
+      callback(tx),
+    );
+
+    await expect(
+      commitBatch(
+        {
+          prisma: { $transaction: transaction },
+          rpc: { remainingRuntimeMs: () => 10_000 },
+        } as never,
+        {
+          streamId: "stream-id",
+          runId: "run-id",
+          model: {
+            sourceDeployment: { id: "deployment-id" },
+            processingIdentity: { id: "identity-id" },
+          },
+          fromBlock: 10n,
+          toBlock: 10n,
+          toHash: `0x${"a".repeat(64)}`,
+          canonicalBlocks: new Map(),
+          dispositions: [],
+          quarantineBytes: 1_024,
+        } as never,
+      ),
+    ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST" });
+    expect(checkpoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          highestCommittedBlock: null,
+          highestCommittedHash: null,
+          inProgressBlockNumber: null,
+          inProgressBlockHash: null,
+          inProgressLogIndex: null,
+        }),
+      }),
+    );
+  });
+
+  it("persists a partial block cursor atomically before the contiguous block checkpoint", async () => {
+    const checkpoint = vi.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
+      canonicalBlockEvidence: { upsert: vi.fn() },
+      checkpointStream: { updateMany: checkpoint },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    );
+    const state = await commitBatch(
+      { prisma: { $transaction: transaction }, rpc: { remainingRuntimeMs: () => 10_000 } } as never,
+      {
+        streamId: "stream-id",
+        runId: "run-id",
+        model: {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        },
+        fromBlock: 10n,
+        toBlock: 10n,
+        toHash: `0x${"a".repeat(64)}`,
+        canonicalBlocks: new Map([[10n, `0x${"a".repeat(64)}`]]),
+        dispositions: [],
+        quarantineBytes: 1_024,
+        checkpoint: {
+          highestCommittedBlock: null,
+          highestCommittedHash: null,
+          inProgressBlockNumber: null,
+          inProgressBlockHash: null,
+          inProgressLogIndex: null,
+        },
+        completeBlock: false,
+        nextLogIndex: 2,
+      } as never,
+    );
+    expect(state).toEqual({
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: `0x${"a".repeat(64)}`,
+      inProgressLogIndex: 2,
+    });
+    expect(checkpoint).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          highestCommittedBlock: null,
+          inProgressBlockNumber: 10n,
+          inProgressLogIndex: 2,
+        }),
+      }),
+    );
+    const completed = await commitBatch(
+      { prisma: { $transaction: transaction }, rpc: { remainingRuntimeMs: () => 10_000 } } as never,
+      {
+        streamId: "stream-id",
+        runId: "run-id",
+        model: {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        },
+        fromBlock: 10n,
+        toBlock: 10n,
+        toHash: `0x${"a".repeat(64)}`,
+        canonicalBlocks: new Map([[10n, `0x${"a".repeat(64)}`]]),
+        dispositions: [],
+        quarantineBytes: 1_024,
+        checkpoint: state,
+        completeBlock: true,
+        nextLogIndex: 3,
+      } as never,
+    );
+    expect(completed).toEqual({
+      highestCommittedBlock: 10n,
+      highestCommittedHash: `0x${"a".repeat(64)}`,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+    });
+  });
+
   it("does not start batch persistence after the run deadline leaves no commit margin", async () => {
     const transaction = vi.fn();
     await expect(
@@ -409,5 +569,215 @@ describe("MP-003A runtime persistence contracts", () => {
       ),
     ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "persistence_deadline" });
     expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("returns the current checkpoint row from a successful lease claim", async () => {
+    const snapshot = {
+      id: "stream-id",
+      fromBlock: 10n,
+      toBlock: 10n,
+      highestCommittedBlock: 10n,
+      highestCommittedHash: `0x${"a".repeat(64)}`,
+    };
+    const current = {
+      ...snapshot,
+      highestCommittedBlock: 12n,
+      highestCommittedHash: `0x${"b".repeat(64)}`,
+    };
+    const upsert = vi.fn().mockResolvedValue(snapshot);
+    const query = vi.fn().mockResolvedValue([current]);
+
+    await expect(
+      claimStream(
+        { prisma: { checkpointStream: { upsert }, $queryRaw: query } } as never,
+        parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+        {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        } as never,
+        "run-id",
+      ),
+    ).resolves.toEqual(current);
+  });
+
+  it("uses each raw log block as its immutable verification snapshot across overlapping ranges", async () => {
+    const snapshots: bigint[] = [];
+    const verify = vi.fn(async (_client, _log, stateBlockNumber: bigint) => {
+      snapshots.push(stateBlockNumber);
+      return { stateBlockNumber };
+    });
+
+    const first = await processLogs({} as never, [eventLog], verify as never);
+    const second = await processLogs({} as never, [eventLog], verify as never);
+
+    expect(snapshots).toEqual([10n, 10n]);
+    expect(first).toEqual(second);
+    expect(first[0]).toMatchObject({ kind: "verified", launch: { stateBlockNumber: 10n } });
+    expect(MP003A_PROCESSING.verificationPolicy).toBe("mp-003a-source-verification-log-block-2");
+  });
+
+  it("quarantines only a launch-local missing-code adapter failure", async () => {
+    const launchCode = vi
+      .fn()
+      .mockRejectedValue(new ProofFailure("CONTRACT_CODE_MISSING", "launch_code"));
+    await expect(processLogs({} as never, [eventLog], launchCode as never)).resolves.toEqual([
+      expect.objectContaining({
+        kind: "quarantined",
+        code: "CONTRACT_CODE_MISSING",
+        stage: "launch_code",
+      }),
+    ]);
+
+    const factoryCode = vi
+      .fn()
+      .mockRejectedValue(new ProofFailure("CONTRACT_CODE_MISSING", "factory_code"));
+    await expect(processLogs({} as never, [eventLog], factoryCode as never)).rejects.toMatchObject({
+      code: "CONTRACT_CODE_MISSING",
+      stage: "factory_code",
+    });
+  });
+
+  it("admits only a largest batch with a complete attempt and runtime budget", () => {
+    expect(MAX_BATCH_ATTEMPT_COST).toBeLessThan(80);
+    expect(MAX_BATCH_RUNTIME_MS).toBeLessThan(5 * 60_000);
+    expect(MAX_ADMITTED_RUN_ATTEMPT_COST).toBeLessThanOrEqual(80);
+    expect(MAX_ADMITTED_RUN_RUNTIME_MS).toBeLessThanOrEqual(5 * 60_000);
+    expect(() =>
+      assertBatchAdmission({
+        attempts: 80 - MAX_BATCH_ATTEMPT_COST,
+        remainingRuntimeMs: () => MAX_BATCH_RUNTIME_MS,
+      } as never),
+    ).not.toThrow();
+    expect(() =>
+      assertBatchAdmission({
+        attempts: 81 - MAX_BATCH_ATTEMPT_COST,
+        remainingRuntimeMs: () => MAX_BATCH_RUNTIME_MS,
+      } as never),
+    ).toThrow("RPC_ATTEMPT_LIMIT_EXCEEDED");
+  });
+
+  it("uses an immutable in-block cursor to complete three valid launches without replaying them", () => {
+    const logs = [
+      { ...eventLog, logIndex: 1 },
+      { ...eventLog, logIndex: 2 },
+      { ...eventLog, logIndex: 3 },
+    ];
+
+    const first = selectBlockWork(logs, null);
+    expect(first).toMatchObject({ complete: false, nextCursor: 2 });
+    expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
+
+    const second = selectBlockWork(logs, first.nextCursor);
+    expect(second).toMatchObject({ complete: true, nextCursor: 3 });
+    expect(second.logs.map((log) => log.logIndex)).toEqual([3]);
+    expect([...first.logs, ...second.logs].map((log) => log.logIndex)).toEqual([1, 2, 3]);
+  });
+
+  it("rejects an over-limit log response before verification or persistence", async () => {
+    const rpc = new IdentityRpc("https://provider.example", {
+      maxAttempts: 80,
+      maxRetriesPerOperation: 1,
+      maxRuntimeMs: 300_000,
+      requestTimeoutMs: 3_000,
+      maxResponseBytes: 1_024,
+    });
+    const getLogs = vi.fn().mockResolvedValue(
+      Array.from({ length: MP003A_LIMIT_DEFAULTS.maxLogs + 1 }, (_, logIndex) => ({
+        ...eventLog,
+        logIndex,
+      })),
+    );
+    await expect(fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n)).rejects.toMatchObject({
+      code: "RPC_RESPONSE_TOO_LARGE",
+      stage: "log_count",
+    });
+    expect(getLogs).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries incomplete provenance as one bounded logical log operation", async () => {
+    const rpc = new IdentityRpc("https://provider.example", {
+      maxAttempts: 80,
+      maxRetriesPerOperation: 1,
+      maxRuntimeMs: 300_000,
+      requestTimeoutMs: 3_000,
+      maxResponseBytes: 1_024,
+    });
+    const getLogs = vi
+      .fn()
+      .mockResolvedValueOnce([{ ...eventLog, blockHash: undefined }])
+      .mockResolvedValueOnce([eventLog]);
+
+    await expect(fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n)).resolves.toEqual([
+      expect.objectContaining({ blockHash: eventLog.blockHash }),
+    ]);
+    expect(getLogs).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a deterministic provenance failure", async () => {
+    const rpc = new IdentityRpc("https://provider.example", {
+      maxAttempts: 80,
+      maxRetriesPerOperation: 1,
+      maxRuntimeMs: 300_000,
+      requestTimeoutMs: 3_000,
+      maxResponseBytes: 1_024,
+    });
+    const getLogs = vi
+      .fn()
+      .mockRejectedValue(
+        new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", false),
+      );
+    await expect(fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n)).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+    });
+    expect(getLogs).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps adapter, persistence, and unknown terminal failures classified and redacted", async () => {
+    const cases = [
+      [new ProofFailure("CONTRACT_CODE_MISSING", "factory_code"), "CONTRACT_CODE_MISSING"],
+      [
+        Object.assign(
+          new Error("postgresql://private-user:private-password@example.invalid/private"),
+          {
+            name: "PrismaClientKnownRequestError",
+            code: "P1001",
+          },
+        ),
+        "PERSISTENCE_OPERATION_FAILED",
+      ],
+      [new Error("https://provider.example/private-error"), "INTERNAL_FAILURE"],
+    ] as const;
+
+    for (const [error, code] of cases) {
+      const events: Record<string, unknown>[] = [];
+      const stream = {
+        id: "stream-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+        highestCommittedBlock: null,
+        highestCommittedHash: null,
+      };
+      const prisma = {
+        sourceDeployment: { upsert: vi.fn().mockResolvedValue({ id: "deployment-id" }) },
+        abiFragmentSet: { upsert: vi.fn().mockResolvedValue({ id: "abi-id" }) },
+        processingIdentity: { upsert: vi.fn().mockResolvedValue({ id: "identity-id" }) },
+        ingestionRun: { create: vi.fn(), update: vi.fn() },
+        checkpointStream: {
+          upsert: vi.fn().mockResolvedValue(stream),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+        $queryRaw: vi.fn().mockResolvedValue([stream]),
+      };
+      await expect(
+        runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
+          prisma,
+          rpc: { attempts: 0, setBeforeRequest: vi.fn() },
+          client: { getChainId: vi.fn().mockRejectedValue(error) },
+          log: (event: Record<string, unknown>) => events.push(event),
+        } as never),
+      ).rejects.toMatchObject({ code });
+      expect(events.at(-1)).toMatchObject({ event: "run_finish", code });
+      expect(JSON.stringify(events)).not.toContain("private-");
+    }
   });
 });

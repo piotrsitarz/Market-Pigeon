@@ -3,12 +3,17 @@ import { createHash } from "node:crypto";
 import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 
 export const MP003A_LIMIT_DEFAULTS = {
-  maxBlockRange: 200,
-  maxLogs: 250,
+  // One block makes the checkpoint prefix and in-block progress exact.
+  maxBlockRange: 1,
+  // A valid Pons V2 event contains four 32-byte topics and 96 bytes of data, so
+  // its identity-encoded JSON-RPC representation exceeds 512 bytes. This cap is
+  // therefore implied by the 2 MiB response bound, not an arbitrary block cap.
+  maxLogs: 4_096,
+  maxLogsPerCommit: 2,
   maxAttempts: 80,
-  maxRetriesPerOperation: 2,
+  maxRetriesPerOperation: 1,
   maxRuntimeMs: 5 * 60_000,
-  requestTimeoutMs: 20_000,
+  requestTimeoutMs: 3_000,
   maxResponseBytes: 2 * 1024 * 1024,
   maxQuarantines: 25,
   maxQuarantineBytes: 1_024,
@@ -19,27 +24,36 @@ export const MP003A_LIMIT_DEFAULTS = {
 
 export type BackfillArgs = { fromBlock: bigint; toBlock: bigint; providerAlias: string };
 
+export type BackfillFailureCode =
+  | "CONFIG_INVALID"
+  | "PERSISTENCE_STARTUP_FAILED"
+  | "PERSISTENCE_OPERATION_FAILED"
+  | "INTERNAL_FAILURE"
+  | "RAW_EVIDENCE_CONFLICT"
+  | "RPC_LOG_PROVENANCE_INCOMPLETE"
+  | "RPC_RESPONSE_TOO_LARGE"
+  | "RPC_CONTENT_ENCODING_UNSUPPORTED"
+  | "RPC_RATE_LIMITED"
+  | "RPC_REQUEST_FAILED"
+  | "RPC_JSONRPC_DETERMINISTIC"
+  | "RPC_TIMEOUT"
+  | "RUN_DEADLINE_EXCEEDED"
+  | "RPC_ATTEMPT_LIMIT_EXCEEDED"
+  | "CHECKPOINT_STREAM_MISMATCH"
+  | "CHECKPOINT_CLAIM_LOST"
+  | "CANONICALITY_MISMATCH"
+  | "QUARANTINE_LIMIT_EXCEEDED"
+  | "DEPLOYMENT_CODE_MISMATCH"
+  | "CHAIN_ID_MISMATCH"
+  | "CONTRACT_CODE_MISSING"
+  | "CONTRACT_STATE_MISMATCH"
+  | "ABI_DECODE_FAILED"
+  | "ONCHAIN_ADDRESS_INVALID"
+  | "LOG_EMITTER_MISMATCH";
+
 export class BackfillFailure extends Error {
   constructor(
-    readonly code:
-      | "CONFIG_INVALID"
-      | "PERSISTENCE_STARTUP_FAILED"
-      | "RAW_EVIDENCE_CONFLICT"
-      | "RPC_LOG_PROVENANCE_INCOMPLETE"
-      | "RPC_RESPONSE_TOO_LARGE"
-      | "RPC_CONTENT_ENCODING_UNSUPPORTED"
-      | "RPC_RATE_LIMITED"
-      | "RPC_REQUEST_FAILED"
-      | "RPC_JSONRPC_DETERMINISTIC"
-      | "RPC_TIMEOUT"
-      | "RUN_DEADLINE_EXCEEDED"
-      | "RPC_ATTEMPT_LIMIT_EXCEEDED"
-      | "CHECKPOINT_STREAM_MISMATCH"
-      | "CHECKPOINT_CLAIM_LOST"
-      | "CANONICALITY_MISMATCH"
-      | "QUARANTINE_LIMIT_EXCEEDED"
-      | "DEPLOYMENT_CODE_MISMATCH"
-      | "CHAIN_ID_MISMATCH",
+    readonly code: BackfillFailureCode,
     readonly stage: string,
     readonly retryable = false,
   ) {
