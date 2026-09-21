@@ -67,20 +67,33 @@ identity.
 Addresses must be parsed and normalized by the chain library. Identity keys
 must never be constructed from display strings.
 
+Address validation is field-specific. The zero address is rejected for required
+contract identities, but it may be a legitimate sentinel when that meaning is
+verified for the configured protocol deployment. Preserve the raw sentinel and
+normalize its meaning into a typed domain value. A sentinel is not an ERC-20
+identity and must never create an asset keyed as `(chainId, zeroAddress)`. For
+Pons V2, `pairToken == zeroAddress` means the native ETH quote asset.
+
 ## Source verification
 
 Before Market Pigeon marks a protocol source as verified, it must validate:
 
 1. expected chain ID;
 2. configured deployment address;
-3. non-empty bytecode at the indexed block;
-4. event emitter address;
-5. successful decoding with a minimal verified ABI;
-6. required non-zero addresses;
-7. consistency between the event and authoritative contract state;
-8. expected token, curve, factory, pair asset, and deployer relationships where
-   the protocol exposes them;
-9. deployment provenance and adapter version.
+3. non-empty bytecode at the indexed block and a match against the reviewed,
+   versioned runtime-code identity for that deployment;
+4. proxy implementation address and runtime-code identity at the same block when
+   the deployment is upgradeable;
+5. event emitter address;
+6. successful decoding with a minimal verified ABI;
+7. field-specific address invariants: required contract identities are non-zero,
+   while zero is accepted only as a reviewed protocol sentinel;
+8. typed sentinel interpretation without manufacturing a contract or asset
+   identity;
+9. consistency between the event and authoritative contract state;
+10. expected token, curve, factory, pair asset, and deployer relationships where
+    the protocol exposes them;
+11. deployment provenance and adapter version.
 
 Any source-verification mismatch fails closed. The record may remain visible as
 unverified evidence, but it must not be presented as a verified protocol launch.
@@ -107,8 +120,17 @@ on-chain behavior disagree, an adapter must:
    reviewed.
 
 Deployed bytecode proves what code exists at an address, not what that code
-means or whether it is safe. Runtime evidence therefore takes precedence for
-deployment facts while all returned data remains untrusted application input.
+means, whether it is safe, or which source commit produced it. Runtime evidence
+therefore takes precedence for deployment facts while all returned data remains
+untrusted application input.
+
+A deployment descriptor must pin a reviewed runtime-code fingerprint, hash
+algorithm, chain, address, verification block number/hash, verification date,
+and adapter version. Upgradeable deployments also pin the implementation
+address and implementation runtime-code fingerprint observed at that block.
+A different fingerprint fails closed as `DEPLOYMENT_CODE_MISMATCH` until
+reviewed under a new deployment or adapter version. Runtime code must never
+silently replace its own expected baseline.
 
 ## ABI policy
 
@@ -137,11 +159,17 @@ Adapters must:
 - use bounded block ranges and result counts;
 - serialize large integers without precision loss;
 - avoid unchecked conversions between `bigint`, number, and decimal strings;
-- retain block number, block hash, transaction hash, and log index;
+- require and validate block number, block hash, transaction hash, and log index
+  before constructing raw evidence or a quarantine identity;
+- reject missing, malformed, out-of-range, or internally conflicting required
+  log provenance as a provider-response failure without inventing coordinates;
 - handle chain reorganizations and confirmation/finality policy;
 - avoid logging credentials or private RPC URLs.
 
-One malformed contract or event must not crash the ingestion process.
+One malformed contract or event with complete immutable provenance must not
+crash or permanently poison the ingestion process. An item without the
+coordinates required for stable identity is not a quarantinable event; it is an
+untrusted provider-response failure and the checkpoint remains unchanged.
 
 ## Metadata and rendering
 
@@ -221,6 +249,11 @@ automatically across an address graph.
   diagnostic provenance.
 - Provider timeout or rate limit: retry with bounded backoff according to the
   ingestion policy; do not create duplicate facts.
+- Missing, invalid, out-of-range, or conflicting required log provenance:
+  classify as stable `RPC_LOG_PROVENANCE_INCOMPLETE`, retain only bounded
+  sanitized run diagnostics, perform bounded provider retry, and leave raw
+  evidence, quarantine, facts, and checkpoint unchanged. Exhaustion requires
+  provider/operator recovery.
 - Reorg: reconcile by block hash and log identity according to finality policy.
 - Unknown contract generation: classify as unsupported or unverified rather
   than guessing an ABI.

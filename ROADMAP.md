@@ -1,7 +1,7 @@
 # Market Pigeon — Roadmap
 
 Status: APPROVED FOR FIRST PRODUCT SLICE
-Updated: 2026-09-19
+Updated: 2026-09-20
 
 Two tracks run in parallel but at different speeds.
 
@@ -26,7 +26,7 @@ Decisions:
 
 ## P1 — MVP v0: Pigeon Passport foundation
 
-Status: NEXT
+Status: IN PROGRESS
 
 Target product flow:
 
@@ -39,7 +39,7 @@ protocol data into understandable, normalized token intelligence.
 
 ### MP-002A — Pons V2 connectivity proof
 
-Status: NEXT IMPLEMENTATION
+Status: COMPLETE — merged in PR #2 on 2026-09-20
 
 - provider-agnostic `viem` JSON-RPC client;
 - verify chain ID `4663` and Pons V2 factory bytecode;
@@ -52,16 +52,35 @@ MP-002A is chain-first and read-only. It excludes persistence, UI, metadata URL
 fetching, snipe-tax or launch quoting, signing, trading, and transactions. The
 known upstream source/documentation drift does not authorize guessing an ABI.
 
+The completed proof uses a pinned historical launch, verifies canonical event
+and state block hashes, preserves adapter provenance, and fails closed. Its
+default anchored mode requires an archive-capable Robinhood Chain RPC.
+
+### MP-003 — Staged persistent Pons V2 indexing
+
+Status: MP-003A NEXT IMPLEMENTATION
+
+- MP-003A persists a finite, operator-invoked Pons V2 backfill with one worker,
+  one archive-capable provider, hard per-run limits, and a restart-safe
+  versioned checkpoint;
+- MP-003A detects canonicality mismatch and stops; it does not run continuously
+  or perform automatic reorg repair;
+- MP-003B is a separate reviewed single-worker live slice with an isolated live
+  cursor, persistent daily cap/alerts, circuit breaking, and bounded reorg
+  reconciliation;
+- MP-003C is deferred production hardening for concurrency, provider fallback,
+  compression, shared multi-scope budgets, and version handover;
+- all stages follow ADR-003 and the staged gates in ADR-004.
+
 ### MP-002B — Pons V1 historical adapter
 
-Planned after MP-002A. V1 coverage is valuable for origin and deployer history,
-but it must use its own V3 lifecycle semantics and must not block the first V2
-proof.
+Planned after the persistent Pons V2 foundation. V1 coverage is valuable for
+origin and deployer history, but it must use its own V3 lifecycle semantics and
+must not delay the first durable V2 product slice.
 
 ### Later P1 slices
 
-- normalized lifecycle persistence;
-- minimal continuous indexer and checkpoints;
+- token lifecycle projection from persisted verified facts;
 - token directory and Passport page;
 - creator history;
 - safely bounded metadata only after a dedicated security review.

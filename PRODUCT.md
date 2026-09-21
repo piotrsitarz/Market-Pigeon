@@ -1,9 +1,9 @@
 # Market Pigeon — Product
 
 Status: ACTIVE
-Updated: 2026-09-19
+Updated: 2026-09-20
 Primary network: Robinhood Chain
-Current delivery stage: MP-002A specified; documentation foundation in review
+Current delivery stage: MP-002A complete; MP-003A bounded backfill next
 
 ## Vision
 
