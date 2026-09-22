@@ -22,6 +22,7 @@ import {
   assertCumulativeQuarantineBudget,
   assertImmutableSourceDeployment,
   assertReviewedAnchor,
+  blockStream,
   claimStream,
   classifyRunFailure,
   commitBatch,
@@ -44,7 +45,6 @@ import {
   selectBlockWork,
   validateObservedRemainder,
 } from "./backfill.js";
-import { IdentityRpc } from "./identityRpc.js";
 
 const eventLog: CompleteLog = {
   address: "0x1111111111111111111111111111111111111111",
@@ -67,6 +67,47 @@ function transactionPrisma<T extends object>(tx: T) {
 }
 
 const liveDeadline = { attempts: 0, remainingRuntimeMs: () => 10_000 };
+
+function rawLog(log: CompleteLog, overrides: Record<string, unknown> = {}) {
+  return {
+    address: log.address,
+    data: log.data,
+    topics: log.topics,
+    blockNumber: `0x${log.blockNumber.toString(16)}`,
+    blockHash: log.blockHash,
+    transactionHash: log.transactionHash,
+    logIndex: `0x${log.logIndex.toString(16)}`,
+    ...overrides,
+  };
+}
+
+function provenanceRpc(responses: readonly unknown[]) {
+  let responseIndex = 0;
+  const request = vi.fn(async () => {
+    const response = responses[responseIndex++];
+    if (response instanceof Error) throw response;
+    return response;
+  });
+  const retryProvenanceOperation = async <T>(operation: () => Promise<T>): Promise<T> => {
+    let retried = false;
+    for (;;) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (
+          !(error instanceof BackfillFailure) ||
+          error.code !== "RPC_LOG_PROVENANCE_INCOMPLETE" ||
+          !error.retryable
+        ) {
+          throw error;
+        }
+        if (retried) throw new BackfillFailure(error.code, error.stage, false);
+        retried = true;
+      }
+    }
+  };
+  return { rpc: { request, retryProvenanceOperation } as never, request };
+}
 
 function namedError(name: string, cause?: unknown): Error {
   return Object.assign(new Error("provider details must not become a public failure message"), {
@@ -443,6 +484,42 @@ describe("MP-003A runtime persistence contracts", () => {
     });
   });
 
+  it("durably blocks a canonicality-failed stream only while this run owns its lease", async () => {
+    const execute = vi.fn().mockResolvedValue(1);
+
+    await expect(
+      blockStream(
+        { prisma: transactionPrisma({ $executeRaw: execute }), rpc: liveDeadline } as never,
+        "stream-id",
+        "run-id",
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(execute.mock.calls[1]?.[0]?.join("")).toContain("SET status = 'blocked'");
+    expect(execute.mock.calls[1]?.[0]?.join("?")).toContain(
+      'WHERE id = ? AND "writerRunId" = ? AND "leaseExpiresAt" > CURRENT_TIMESTAMP',
+    );
+    expect(execute.mock.calls[1]?.slice(1)).toEqual(["stream-id", "run-id"]);
+  });
+
+  it("reports claim loss instead of pretending a stale canonicality block succeeded", async () => {
+    const execute = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+
+    await expect(
+      blockStream(
+        { prisma: transactionPrisma({ $executeRaw: execute }), rpc: liveDeadline } as never,
+        "stream-id",
+        "run-id",
+      ),
+    ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST", stage: "stream_block" });
+
+    // The conditional predicate protects a claim that belongs to another invocation.
+    expect(execute.mock.calls[1]?.[0]?.join("?")).toContain(
+      'WHERE id = ? AND "writerRunId" = ? AND "leaseExpiresAt" > CURRENT_TIMESTAMP',
+    );
+    expect(execute.mock.calls[1]?.slice(1)).toEqual(["stream-id", "run-id"]);
+  });
+
   it("persists a failed run after conditional claim cleanup reports ownership loss", async () => {
     const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
     const stream = {
@@ -506,6 +583,74 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(runUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: "failed", terminalCode: "CHAIN_ID_MISMATCH" }),
+      }),
+    );
+    expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
+  });
+
+  it("records canonicality claim loss when the conditional stream block affects no rows", async () => {
+    const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
+    const stream = {
+      id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
+      fromBlock: 10n,
+      toBlock: 10n,
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+      inProgressRemainderJson: null,
+    };
+    const runCreate = vi.fn();
+    const runUpdate = vi.fn();
+    const execute = vi.fn(async (strings: TemplateStringsArray) =>
+      strings.join("").includes('UPDATE "CheckpointStream"') ? 0 : 1,
+    );
+    const prisma = transactionPrisma({
+      $executeRaw: execute,
+      sourceDeployment: { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord()) },
+      abiFragmentSet: { upsert: vi.fn().mockResolvedValue(abiFragmentSetRecord()) },
+      processingIdentity: {
+        upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+          id: "identity-id",
+          ...create,
+        })),
+      },
+      ingestionRun: { create: runCreate, update: runUpdate },
+      checkpointStream: { upsert: vi.fn().mockResolvedValue(stream) },
+      $queryRaw: vi.fn().mockResolvedValue([stream]),
+    });
+
+    await expect(
+      runBackfill(args, {
+        prisma,
+        rpc: { ...liveDeadline, setBeforeRequest: vi.fn() },
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+          getBlock: vi
+            .fn()
+            .mockRejectedValue(new BackfillFailure("CANONICALITY_MISMATCH", "canonicality")),
+        },
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST", stage: "canonicality_block" });
+
+    expect(
+      execute.mock.calls.some(([strings]) => strings.join("").includes("status = 'blocked'")),
+    ).toBe(true);
+    expect(runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "failed", terminalCode: "CHECKPOINT_CLAIM_LOST" }),
       }),
     );
     expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
@@ -1477,80 +1622,93 @@ describe("MP-003A runtime persistence contracts", () => {
     const logs = [1, 2, 3].map((logIndex) => ({ ...eventLog, logIndex }));
     const first = selectBlockWork(logs, null);
     const contract = parseObservedRemainder(observedRemainder(first.remainder));
-    const rpc = new IdentityRpc("https://provider.example", {
-      maxAttempts: 80,
-      maxRetriesPerOperation: 1,
-      maxRuntimeMs: 300_000,
-      requestTimeoutMs: 3_000,
-      maxResponseBytes: 1_024,
-    });
-    const getLogs = vi.fn().mockResolvedValueOnce(logs.slice(0, 2)).mockResolvedValueOnce(logs);
+    const { rpc, request } = provenanceRpc([
+      logs.slice(0, 2).map((log) => rawLog(log)),
+      logs.map((log) => rawLog(log)),
+    ]);
     await expect(
-      fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n, (candidate) =>
+      fetchValidatedLogs(rpc, 10n, 10n, (candidate) =>
         validateObservedRemainder(candidate, first.nextCursor, contract),
       ),
     ).resolves.toEqual(logs);
-    expect(getLogs).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it("rejects an over-limit log response before verification or persistence", async () => {
-    const rpc = new IdentityRpc("https://provider.example", {
-      maxAttempts: 80,
-      maxRetriesPerOperation: 1,
-      maxRuntimeMs: 300_000,
-      requestTimeoutMs: 3_000,
-      maxResponseBytes: 1_024,
-    });
-    const getLogs = vi.fn().mockResolvedValue(
+    const { rpc, request } = provenanceRpc([
       Array.from({ length: MP003A_LIMIT_DEFAULTS.maxLogs + 1 }, (_, logIndex) => ({
-        ...eventLog,
-        logIndex,
+        ...rawLog(eventLog),
+        logIndex: `0x${logIndex.toString(16)}`,
       })),
-    );
-    await expect(fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n)).rejects.toMatchObject({
+    ]);
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).rejects.toMatchObject({
       code: "RPC_RESPONSE_TOO_LARGE",
       stage: "log_count",
     });
-    expect(getLogs).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it("retries incomplete provenance as one bounded logical log operation", async () => {
-    const rpc = new IdentityRpc("https://provider.example", {
-      maxAttempts: 80,
-      maxRetriesPerOperation: 1,
-      maxRuntimeMs: 300_000,
-      requestTimeoutMs: 3_000,
-      maxResponseBytes: 1_024,
-    });
-    const getLogs = vi
-      .fn()
-      .mockResolvedValueOnce([{ ...eventLog, blockHash: undefined }])
-      .mockResolvedValueOnce([eventLog]);
+    const { rpc, request } = provenanceRpc([
+      [rawLog(eventLog, { blockHash: undefined })],
+      [rawLog(eventLog)],
+    ]);
 
-    await expect(fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n)).resolves.toEqual([
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([
       expect.objectContaining({ blockHash: eventLog.blockHash }),
     ]);
-    expect(getLogs).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it("does not retry a deterministic provenance failure", async () => {
-    const rpc = new IdentityRpc("https://provider.example", {
-      maxAttempts: 80,
-      maxRetriesPerOperation: 1,
-      maxRuntimeMs: 300_000,
-      requestTimeoutMs: 3_000,
-      maxResponseBytes: 1_024,
-    });
-    const getLogs = vi
-      .fn()
-      .mockRejectedValue(
-        new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", false),
-      );
-    await expect(fetchValidatedLogs({ getLogs } as never, rpc, 10n, 10n)).rejects.toMatchObject({
+    const { rpc, request } = provenanceRpc([
+      new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", false),
+    ]);
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).rejects.toMatchObject({
       code: "RPC_LOG_PROVENANCE_INCOMPLETE",
     });
-    expect(getLogs).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(1);
   });
+
+  it("retries a malformed raw block-number quantity before accepting valid provenance", async () => {
+    const { rpc, request } = provenanceRpc([
+      [rawLog(eventLog, { blockNumber: "not-a-quantity" })],
+      [rawLog(eventLog)],
+    ]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([eventLog]);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenLastCalledWith("eth_getLogs", [
+      expect.objectContaining({
+        fromBlock: "0xa",
+        toBlock: "0xa",
+      }),
+    ]);
+  });
+
+  it("exhausts malformed raw log-index retries as stable provenance failure", async () => {
+    const { rpc, request } = provenanceRpc([
+      [rawLog(eventLog, { logIndex: "0xnothex" })],
+      [rawLog(eventLog, { logIndex: "0xnothex" })],
+    ]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "log_provenance",
+      retryable: false,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["RPC_TIMEOUT", "RPC_RATE_LIMITED"] as const)(
+    "preserves terminal %s transport classification at the raw log boundary",
+    async (code) => {
+      const { rpc, request } = provenanceRpc([new BackfillFailure(code, "rpc")]);
+
+      await expect(fetchValidatedLogs(rpc, 10n, 10n)).rejects.toMatchObject({ code, stage: "rpc" });
+      expect(request).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("keeps adapter, persistence, and unknown terminal failures classified and redacted", async () => {
     const cases = [

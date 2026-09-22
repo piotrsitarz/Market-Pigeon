@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { createPublicClient, custom, type PublicClient } from "viem";
+import { createPublicClient, custom, getEventSelector, toHex, type PublicClient } from "viem";
 
 import {
   ponsV2Deployment,
@@ -1084,16 +1084,21 @@ export async function commitBatch(
   );
 }
 
-async function blockStream(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
+export async function blockStream(
+  deps: RuntimeDeps,
+  streamId: string,
+  runId: string,
+): Promise<void> {
   const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
   await deps.prisma.$transaction(
     async (tx) => {
       await setTransactionStatementTimeout(tx, deps.rpc);
-      await tx.$executeRaw`
+      const blocked = await tx.$executeRaw`
     UPDATE "CheckpointStream"
     SET status = 'blocked', "writerRunId" = NULL, "leaseExpiresAt" = NULL
     WHERE id = ${streamId} AND "writerRunId" = ${runId} AND "leaseExpiresAt" > CURRENT_TIMESTAMP
       `;
+      if (blocked !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_block");
     },
     { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
   );
@@ -1323,26 +1328,64 @@ export async function assertConfirmedRange(
 }
 
 export async function fetchValidatedLogs(
-  client: PublicClient,
   rpc: IdentityRpc,
   fromBlock: bigint,
   toBlock: bigint,
   validateObserved?: (logs: CompleteLog[]) => void,
 ): Promise<CompleteLog[]> {
   const logs = await rpc.retryProvenanceOperation(async () => {
-    const providerLogs = await client.getLogs({
-      address: ponsV2Deployment.factory,
-      event: ponsV2Event,
-      fromBlock,
-      toBlock,
-    });
-    const validated = validateLogProvenance(providerLogs, fromBlock, toBlock);
+    const providerLogs = await rpc.request<unknown>("eth_getLogs", [
+      {
+        address: ponsV2Deployment.factory,
+        topics: [getEventSelector(ponsV2Event)],
+        fromBlock: toHex(fromBlock),
+        toBlock: toHex(toBlock),
+      },
+    ]);
+    const validated = normalizeRawLogProvenance(providerLogs, fromBlock, toBlock);
     validateObserved?.(validated);
     return validated;
   });
   if (logs.length > MP003A_LIMIT_DEFAULTS.maxLogs)
     throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "log_count");
   return logs;
+}
+
+function jsonRpcQuantity(value: unknown): bigint | undefined {
+  if (typeof value !== "string" || !/^0x(?:0|[1-9a-fA-F][0-9a-fA-F]*)$/.test(value))
+    return undefined;
+  try {
+    return BigInt(value);
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeRawLogProvenance(
+  value: unknown,
+  fromBlock: bigint,
+  toBlock: bigint,
+): CompleteLog[] {
+  if (!Array.isArray(value))
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
+  if (value.length > MP003A_LIMIT_DEFAULTS.maxLogs)
+    throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "log_count");
+  const logs = value.map((entry) => {
+    if (!entry || typeof entry !== "object")
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
+    const raw = entry as Record<string, unknown>;
+    const blockNumber = jsonRpcQuantity(raw.blockNumber);
+    const logIndex = jsonRpcQuantity(raw.logIndex);
+    if (
+      blockNumber === undefined ||
+      logIndex === undefined ||
+      logIndex > BigInt(Number.MAX_SAFE_INTEGER)
+    ) {
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
+    }
+    return { ...raw, blockNumber, logIndex: Number(logIndex) } as CompleteLog;
+  });
+  return validateLogProvenance(logs, fromBlock, toBlock);
 }
 
 export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promise<void> {
@@ -1430,7 +1473,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       )
         throw new BackfillFailure("CANONICALITY_MISMATCH", "in_progress_canonicality");
       const observedContract = parseObservedRemainder(checkpoint.inProgressRemainderJson);
-      const logs = await fetchValidatedLogs(deps.client, deps.rpc, next, end, (candidate) =>
+      const logs = await fetchValidatedLogs(deps.rpc, next, end, (candidate) =>
         validateObservedRemainder(candidate, checkpoint.inProgressLogIndex, observedContract),
       );
       const canonicalHeaders = await canonicalHeadersForLogs(
@@ -1492,16 +1535,31 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
     });
   } catch (error) {
     const failure = classifyRunFailure(error);
+    let terminalFailure = failure;
     try {
       if (failure.code === "CANONICALITY_MISMATCH" && stream)
         await blockStream(deps, stream.id, runId);
       else if (stream) await releaseStreamClaim(deps, stream.id, runId);
-    } catch {
+    } catch (cleanupError) {
+      const cleanupFailure = classifyRunFailure(cleanupError);
+      if (failure.code === "CANONICALITY_MISMATCH") {
+        // A canonicality failure is fail-closed only when this invocation
+        // durably blocks its active stream. Preserve that context in the
+        // stage while exposing the lease loss rather than falsely reporting a
+        // successful block transition.
+        terminalFailure = new BackfillFailure(
+          cleanupFailure.code === "CHECKPOINT_CLAIM_LOST"
+            ? "CHECKPOINT_CLAIM_LOST"
+            : cleanupFailure.code,
+          "canonicality_block",
+          cleanupFailure.retryable,
+        );
+      }
       // Cleanup is conditional on this run's current lease. Its failure cannot
-      // prevent durable persistence of the original terminal run result.
+      // prevent durable persistence of a terminal run result.
     }
     try {
-      await failRun(deps, runId, failure);
+      await failRun(deps, runId, terminalFailure);
     } catch (persistenceError) {
       const persistenceFailure = classifyRunFailure(persistenceError);
       log({
@@ -1515,12 +1573,12 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
     }
     log({
       event: "run_finish",
-      code: failure.code,
-      stage: failure.stage,
-      retryable: failure.retryable,
+      code: terminalFailure.code,
+      stage: terminalFailure.stage,
+      retryable: terminalFailure.retryable,
       attempts: deps.rpc.attempts,
     });
-    throw failure;
+    throw terminalFailure;
   } finally {
     deps.rpc.setBeforeRequest(undefined);
   }
@@ -1542,12 +1600,7 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
   // known launch; it proves archive log, code, state, and curve reads together.
   if (!code || code === "0x")
     throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
-  const checked = await fetchValidatedLogs(
-    client,
-    rpc,
-    knownLaunch.blockNumber,
-    knownLaunch.blockNumber,
-  );
+  const checked = await fetchValidatedLogs(rpc, knownLaunch.blockNumber, knownLaunch.blockNumber);
   const anchor = checked.find(
     (log) =>
       log.transactionHash === knownLaunch.transactionHash && log.logIndex === knownLaunch.logIndex,
