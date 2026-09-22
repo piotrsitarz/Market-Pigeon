@@ -13,6 +13,7 @@ import {
 import {
   assertBatchAdmission,
   assertCanonical,
+  canonicalHeadersForLogs,
   assertCumulativeQuarantineBudget,
   assertImmutableSourceDeployment,
   assertReviewedAnchor,
@@ -113,6 +114,21 @@ describe("MP-003A runtime persistence contracts", () => {
         `0x${"a".repeat(64)}`,
       ),
     ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+  });
+
+  it("rejects an earlier conflicting log hash even when a later same-block log is canonical", async () => {
+    const canonicalHash = eventLog.blockHash;
+    await expect(
+      canonicalHeadersForLogs(
+        { getBlock: vi.fn().mockResolvedValue({ number: 10n, hash: canonicalHash }) } as never,
+        [
+          { ...eventLog, logIndex: 1, blockHash: `0x${"d".repeat(64)}` as `0x${string}` },
+          { ...eventLog, logIndex: 2, blockHash: canonicalHash },
+        ],
+        10n,
+        canonicalHash,
+      ),
+    ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "log_canonicality" });
   });
 
   it("rejects a reviewed anchor whose log hash differs from reviewed canonical evidence", () => {
@@ -1178,6 +1194,17 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("quarantines only a launch-local missing-code adapter failure", async () => {
+    const curveState = vi
+      .fn()
+      .mockRejectedValue(new ProofFailure("CONTRACT_STATE_MISMATCH", "curve_state"));
+    await expect(processLogs({} as never, [eventLog], curveState as never)).resolves.toEqual([
+      expect.objectContaining({
+        kind: "quarantined",
+        code: "CONTRACT_STATE_MISMATCH",
+        stage: "curve_state",
+      }),
+    ]);
+
     const launchCode = vi
       .fn()
       .mockRejectedValue(new ProofFailure("CONTRACT_CODE_MISSING", "launch_code"));
@@ -1196,6 +1223,14 @@ describe("MP-003A runtime persistence contracts", () => {
       code: "CONTRACT_CODE_MISSING",
       stage: "factory_code",
     });
+
+    const providerFailure = Object.assign(new Error("provider details"), {
+      name: "HttpRequestError",
+    });
+    const providerRead = vi.fn().mockRejectedValue(providerFailure);
+    await expect(processLogs({} as never, [eventLog], providerRead as never)).rejects.toBe(
+      providerFailure,
+    );
   });
 
   it("admits only a largest batch with a complete attempt and runtime budget", () => {

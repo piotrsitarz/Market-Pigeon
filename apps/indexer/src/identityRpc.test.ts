@@ -8,7 +8,9 @@ function response(body: string, headers: Record<string, string> = {}): Response 
 
 describe("identity-only bounded RPC", () => {
   it("sends identity encoding and returns a bounded result", async () => {
-    const fetchFn = vi.fn().mockResolvedValue(response('{"jsonrpc":"2.0","result":"0x1"}'));
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValue(response('{"jsonrpc":"2.0","id":1,"result":"0x1"}'));
     const rpc = new IdentityRpc(
       "https://provider.example/private",
       {
@@ -22,6 +24,32 @@ describe("identity-only bounded RPC", () => {
     );
     await expect(rpc.request("eth_chainId")).resolves.toBe("0x1");
     expect(fetchFn.mock.calls[0][1].headers["accept-encoding"]).toBe("identity");
+    expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toMatchObject({ jsonrpc: "2.0", id: 1 });
+  });
+
+  it.each([
+    ["missing jsonrpc", { id: 1, result: "0x1" }],
+    ["wrong jsonrpc version", { jsonrpc: "1.0", id: 1, result: "0x1" }],
+    ["missing response ID", { jsonrpc: "2.0", result: "0x1" }],
+    ["unsupported string response ID", { jsonrpc: "2.0", id: "1", result: "0x1" }],
+    ["stale response ID", { jsonrpc: "2.0", id: 2, result: "0x1" }],
+  ])("rejects a %s response envelope before accepting its result", async (_label, envelope) => {
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 1_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 100,
+      },
+      vi.fn().mockResolvedValue(response(JSON.stringify(envelope))),
+    );
+
+    await expect(rpc.request("eth_chainId")).rejects.toMatchObject({
+      code: "RPC_REQUEST_FAILED",
+      stage: "rpc",
+    });
   });
 
   it("rejects compressed and oversized responses without retaining their bodies", async () => {
@@ -53,7 +81,7 @@ describe("identity-only bounded RPC", () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValue(
-        response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32602, message: secret } })),
+        response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: secret } })),
       );
     const rpc = new IdentityRpc(
       "https://provider.example",
@@ -78,8 +106,8 @@ describe("identity-only bounded RPC", () => {
   it("retries only the documented transient JSON-RPC code and renews before each attempt", async () => {
     const fetchFn = vi
       .fn()
-      .mockResolvedValueOnce(response('{"jsonrpc":"2.0","error":{"code":-32005}}'))
-      .mockResolvedValueOnce(response('{"jsonrpc":"2.0","result":"0x1"}'));
+      .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":1,"error":{"code":-32005}}'))
+      .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
     const renew = vi.fn().mockResolvedValue(undefined);
     const rpc = new IdentityRpc(
       "https://provider.example",

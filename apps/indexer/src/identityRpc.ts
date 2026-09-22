@@ -9,6 +9,12 @@ export type RpcLimits = {
 };
 
 type BeforeRequest = () => Promise<void>;
+type JsonRpcEnvelope<T> = {
+  jsonrpc: "2.0";
+  id: number;
+  result?: T;
+  error?: unknown;
+};
 
 // Only this numeric provider code is treated as transient. Generic server errors
 // can represent deterministic contract or archive-state failures and must not retry.
@@ -100,11 +106,12 @@ export class IdentityRpc {
     const deadline = Math.min(this.runDeadline, requestStartedAt + this.limits.requestTimeoutMs);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - this.now()));
+    const requestId = this.nextId++;
     try {
       const response = await this.fetchFn(this.url, {
         method: "POST",
         headers: { "content-type": "application/json", "accept-encoding": "identity" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: this.nextId++, method, params }),
+        body: JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params }),
         signal: controller.signal,
       });
       const encoding = response.headers.get("content-encoding");
@@ -114,14 +121,15 @@ export class IdentityRpc {
         throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response));
       if (!response.ok) throw new RpcTransportFailure("RPC_REQUEST_FAILED", response.status >= 500);
       const body = await readIdentityBody(response, this.limits.maxResponseBytes, controller);
-      let parsed: { result?: T; error?: unknown };
+      let parsed: unknown;
       try {
-        parsed = JSON.parse(body) as { result?: T; error?: unknown };
+        parsed = JSON.parse(body) as unknown;
       } catch {
         throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
       }
-      if (parsed.error !== undefined) throw classifyJsonRpcError(parsed.error);
-      return parsed.result as T;
+      const envelope = validateJsonRpcEnvelope<T>(parsed, requestId);
+      if (envelope.error !== undefined) throw classifyJsonRpcError(envelope.error);
+      return envelope.result as T;
     } catch (error) {
       if (error instanceof BackfillFailure || error instanceof RpcTransportFailure) throw error;
       if (controller.signal.aborted) {
@@ -134,6 +142,23 @@ export class IdentityRpc {
       clearTimeout(timer);
     }
   }
+}
+
+function validateJsonRpcEnvelope<T>(value: unknown, requestId: number): JsonRpcEnvelope<T> {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    (value as { jsonrpc?: unknown }).jsonrpc !== "2.0" ||
+    !Object.hasOwn(value, "id") ||
+    (value as { id?: unknown }).id !== requestId
+  ) {
+    throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+  }
+  const hasResult = Object.hasOwn(value, "result");
+  const hasError = Object.hasOwn(value, "error");
+  if (hasResult === hasError) throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+  return value as JsonRpcEnvelope<T>;
 }
 
 function classifyJsonRpcError(error: unknown): BackfillFailure | RpcTransportFailure {

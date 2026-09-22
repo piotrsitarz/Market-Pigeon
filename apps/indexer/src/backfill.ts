@@ -526,6 +526,28 @@ export async function assertCanonical(
   return hash;
 }
 
+export async function canonicalHeadersForLogs(
+  client: PublicClient,
+  logs: CompleteLog[],
+  endBlock: bigint,
+  endBlockHash: string,
+): Promise<Map<bigint, string>> {
+  // This cache contains only header-derived hashes. Every log is compared on
+  // every iteration, so a later matching log cannot overwrite an earlier
+  // conflicting provider provenance value.
+  const headers = new Map<bigint, string>([[endBlock, endBlockHash]]);
+  for (const log of logs) {
+    let canonicalHash = headers.get(log.blockNumber);
+    if (canonicalHash === undefined) {
+      canonicalHash = await assertCanonical(client, log.blockNumber);
+      headers.set(log.blockNumber, canonicalHash);
+    }
+    if (log.blockHash.toLowerCase() !== canonicalHash.toLowerCase())
+      throw new BackfillFailure("CANONICALITY_MISMATCH", "log_canonicality");
+  }
+  return headers;
+}
+
 export function assertReviewedAnchor(
   anchor: CompleteLog | undefined,
   reviewedBlockHash: string,
@@ -1364,10 +1386,21 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       const logs = await fetchValidatedLogs(deps.client, deps.rpc, next, end, (candidate) =>
         validateObservedRemainder(candidate, checkpoint.inProgressLogIndex, observedContract),
       );
+      const canonicalHeaders = await canonicalHeadersForLogs(
+        deps.client,
+        logs,
+        end,
+        initialEndHash,
+      );
       const work = selectBlockWork(logs, checkpoint.inProgressLogIndex);
       const dispositions = await processLogs(deps.client, work.logs);
       const canonicalBlocks = new Map<bigint, string>([[end, initialEndHash]]);
-      for (const log of work.logs) canonicalBlocks.set(log.blockNumber, log.blockHash);
+      for (const log of work.logs) {
+        const canonicalHash = canonicalHeaders.get(log.blockNumber);
+        if (canonicalHash === undefined)
+          throw new BackfillFailure("CANONICALITY_MISMATCH", "log_canonicality");
+        canonicalBlocks.set(log.blockNumber, canonicalHash);
+      }
       for (const [blockNumber, expectedHash] of canonicalBlocks) {
         await assertCanonical(deps.client, blockNumber, expectedHash);
       }

@@ -150,6 +150,49 @@ async function checkedBlockHash(
   return hash as `0x${string}`;
 }
 
+function deterministicLaunchReadFailure(
+  error: unknown,
+  stage: "factory_state" | "curve_state",
+  context: { chainId: number; factory: Address; blockNumber: bigint },
+): ProofFailure | undefined {
+  const seen = new Set<object>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 8 && current; depth += 1) {
+    if (current instanceof ProofFailure) return current;
+    if (typeof current !== "object" || seen.has(current)) break;
+    seen.add(current);
+    const name = (current as { name?: unknown }).name;
+    if (
+      typeof name === "string" &&
+      /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(name)
+    ) {
+      return new ProofFailure("ABI_DECODE_FAILED", stage, context);
+    }
+    if (
+      name === "ContractFunctionRevertedError" ||
+      name === "ContractFunctionZeroDataError"
+    ) {
+      return new ProofFailure("CONTRACT_STATE_MISMATCH", stage, context);
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+async function readLaunchState<T>(
+  read: () => Promise<T>,
+  stage: "factory_state" | "curve_state",
+  context: { chainId: number; factory: Address; blockNumber: bigint },
+): Promise<T> {
+  try {
+    return await read();
+  } catch (error) {
+    const failure = deterministicLaunchReadFailure(error, stage, context);
+    if (failure) throw failure;
+    throw error;
+  }
+}
+
 export type PonsV2Proof = {
   chainId: number;
   factory: Address;
@@ -248,13 +291,22 @@ export async function verifyPonsV2Launch(
       blockNumber: log.blockNumber,
     });
   }
-  const state = await client.readContract({
-    address: ponsV2Deployment.factory,
-    abi: factoryAbi,
-    functionName: "getLaunchedToken",
-    args: [token],
-    blockNumber: stateBlockNumber,
-  });
+  const state = await readLaunchState(
+    () =>
+      client.readContract({
+        address: ponsV2Deployment.factory,
+        abi: factoryAbi,
+        functionName: "getLaunchedToken",
+        args: [token],
+        blockNumber: stateBlockNumber,
+      }),
+    "factory_state",
+    {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber: stateBlockNumber,
+    },
+  );
   try {
     if (!state.exists) throw new Error();
     assertSameAddress(token, requiredAddress(state.token, "factory token"), "token");
@@ -278,18 +330,33 @@ export async function verifyPonsV2Launch(
       blockNumber: log.blockNumber,
     });
   }
-  const curveToken = await client.readContract({
-    address: curve,
-    abi: curveAbi,
-    functionName: "token",
+  const curveReadContext = {
+    chainId: ROBINHOOD_CHAIN_ID,
+    factory: ponsV2Deployment.factory,
     blockNumber: stateBlockNumber,
-  });
-  const curvePair = await client.readContract({
-    address: curve,
-    abi: curveAbi,
-    functionName: "pairToken",
-    blockNumber: stateBlockNumber,
-  });
+  };
+  const curveToken = await readLaunchState(
+    () =>
+      client.readContract({
+        address: curve,
+        abi: curveAbi,
+        functionName: "token",
+        blockNumber: stateBlockNumber,
+      }),
+    "curve_state",
+    curveReadContext,
+  );
+  const curvePair = await readLaunchState(
+    () =>
+      client.readContract({
+        address: curve,
+        abi: curveAbi,
+        functionName: "pairToken",
+        blockNumber: stateBlockNumber,
+      }),
+    "curve_state",
+    curveReadContext,
+  );
   try {
     assertSameAddress(token, requiredAddress(curveToken, "curve token"), "curve token");
     assertSameAddress(pairToken, getAddress(curvePair), "curve pair token");
@@ -514,13 +581,18 @@ export async function provePonsV2(
       blockNumber: eventBlock,
     });
   }
-  const state = await client.readContract({
-    address: factory,
-    abi: factoryAbi,
-    functionName: "getLaunchedToken",
-    args: [token],
-    blockNumber: stateBlockNumber,
-  });
+  const state = await readLaunchState(
+    () =>
+      client.readContract({
+        address: factory,
+        abi: factoryAbi,
+        functionName: "getLaunchedToken",
+        args: [token],
+        blockNumber: stateBlockNumber,
+      }),
+    "factory_state",
+    { chainId, factory, blockNumber: stateBlockNumber },
+  );
   const checkStateBlock = async (): Promise<void> => {
     const observedStateHash = await checkedBlockHash(
       client,
@@ -568,24 +640,40 @@ export async function provePonsV2(
       factory,
       blockNumber: eventBlock,
     });
-  const curveToken = await client.readContract({
-    address: curve,
-    abi: curveAbi,
-    functionName: "token",
-    blockNumber: stateBlockNumber,
-  });
-  const curvePair = await client.readContract({
-    address: curve,
-    abi: curveAbi,
-    functionName: "pairToken",
-    blockNumber: stateBlockNumber,
-  });
-  const reserves = await client.readContract({
-    address: curve,
-    abi: curveAbi,
-    functionName: "getReserves",
-    blockNumber: stateBlockNumber,
-  });
+  const curveReadContext = { chainId, factory, blockNumber: stateBlockNumber };
+  const curveToken = await readLaunchState(
+    () =>
+      client.readContract({
+        address: curve,
+        abi: curveAbi,
+        functionName: "token",
+        blockNumber: stateBlockNumber,
+      }),
+    "curve_state",
+    curveReadContext,
+  );
+  const curvePair = await readLaunchState(
+    () =>
+      client.readContract({
+        address: curve,
+        abi: curveAbi,
+        functionName: "pairToken",
+        blockNumber: stateBlockNumber,
+      }),
+    "curve_state",
+    curveReadContext,
+  );
+  const reserves = await readLaunchState(
+    () =>
+      client.readContract({
+        address: curve,
+        abi: curveAbi,
+        functionName: "getReserves",
+        blockNumber: stateBlockNumber,
+      }),
+    "curve_state",
+    curveReadContext,
+  );
   await checkStateBlock();
   try {
     assertSameAddress(token, requiredAddress(curveToken, "curve token"), "curve token");

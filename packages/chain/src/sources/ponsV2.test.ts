@@ -243,6 +243,40 @@ describe("Pons V2 verification", () => {
     ]);
   });
 
+  it("converts a launch-local wrapped curve revert into quarantinable proof failure", async () => {
+    const { mock, client } = mockClient();
+    const reverted = Object.assign(new Error("provider details"), {
+      name: "ContractFunctionExecutionError",
+      cause: Object.assign(new Error("reverted"), { name: "ContractFunctionRevertedError" }),
+    });
+    mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+      if (functionName === "getLaunchedToken") return factoryState;
+      if (functionName === "token") return Promise.reject(reverted);
+      if (functionName === "pairToken") return zeroAddress;
+      return [1n, 2n];
+    });
+
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+      code: "CONTRACT_STATE_MISMATCH",
+      stage: "curve_state",
+    });
+  });
+
+  it("leaves a launch-local provider transport failure terminal", async () => {
+    const { mock, client } = mockClient();
+    const transportFailure = Object.assign(new Error("provider details"), {
+      name: "HttpRequestError",
+    });
+    mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+      if (functionName === "getLaunchedToken") return factoryState;
+      if (functionName === "token") return Promise.reject(transportFailure);
+      if (functionName === "pairToken") return zeroAddress;
+      return [1n, 2n];
+    });
+
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toBe(transportFailure);
+  });
+
   it("rejects a well-formed block header returned at the wrong requested height", async () => {
     const { mock, client } = mockClient();
     mock.getBlock.mockResolvedValueOnce(blockHeader(989n));
