@@ -162,16 +162,10 @@ function deterministicLaunchReadFailure(
     if (typeof current !== "object" || seen.has(current)) break;
     seen.add(current);
     const name = (current as { name?: unknown }).name;
-    if (
-      typeof name === "string" &&
-      /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(name)
-    ) {
+    if (typeof name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(name)) {
       return new ProofFailure("ABI_DECODE_FAILED", stage, context);
     }
-    if (
-      name === "ContractFunctionRevertedError" ||
-      name === "ContractFunctionZeroDataError"
-    ) {
+    if (name === "ContractFunctionRevertedError" || name === "ContractFunctionZeroDataError") {
       return new ProofFailure("CONTRACT_STATE_MISMATCH", stage, context);
     }
     current = (current as { cause?: unknown }).cause;

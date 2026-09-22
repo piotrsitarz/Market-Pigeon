@@ -8,9 +8,7 @@ function response(body: string, headers: Record<string, string> = {}): Response 
 
 describe("identity-only bounded RPC", () => {
   it("sends identity encoding and returns a bounded result", async () => {
-    const fetchFn = vi
-      .fn()
-      .mockResolvedValue(response('{"jsonrpc":"2.0","id":1,"result":"0x1"}'));
+    const fetchFn = vi.fn().mockResolvedValue(response('{"jsonrpc":"2.0","id":1,"result":"0x1"}'));
     const rpc = new IdentityRpc(
       "https://provider.example/private",
       {
@@ -81,7 +79,9 @@ describe("identity-only bounded RPC", () => {
     const fetchFn = vi
       .fn()
       .mockResolvedValue(
-        response(JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: secret } })),
+        response(
+          JSON.stringify({ jsonrpc: "2.0", id: 1, error: { code: -32602, message: secret } }),
+        ),
       );
     const rpc = new IdentityRpc(
       "https://provider.example",
