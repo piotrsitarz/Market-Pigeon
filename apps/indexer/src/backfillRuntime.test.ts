@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { ponsV2Deployment, ProofFailure } from "@market-pigeon/chain";
+import {
+  ponsV2Deployment,
+  ProofFailure,
+  robinhoodChainIngestionConfirmationPolicy,
+} from "@market-pigeon/chain";
 
 import {
   BackfillFailure,
@@ -12,6 +16,7 @@ import {
 } from "./backfillCore.js";
 import {
   assertBatchAdmission,
+  assertConfirmedRange,
   assertCanonical,
   canonicalHeadersForLogs,
   assertCumulativeQuarantineBudget,
@@ -32,6 +37,7 @@ import {
   observedRemainder,
   parseObservedRemainder,
   processLogs,
+  processingFingerprint,
   releaseStreamClaim,
   runLogger,
   runBackfill,
@@ -101,6 +107,95 @@ function abiFragmentSetRecord(overrides: Record<string, unknown> = {}) {
 }
 
 describe("MP-003A runtime persistence contracts", () => {
+  it("admits a range ending exactly at the reviewed confirmed upper bound", async () => {
+    const getBlockNumber = vi.fn().mockResolvedValue(100n);
+    const client = { getChainId: vi.fn().mockResolvedValue(4663), getBlockNumber };
+
+    await expect(assertConfirmedRange(client as never, 80n)).resolves.toBeUndefined();
+    await expect(assertConfirmedRange(client as never, 79n)).resolves.toBeUndefined();
+    expect(getBlockNumber).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects an unconfirmed range before durable ingestion work", async () => {
+    const transaction = vi.fn();
+    const getLogs = vi.fn();
+    await expect(
+      runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "81"]), {
+        prisma: { $transaction: transaction },
+        rpc: { attempts: 0 },
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+          getLogs,
+        },
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "RANGE_NOT_CONFIRMED", stage: "range_finality" });
+
+    expect(transaction).not.toHaveBeenCalled();
+    expect(getLogs).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when chain height is below the reviewed confirmation depth", async () => {
+    await expect(
+      assertConfirmedRange(
+        {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi
+            .fn()
+            .mockResolvedValue(robinhoodChainIngestionConfirmationPolicy.confirmationDepth - 1n),
+        } as never,
+        0n,
+      ),
+    ).rejects.toMatchObject({ code: "RANGE_NOT_CONFIRMED", stage: "range_finality" });
+  });
+
+  it("preserves chain and head-read failure taxonomy before finality admission", async () => {
+    const getBlockNumber = vi.fn();
+    await expect(
+      assertConfirmedRange(
+        { getChainId: vi.fn().mockResolvedValue(1), getBlockNumber } as never,
+        0n,
+      ),
+    ).rejects.toMatchObject({ code: "CHAIN_ID_MISMATCH", stage: "preflight" });
+    expect(getBlockNumber).not.toHaveBeenCalled();
+
+    for (const [error, code] of [
+      [new BackfillFailure("RPC_TIMEOUT", "rpc", true), "RPC_TIMEOUT"],
+      [new BackfillFailure("RPC_RATE_LIMITED", "rpc", true), "RPC_RATE_LIMITED"],
+      [new Error("provider details"), "RPC_REQUEST_FAILED"],
+    ] as const) {
+      await expect(
+        assertConfirmedRange(
+          {
+            getChainId: vi.fn().mockResolvedValue(4663),
+            getBlockNumber: vi.fn().mockRejectedValue(error),
+          } as never,
+          0n,
+        ),
+      ).rejects.toMatchObject({ code });
+    }
+  });
+
+  it("includes reviewed finality policy version and depth in processing identity", () => {
+    const baseline = processingFingerprint();
+    expect(MP003A_PROCESSING.finalityPolicy).toBe(
+      robinhoodChainIngestionConfirmationPolicy.version,
+    );
+    expect(
+      processingFingerprint({
+        version: robinhoodChainIngestionConfirmationPolicy.version,
+        confirmationDepth: robinhoodChainIngestionConfirmationPolicy.confirmationDepth + 1n,
+      }),
+    ).not.toBe(baseline);
+    expect(
+      processingFingerprint({
+        version: "robinhood-confirmation-depth-2",
+        confirmationDepth: robinhoodChainIngestionConfirmationPolicy.confirmationDepth,
+      }),
+    ).not.toBe(baseline);
+  });
+
   it("rejects a canonical header returned for a different requested block height", async () => {
     await expect(
       assertCanonical(
@@ -186,7 +281,10 @@ describe("MP-003A runtime persistence contracts", () => {
       runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
         prisma: transactionPrisma({ sourceDeployment, abiFragmentSet }),
         rpc: liveDeadline,
-        client: {},
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+        },
         log: vi.fn(),
       } as never),
     ).rejects.toMatchObject({ code: "SOURCE_DEPLOYMENT_CONFLICT", stage: "source_deployment" });
@@ -241,7 +339,10 @@ describe("MP-003A runtime persistence contracts", () => {
       runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
         prisma: transactionPrisma({ sourceDeployment, ingestionRun }),
         rpc: liveDeadline,
-        client: {},
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+        },
         log: (event: Record<string, unknown>) => events.push(event),
       } as never),
     ).rejects.toMatchObject({
@@ -386,7 +487,9 @@ describe("MP-003A runtime persistence contracts", () => {
         prisma,
         rpc: { ...liveDeadline, setBeforeRequest: vi.fn() },
         client: {
-          getChainId: vi.fn().mockRejectedValue(new ProofFailure("CHAIN_ID_MISMATCH", "preflight")),
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+          getBlock: vi.fn().mockRejectedValue(new ProofFailure("CHAIN_ID_MISMATCH", "preflight")),
         },
         log: vi.fn(),
       } as never),
@@ -1218,7 +1321,10 @@ describe("MP-003A runtime persistence contracts", () => {
       runBackfill(args, {
         prisma: { $transaction: transaction },
         rpc: expired,
-        client: {},
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+        },
         log: vi.fn(),
       } as never),
     ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "persistence_deadline" });

@@ -1,5 +1,9 @@
 export { createRobinhoodPublicClient } from "./client.js";
-export { ROBINHOOD_CHAIN_ID, robinhoodChain } from "./robinhoodChain.js";
+export {
+  ROBINHOOD_CHAIN_ID,
+  robinhoodChain,
+  robinhoodChainIngestionConfirmationPolicy,
+} from "./robinhoodChain.js";
 export {
   provePonsV2,
   ponsV2Deployment,

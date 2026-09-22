@@ -6,6 +6,7 @@ import {
   ponsV2Deployment,
   ponsV2Event,
   ROBINHOOD_CHAIN_ID,
+  robinhoodChainIngestionConfirmationPolicy,
   robinhoodChain,
   verifyPonsV2Launch,
   ProofFailure,
@@ -31,7 +32,7 @@ export const MP003A_PROCESSING = {
   abiVersion: "pons-v2-minimal-mp-002a-1",
   // Every launch is verified against its own immutable canonical event block.
   verificationPolicy: "mp-003a-source-verification-log-block-2",
-  finalityPolicy: "operator-explicit-range-1",
+  finalityPolicy: robinhoodChainIngestionConfirmationPolicy.version,
   normalizationVersion: "pons-v2-launch-1",
   derivationSchema: "launch-fact-1",
 } as const;
@@ -41,8 +42,10 @@ const COMMIT_SAFETY_MARGIN_MS = 1_000;
 const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
 const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
 const PROVENANCE_FETCH_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
+// Chain ID, confirmed head, archive canonical header, and archive factory code.
+const PREFLIGHT_DIRECT_RPC_OPERATIONS = 4;
 const PREFLIGHT_ATTEMPT_COST =
-  2 * RPC_ATTEMPTS_PER_OPERATION +
+  PREFLIGHT_DIRECT_RPC_OPERATIONS * RPC_ATTEMPTS_PER_OPERATION +
   PROVENANCE_FETCH_ATTEMPT_COST +
   RPC_OPERATIONS_PER_LAUNCH_VERIFICATION * RPC_ATTEMPTS_PER_OPERATION;
 const RESUME_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION;
@@ -63,7 +66,8 @@ export const MAX_ADMITTED_RUN_ATTEMPT_COST =
   PREFLIGHT_ATTEMPT_COST + RESUME_ATTEMPT_COST + MAX_BATCH_ATTEMPT_COST;
 const PREFLIGHT_RUNTIME_MS =
   PREFLIGHT_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
-  (1 + 1 + 2 + RPC_OPERATIONS_PER_LAUNCH_VERIFICATION + 1) * MAX_RETRY_AFTER_MS;
+  (PREFLIGHT_DIRECT_RPC_OPERATIONS + 3 + RPC_OPERATIONS_PER_LAUNCH_VERIFICATION) *
+    MAX_RETRY_AFTER_MS;
 const RESUME_RUNTIME_MS =
   RESUME_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs + MAX_RETRY_AFTER_MS;
 export const MAX_ADMITTED_RUN_RUNTIME_MS =
@@ -199,12 +203,19 @@ function makeClient(rpc: IdentityRpc): PublicClient {
   });
 }
 
-function processingFingerprint(): string {
+export function processingFingerprint(
+  confirmationPolicy: {
+    version: string;
+    confirmationDepth: bigint;
+  } = robinhoodChainIngestionConfirmationPolicy,
+): string {
   return stableFingerprint({
     chainId: String(ROBINHOOD_CHAIN_ID),
     factory: ponsV2Deployment.factory,
     runtimeHash: ponsV2Deployment.runtimeCodeHash,
     ...MP003A_PROCESSING,
+    finalityPolicy: confirmationPolicy.version,
+    confirmationDepth: confirmationPolicy.confirmationDepth.toString(10),
   });
 }
 
@@ -1287,6 +1298,30 @@ export function classifyRunFailure(error: unknown): BackfillFailure {
   return new BackfillFailure("INTERNAL_FAILURE", "run");
 }
 
+export async function assertConfirmedRange(
+  client: Pick<PublicClient, "getChainId" | "getBlockNumber">,
+  toBlock: bigint,
+): Promise<void> {
+  const chainId = await client.getChainId();
+  if (chainId !== ROBINHOOD_CHAIN_ID) throw new BackfillFailure("CHAIN_ID_MISMATCH", "preflight");
+
+  let head: bigint;
+  try {
+    head = await client.getBlockNumber();
+  } catch (error) {
+    const failure = classifyRunFailure(error);
+    if (failure.code === "INTERNAL_FAILURE")
+      throw new BackfillFailure("RPC_REQUEST_FAILED", "finality_head");
+    throw failure;
+  }
+  if (typeof head !== "bigint" || head < 0n)
+    throw new BackfillFailure("RPC_REQUEST_FAILED", "finality_head");
+
+  const { confirmationDepth } = robinhoodChainIngestionConfirmationPolicy;
+  if (head < confirmationDepth || toBlock > head - confirmationDepth)
+    throw new BackfillFailure("RANGE_NOT_CONFIRMED", "range_finality");
+}
+
 export async function fetchValidatedLogs(
   client: PublicClient,
   rpc: IdentityRpc,
@@ -1314,6 +1349,20 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
   const runId = randomUUID();
   let log = runLogger(deps, args, runId);
   let model: Awaited<ReturnType<typeof ensureModel>>;
+  try {
+    await assertConfirmedRange(deps.client, args.toBlock);
+  } catch (error) {
+    const failure = classifyRunFailure(error);
+    log({
+      event: "run_finish",
+      code: failure.code,
+      stage: failure.stage,
+      retryable: failure.retryable,
+      attempts: deps.rpc.attempts,
+      ...sanitizedFailureDiagnostic(error),
+    });
+    throw failure;
+  }
   try {
     model = await ensureModel(deps);
     log = runLogger(deps, args, runId, model);
@@ -1346,8 +1395,6 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
     if (stream.highestCommittedBlock !== null && stream.highestCommittedHash) {
       await assertCanonical(deps.client, stream.highestCommittedBlock, stream.highestCommittedHash);
     }
-    const chainId = await deps.client.getChainId();
-    if (chainId !== ROBINHOOD_CHAIN_ID) throw new BackfillFailure("CHAIN_ID_MISMATCH", "preflight");
     // Historical deployment code is checked by the adapter before every launch;
     // this archive anchor makes the preflight mandatory even for empty ranges.
     await verifyArchivePreflight(deps);
