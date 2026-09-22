@@ -3,7 +3,8 @@ import { decodeEventLog, zeroAddress, type PublicClient } from "viem";
 
 const { reviewedFactoryCode, reviewedFactoryHash } = vi.hoisted(() => ({
   reviewedFactoryCode: "0x6000" as const,
-  reviewedFactoryHash: "0x89a27da6f703e0a7cdd4f233e7cb57604ff75b164530962d3ff7cf8483a67d84" as const,
+  reviewedFactoryHash:
+    "0x89a27da6f703e0a7cdd4f233e7cb57604ff75b164530962d3ff7cf8483a67d84" as const,
 }));
 
 vi.mock("viem", async (importOriginal) => {

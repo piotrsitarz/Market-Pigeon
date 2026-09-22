@@ -63,8 +63,7 @@ export class IdentityRpc {
       } catch (error) {
         if (!(error instanceof RpcTransportFailure)) throw error;
         if (!error.retryable) throw publicTransportFailure(error);
-        if (retries >= this.limits.maxRetriesPerOperation)
-          throw publicTransportFailure(error);
+        if (retries >= this.limits.maxRetriesPerOperation) throw publicTransportFailure(error);
         const delay = error.retryAfterMs ?? Math.min(250 * 2 ** retries, 2_000);
         const completeBy = this.now() + delay + this.limits.requestTimeoutMs;
         if (completeBy > this.runDeadline)
