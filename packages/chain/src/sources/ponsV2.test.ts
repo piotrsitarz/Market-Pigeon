@@ -1,6 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { decodeEventLog, zeroAddress, type PublicClient } from "viem";
 
+const { reviewedFactoryCode, reviewedFactoryHash } = vi.hoisted(() => ({
+  reviewedFactoryCode: "0x6000" as const,
+  reviewedFactoryHash: "0x89a27da6f703e0a7cdd4f233e7cb57604ff75b164530962d3ff7cf8483a67d84" as const,
+}));
+
+vi.mock("viem", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("viem")>();
+  return {
+    ...actual,
+    keccak256: (value: `0x${string}`) =>
+      value === reviewedFactoryCode ? reviewedFactoryHash : actual.keccak256(value),
+  };
+});
+
 import {
   assertSameAddress,
   ponsV2Deployment,
@@ -47,7 +61,7 @@ function blockHeader(number: bigint, hash = blockHash) {
 function mockClient() {
   const mock = {
     getChainId: vi.fn().mockResolvedValue(4663),
-    getCode: vi.fn().mockResolvedValue("0x6000"),
+    getCode: vi.fn().mockResolvedValue(reviewedFactoryCode),
     getBlockNumber: vi.fn().mockResolvedValue(1000n),
     getBlock: vi
       .fn()
@@ -215,7 +229,7 @@ describe("Pons V2 verification", () => {
       return value;
     };
     mock.getCode.mockImplementation(({ address }: { address: string }) =>
-      sequential(`code:${address.toLowerCase()}`, "0x6000"),
+      sequential(`code:${address.toLowerCase()}`, reviewedFactoryCode),
     );
     mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
       const value =
@@ -241,6 +255,35 @@ describe("Pons V2 verification", () => {
       "read:pairToken",
       "read:getReserves",
     ]);
+  });
+
+  it("accepts reviewed factory runtime code in the exported proof", async () => {
+    const { client } = mockClient();
+
+    await expect(provePonsV2(client, { mode: "recent" })).resolves.toMatchObject({
+      factory: ponsV2Deployment.factory,
+    });
+  });
+
+  it("rejects non-empty factory runtime code that differs from the reviewed fingerprint", async () => {
+    const { mock, client } = mockClient();
+    mock.getCode.mockResolvedValueOnce("0x6001");
+
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+      code: "DEPLOYMENT_CODE_MISMATCH",
+      stage: "factory_code",
+    });
+  });
+
+  it("rejects wrong historical factory runtime code in the exported proof", async () => {
+    const { mock, client } = mockClient();
+    mock.getCode.mockResolvedValueOnce(reviewedFactoryCode).mockResolvedValueOnce("0x6001");
+
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+      code: "DEPLOYMENT_CODE_MISMATCH",
+      stage: "factory_code",
+      context: { blockNumber: 900n },
+    });
   });
 
   it("converts a launch-local wrapped curve revert into quarantinable proof failure", async () => {

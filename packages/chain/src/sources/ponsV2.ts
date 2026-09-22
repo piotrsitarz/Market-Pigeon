@@ -426,8 +426,7 @@ export async function provePonsV2(
     });
   const factory = ponsV2Deployment.factory;
   const code = await client.getCode({ address: factory });
-  if (!code || code === "0x")
-    throw new ProofFailure("CONTRACT_CODE_MISSING", "factory_code", { chainId, factory });
+  assertPonsV2FactoryRuntime(code);
   const head = await client.getBlockNumber();
   if (head < BigInt(confirmations))
     throw new ProofFailure("CHAIN_HEIGHT_INSUFFICIENT", "chain", {
@@ -542,12 +541,7 @@ export async function provePonsV2(
   };
   await checkEventBlock();
   const historicalFactoryCode = await client.getCode({ address: factory, blockNumber: eventBlock });
-  if (!historicalFactoryCode || historicalFactoryCode === "0x")
-    throw new ProofFailure("CONTRACT_CODE_MISSING", "factory_code", {
-      chainId,
-      factory,
-      blockNumber: eventBlock,
-    });
+  assertPonsV2FactoryRuntime(historicalFactoryCode, eventBlock);
   let decoded: ReturnType<typeof decodeEventLog<(typeof ponsV2Event)[]>>;
   try {
     decoded = decodeEventLog({ abi: [ponsV2Event], data: selected.data, topics: selected.topics });

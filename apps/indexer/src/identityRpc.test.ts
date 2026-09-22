@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { IdentityRpc } from "./identityRpc.js";
 
-function response(body: string, headers: Record<string, string> = {}): Response {
-  return new Response(body, { status: 200, headers });
+function response(body: string, headers: Record<string, string> = {}, status = 200): Response {
+  return new Response(body, { status, headers });
 }
 
 describe("identity-only bounded RPC", () => {
@@ -101,6 +101,66 @@ describe("identity-only bounded RPC", () => {
       retryable: false,
     });
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("contains a non-rate-limited HTTP failure behind the stable RPC request code", async () => {
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 1,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(response("provider details", {}, 400)),
+    );
+
+    await expect(rpc.request("eth_call")).rejects.toMatchObject({
+      code: "RPC_REQUEST_FAILED",
+      stage: "rpc",
+      retryable: false,
+    });
+  });
+
+  it("contains an exhausted retryable transport failure behind a stable RPC code", async () => {
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockRejectedValue(new Error("provider details")),
+    );
+
+    await expect(rpc.request("eth_call")).rejects.toMatchObject({
+      code: "RPC_REQUEST_FAILED",
+      stage: "rpc",
+      retryable: false,
+    });
+  });
+
+  it("preserves the stable rate-limit result for HTTP 429", async () => {
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(response("", {}, 429)),
+    );
+
+    await expect(rpc.request("eth_call")).rejects.toMatchObject({
+      code: "RPC_RATE_LIMITED",
+      stage: "rpc",
+      retryable: false,
+    });
   });
 
   it("retries only the documented transient JSON-RPC code and renews before each attempt", async () => {

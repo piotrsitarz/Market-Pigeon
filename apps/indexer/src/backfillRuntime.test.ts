@@ -342,6 +342,72 @@ describe("MP-003A runtime persistence contracts", () => {
     });
   });
 
+  it("persists a failed run after conditional claim cleanup reports ownership loss", async () => {
+    const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
+    const stream = {
+      id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
+      fromBlock: 10n,
+      toBlock: 10n,
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+      inProgressRemainderJson: null,
+    };
+    const runCreate = vi.fn();
+    const runUpdate = vi.fn();
+    const release = vi.fn().mockResolvedValue({ count: 0 });
+    const prisma = transactionPrisma({
+      sourceDeployment: { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord()) },
+      abiFragmentSet: { upsert: vi.fn().mockResolvedValue(abiFragmentSetRecord()) },
+      processingIdentity: {
+        upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+          id: "identity-id",
+          ...create,
+        })),
+      },
+      ingestionRun: { create: runCreate, update: runUpdate },
+      checkpointStream: { upsert: vi.fn().mockResolvedValue(stream), updateMany: release },
+      $queryRaw: vi.fn().mockResolvedValue([stream]),
+    });
+
+    await expect(
+      runBackfill(args, {
+        prisma,
+        rpc: { ...liveDeadline, setBeforeRequest: vi.fn() },
+        client: {
+          getChainId: vi.fn().mockRejectedValue(new ProofFailure("CHAIN_ID_MISMATCH", "preflight")),
+        },
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "CHAIN_ID_MISMATCH", stage: "preflight" });
+
+    expect(release).toHaveBeenCalledWith({
+      where: {
+        id: "stream-id",
+        writerRunId: expect.any(String),
+        status: "active",
+      },
+      data: { writerRunId: null, leaseExpiresAt: null },
+    });
+    expect(runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "failed", terminalCode: "CHAIN_ID_MISMATCH" }),
+      }),
+    );
+    expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
+  });
+
   it("accepts exact replayed immutable raw evidence and rejects every material mismatch", async () => {
     const expected = {
       chainId: 4663,

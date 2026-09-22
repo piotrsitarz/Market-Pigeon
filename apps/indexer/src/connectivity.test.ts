@@ -1,6 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import { ponsV2Deployment, ProofFailure } from "@market-pigeon/chain";
 
+const { reviewedFactoryCode, reviewedFactoryHash } = vi.hoisted(() => ({
+  reviewedFactoryCode: "0x6000" as const,
+  reviewedFactoryHash: "0x89a27da6f703e0a7cdd4f233e7cb57604ff75b164530962d3ff7cf8483a67d84" as const,
+}));
+
+vi.mock("viem", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("viem")>();
+  return {
+    ...actual,
+    keccak256: (value: `0x${string}`) =>
+      value === reviewedFactoryCode ? reviewedFactoryHash : actual.keccak256(value),
+  };
+});
+
 import { formatResult, rpcOnlyEnv, runConnectivityProof, safeFailure } from "./connectivity.js";
 
 function namedError(name: string, cause?: unknown): Error {
@@ -48,7 +62,7 @@ describe("connectivity command", () => {
     const getLogs = vi.fn().mockResolvedValue([]);
     const client = {
       getChainId: vi.fn().mockResolvedValue(4663),
-      getCode: vi.fn().mockResolvedValue("0x6000"),
+      getCode: vi.fn().mockResolvedValue(reviewedFactoryCode),
       getBlockNumber: vi.fn().mockResolvedValue(anchor.blockNumber + 100_000n),
       getBlock: vi.fn().mockImplementation(({ blockNumber }: { blockNumber: bigint }) => ({
         number: blockNumber,

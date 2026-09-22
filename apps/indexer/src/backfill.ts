@@ -1444,14 +1444,27 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       toBlock: args.toBlock.toString(10),
     });
   } catch (error) {
-    let failure = classifyRunFailure(error);
+    const failure = classifyRunFailure(error);
     try {
       if (failure.code === "CANONICALITY_MISMATCH" && stream)
         await blockStream(deps, stream.id, runId);
       else if (stream) await releaseStreamClaim(deps, stream.id, runId);
+    } catch {
+      // Cleanup is conditional on this run's current lease. Its failure cannot
+      // prevent durable persistence of the original terminal run result.
+    }
+    try {
       await failRun(deps, runId, failure);
     } catch (persistenceError) {
-      failure = classifyRunFailure(persistenceError);
+      const persistenceFailure = classifyRunFailure(persistenceError);
+      log({
+        event: "run_finish",
+        code: persistenceFailure.code,
+        stage: persistenceFailure.stage,
+        retryable: persistenceFailure.retryable,
+        attempts: deps.rpc.attempts,
+      });
+      throw persistenceFailure;
     }
     log({
       event: "run_finish",

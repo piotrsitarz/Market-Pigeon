@@ -61,9 +61,10 @@ export class IdentityRpc {
       try {
         return await this.requestOnce<T>(method, params);
       } catch (error) {
-        if (!(error instanceof RpcTransportFailure) || !error.retryable) throw error;
+        if (!(error instanceof RpcTransportFailure)) throw error;
+        if (!error.retryable) throw publicTransportFailure(error);
         if (retries >= this.limits.maxRetriesPerOperation)
-          throw new BackfillFailure(error.code, "rpc", false);
+          throw publicTransportFailure(error);
         const delay = error.retryAfterMs ?? Math.min(250 * 2 ** retries, 2_000);
         const completeBy = this.now() + delay + this.limits.requestTimeoutMs;
         if (completeBy > this.runDeadline)
@@ -142,6 +143,10 @@ export class IdentityRpc {
       clearTimeout(timer);
     }
   }
+}
+
+function publicTransportFailure(error: RpcTransportFailure): BackfillFailure {
+  return new BackfillFailure(error.code, "rpc", false);
 }
 
 function validateJsonRpcEnvelope<T>(value: unknown, requestId: number): JsonRpcEnvelope<T> {
