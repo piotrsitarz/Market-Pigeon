@@ -6,6 +6,7 @@ export {
   ponsV2Event,
   requiredAddress,
   assertSameAddress,
+  assertPonsV2LogEmitter,
   assertPonsV2FactoryRuntime,
   verifyPonsV2Launch,
   ProofFailure,

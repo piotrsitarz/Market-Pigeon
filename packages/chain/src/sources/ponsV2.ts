@@ -275,6 +275,17 @@ export type VerifiedPonsV2Launch = {
   stateBlockNumber: bigint;
 };
 
+/** Establishes the reviewed Pons V2 source identity before event handling. */
+export function assertPonsV2LogEmitter(address: Address, blockNumber: bigint): void {
+  if (address.toLowerCase() !== ponsV2Deployment.factory.toLowerCase()) {
+    throw new ProofFailure("LOG_EMITTER_MISMATCH", "event_lookup", {
+      chainId: ROBINHOOD_CHAIN_ID,
+      factory: ponsV2Deployment.factory,
+      blockNumber,
+    });
+  }
+}
+
 /**
  * The MP-003A adapter entry point. It deliberately accepts a provenance-checked
  * log from the indexer and verifies only the reviewed minimal live interface.
@@ -284,13 +295,7 @@ export async function verifyPonsV2Launch(
   log: PonsV2LaunchLog,
   stateBlockNumber: bigint,
 ): Promise<VerifiedPonsV2Launch> {
-  if (log.address.toLowerCase() !== ponsV2Deployment.factory.toLowerCase()) {
-    throw new ProofFailure("LOG_EMITTER_MISMATCH", "event_lookup", {
-      chainId: ROBINHOOD_CHAIN_ID,
-      factory: ponsV2Deployment.factory,
-      blockNumber: log.blockNumber,
-    });
-  }
+  assertPonsV2LogEmitter(log.address, log.blockNumber);
   const factoryCode = await client.getCode({
     address: ponsV2Deployment.factory,
     blockNumber: log.blockNumber,

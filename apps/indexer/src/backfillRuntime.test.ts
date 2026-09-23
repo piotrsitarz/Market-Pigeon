@@ -56,7 +56,7 @@ import {
 } from "./backfill.js";
 
 const eventLog: CompleteLog = {
-  address: "0x1111111111111111111111111111111111111111",
+  address: ponsV2Deployment.factory,
   data: "0x12",
   topics: [`0x${"a".repeat(64)}`],
   blockNumber: 10n,
@@ -1822,6 +1822,74 @@ describe("MP-003A runtime persistence contracts", () => {
       expect.objectContaining({ kind: "verified", log: eventLog }),
     ]);
     expect(verify).toHaveBeenCalledTimes(1);
+  });
+
+  it("establishes the configured factory emitter before quarantining malformed content", async () => {
+    const [correctEmitter] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          topics: Array.from(
+            { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics + 1 },
+            () => eventLog.topics[0]!,
+          ),
+        },
+      ],
+      10n,
+      10n,
+    );
+    const [wrongEmitter] = validateLogProvenance(
+      [
+        {
+          ...correctEmitter!,
+          address: "0x2222222222222222222222222222222222222222",
+          logIndex: 2,
+        },
+      ],
+      10n,
+      10n,
+    );
+    const verify = vi.fn().mockResolvedValue({ stateBlockNumber: 10n });
+    const persistEvidence = vi.fn();
+    const advanceCheckpoint = vi.fn();
+
+    await expect(
+      processLogs({} as never, [correctEmitter!, eventLog], verify as never),
+    ).resolves.toEqual([
+      expect.objectContaining({ kind: "quarantined", code: "RAW_LOG_CONTENT_INVALID" }),
+      expect.objectContaining({ kind: "verified", log: eventLog }),
+    ]);
+    await expect(
+      (async () => {
+        const dispositions = await processLogs({} as never, [wrongEmitter!], verify as never);
+        await persistEvidence(dispositions);
+        await advanceCheckpoint();
+      })(),
+    ).rejects.toMatchObject({ code: "LOG_EMITTER_MISMATCH", stage: "event_lookup" });
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(persistEvidence).not.toHaveBeenCalled();
+    expect(advanceCheckpoint).not.toHaveBeenCalled();
+  });
+
+  it("accepts representation-only factory-address casing before malformed-content quarantine", async () => {
+    const [casedEmitter] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          address: `0x${ponsV2Deployment.factory.slice(2).toLowerCase()}`,
+          topics: Array.from(
+            { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics + 1 },
+            () => eventLog.topics[0]!,
+          ),
+        },
+      ],
+      10n,
+      10n,
+    );
+
+    await expect(processLogs({} as never, [casedEmitter!])).resolves.toEqual([
+      expect.objectContaining({ kind: "quarantined", code: "RAW_LOG_CONTENT_INVALID" }),
+    ]);
   });
 
   it("applies the existing per-run quarantine budget to every malformed raw event", async () => {

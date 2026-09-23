@@ -6,6 +6,7 @@ import {
   ponsV2Deployment,
   ponsV2AbiFragmentPayload,
   ponsV2Event,
+  assertPonsV2LogEmitter,
   ROBINHOOD_CHAIN_ID,
   robinhoodChainIngestionConfirmationPolicy,
   robinhoodChain,
@@ -786,6 +787,9 @@ export async function processLogs(
 ): Promise<Disposition[]> {
   const processed: Disposition[] = [];
   for (const log of logs) {
+    // Establish source identity before classifying bounded malformed event
+    // content. A wrong emitter is not evidence for this source deployment.
+    assertPonsV2LogEmitter(log.address, log.blockNumber);
     if (log.rawContentViolation) {
       processed.push({
         kind: "quarantined",
