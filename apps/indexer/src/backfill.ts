@@ -4,6 +4,7 @@ import { createPublicClient, custom, getEventSelector, toHex, type PublicClient 
 
 import {
   ponsV2Deployment,
+  ponsV2AbiFragmentPayload,
   ponsV2Event,
   ROBINHOOD_CHAIN_ID,
   robinhoodChainIngestionConfirmationPolicy,
@@ -29,7 +30,7 @@ import { IdentityRpc, MAX_RETRY_AFTER_MS } from "./identityRpc.js";
 
 export const MP003A_PROCESSING = {
   adapterVersion: "mp-003a-1",
-  abiVersion: "pons-v2-minimal-mp-002a-1",
+  abiVersion: "pons-v2-minimal-mp-003a-2",
   // Every launch is verified against its own immutable canonical event block.
   verificationPolicy: "mp-003a-source-verification-log-block-3",
   finalityPolicy: robinhoodChainIngestionConfirmationPolicy.version,
@@ -254,6 +255,15 @@ type SourceDeploymentDescriptor = {
   proxyImplementationHash: string | null;
 };
 
+export type AbiFragmentSetDescriptor = {
+  sourceDeploymentId: string;
+  version: string;
+  signatures: string;
+  sourceReference: string;
+  verifiedAt: Date;
+  liveVerified: boolean;
+};
+
 function sourceDeploymentDescriptor(): SourceDeploymentDescriptor {
   return {
     chainId: ROBINHOOD_CHAIN_ID,
@@ -282,6 +292,21 @@ export function assertImmutableSourceDeployment(
     throw new BackfillFailure("SOURCE_DEPLOYMENT_CONFLICT", "source_deployment");
 }
 
+export function assertImmutableAbiFragmentSet(
+  persisted: AbiFragmentSetDescriptor,
+  expected: AbiFragmentSetDescriptor,
+): void {
+  if (
+    persisted.sourceDeploymentId !== expected.sourceDeploymentId ||
+    persisted.version !== expected.version ||
+    persisted.signatures !== expected.signatures ||
+    persisted.sourceReference !== expected.sourceReference ||
+    persisted.verifiedAt.getTime() !== expected.verifiedAt.getTime() ||
+    persisted.liveVerified !== expected.liveVerified
+  )
+    throw new BackfillFailure("ABI_FRAGMENT_SET_CONFLICT", "abi_fragment_set");
+}
+
 async function ensureModel(deps: RuntimeDeps) {
   const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
   return deps.prisma.$transaction(
@@ -300,10 +325,10 @@ async function ensureModel(deps: RuntimeDeps) {
         update: {},
       });
       assertImmutableSourceDeployment(sourceDeployment, descriptor);
-      const abiDescriptor = {
+      const abiDescriptor: AbiFragmentSetDescriptor = {
         sourceDeploymentId: sourceDeployment.id,
         version: MP003A_PROCESSING.abiVersion,
-        signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
+        signatures: ponsV2AbiFragmentPayload,
         sourceReference: ponsV2Deployment.abiProvenance,
         verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
         liveVerified: true,
@@ -318,15 +343,7 @@ async function ensureModel(deps: RuntimeDeps) {
         create: abiDescriptor,
         update: {},
       });
-      if (
-        abiFragmentSet.sourceDeploymentId !== abiDescriptor.sourceDeploymentId ||
-        abiFragmentSet.version !== abiDescriptor.version ||
-        abiFragmentSet.signatures !== abiDescriptor.signatures ||
-        abiFragmentSet.sourceReference !== abiDescriptor.sourceReference ||
-        abiFragmentSet.verifiedAt.getTime() !== abiDescriptor.verifiedAt.getTime() ||
-        abiFragmentSet.liveVerified !== abiDescriptor.liveVerified
-      )
-        throw new BackfillFailure("ABI_FRAGMENT_SET_CONFLICT", "abi_fragment_set");
+      assertImmutableAbiFragmentSet(abiFragmentSet, abiDescriptor);
       const fingerprint = processingFingerprint();
       const processingDescriptor = {
         fingerprint,
@@ -1261,6 +1278,27 @@ export function classifyPersistenceStartupFailure(error: unknown): BackfillFailu
   return new BackfillFailure("PERSISTENCE_STARTUP_FAILED", "persistence_startup");
 }
 
+const missingDatabaseUrlMessage = "DATABASE_URL is required to create the Prisma Client";
+
+/**
+ * The database package constructs Prisma at module evaluation. Keep its narrow,
+ * deterministic configuration/startup failures at this import boundary so an
+ * arbitrary dynamic-import defect remains an implementation failure.
+ */
+export function classifyDatabaseImportFailure(error: unknown): BackfillFailure {
+  if (error instanceof BackfillFailure) return error;
+  if (
+    error instanceof Error &&
+    error.name === "Error" &&
+    error.message === missingDatabaseUrlMessage
+  ) {
+    return new BackfillFailure("CONFIG_INVALID", "database_configuration");
+  }
+  if (isPersistenceError(error))
+    return new BackfillFailure("PERSISTENCE_STARTUP_FAILED", "persistence_startup");
+  return new BackfillFailure("INTERNAL_FAILURE", "run");
+}
+
 export function sanitizedFailureDiagnostic(error: unknown): Record<string, string> {
   if (!error || typeof error !== "object" || error instanceof BackfillFailure) return {};
   const value = error as Record<string, unknown>;
@@ -1705,7 +1743,7 @@ export async function main(): Promise<void> {
   try {
     ({ prisma } = await import("@market-pigeon/db"));
   } catch (error) {
-    const failure = classifyRunFailure(error);
+    const failure = classifyDatabaseImportFailure(error);
     safeLog({
       event: "run_finish",
       code: failure.code,

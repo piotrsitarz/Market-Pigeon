@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  canonicalAbiFragmentPayload,
+  ponsV2AbiFragmentPayload,
   ponsV2Deployment,
   ProofFailure,
   robinhoodChainIngestionConfirmationPolicy,
@@ -20,10 +22,12 @@ import {
   assertCanonical,
   canonicalHeadersForLogs,
   assertCumulativeQuarantineBudget,
+  assertImmutableAbiFragmentSet,
   assertImmutableSourceDeployment,
   assertReviewedAnchor,
   blockStream,
   claimStream,
+  classifyDatabaseImportFailure,
   classifyRunFailure,
   commitBatch,
   fetchValidatedLogs,
@@ -42,6 +46,7 @@ import {
   releaseStreamClaim,
   runLogger,
   runBackfill,
+  sanitizedFailureDiagnostic,
   selectBlockWork,
   TERMINAL_PERSISTENCE_RESERVE_MS,
   validateObservedRemainder,
@@ -145,7 +150,7 @@ function abiFragmentSetRecord(overrides: Record<string, unknown> = {}) {
     id: "abi-id",
     sourceDeploymentId: "deployment-id",
     version: MP003A_PROCESSING.abiVersion,
-    signatures: "TokenLaunched;getLaunchedToken(address);token();pairToken();getReserves()",
+    signatures: ponsV2AbiFragmentPayload,
     sourceReference: ponsV2Deployment.abiProvenance,
     verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
     liveVerified: true,
@@ -317,6 +322,84 @@ describe("MP-003A runtime persistence contracts", () => {
     }
   });
 
+  it("persists the exact canonical MP-003A ABI fragment payload and rejects layout conflicts", () => {
+    const exact = abiFragmentSetRecord();
+    expect(() => assertImmutableAbiFragmentSet(exact, exact)).not.toThrow();
+
+    const parsed = JSON.parse(ponsV2AbiFragmentPayload) as Array<Record<string, unknown>>;
+    expect(parsed).toHaveLength(5);
+    expect(parsed.map((fragment) => fragment.name).sort()).toEqual([
+      "TokenLaunched",
+      "getLaunchedToken",
+      "getReserves",
+      "pairToken",
+      "token",
+    ]);
+    const event = parsed.find(
+      (fragment) => fragment.type === "event" && fragment.name === "TokenLaunched",
+    );
+    expect(event).toMatchObject({ type: "event", name: "TokenLaunched" });
+    expect(
+      (event?.inputs as Array<Record<string, unknown>>).map((input) => [
+        input.name,
+        input.type,
+        input.indexed === true,
+      ]),
+    ).toEqual([
+      ["token", "address", true],
+      ["curve", "address", true],
+      ["deployer", "address", true],
+      ["pairToken", "address", false],
+      ["launchConfigId", "uint256", false],
+      ["graduationThreshold", "uint256", false],
+    ]);
+    expect(parsed).toContainEqual(
+      expect.objectContaining({
+        type: "function",
+        name: "getReserves",
+        outputs: [
+          expect.objectContaining({ name: "quoteReserve", type: "uint256" }),
+          expect.objectContaining({ name: "tokenReserve", type: "uint256" }),
+        ],
+      }),
+    );
+
+    const indexedEvent = canonicalAbiFragmentPayload([
+      "event TokenLaunched(address indexed token, address indexed curve, address indexed deployer, address pairToken, uint256 launchConfigId, uint256 graduationThreshold)",
+    ]);
+    const unindexedEvent = canonicalAbiFragmentPayload([
+      "event TokenLaunched(address token, address indexed curve, address indexed deployer, address pairToken, uint256 launchConfigId, uint256 graduationThreshold)",
+    ]);
+    const changedEventType = canonicalAbiFragmentPayload([
+      "event TokenLaunched(address indexed token, address indexed curve, address indexed deployer, address pairToken, uint128 launchConfigId, uint256 graduationThreshold)",
+    ]);
+    const reserveReturns = canonicalAbiFragmentPayload([
+      "function getReserves() view returns (uint256 quoteReserve, uint256 tokenReserve)",
+    ]);
+    const changedReserveReturns = canonicalAbiFragmentPayload([
+      "function getReserves() view returns (uint256 tokenReserve, uint256 quoteReserve)",
+    ]);
+    const canonicalOrder = canonicalAbiFragmentPayload([
+      "function token() view returns (address)",
+      "function pairToken() view returns (address)",
+    ]);
+    const reorderedFormatting = canonicalAbiFragmentPayload([
+      "function pairToken() view returns(address)",
+      "function token() view returns ( address )",
+    ]);
+
+    expect(unindexedEvent).not.toBe(indexedEvent);
+    expect(changedEventType).not.toBe(indexedEvent);
+    expect(changedReserveReturns).not.toBe(reserveReturns);
+    expect(reorderedFormatting).toBe(canonicalOrder);
+    expect(() =>
+      assertImmutableAbiFragmentSet({ ...exact, signatures: unindexedEvent }, exact),
+    ).toThrow("ABI_FRAGMENT_SET_CONFLICT");
+    expect(() =>
+      assertImmutableAbiFragmentSet({ ...exact, signatures: changedReserveReturns }, exact),
+    ).toThrow("ABI_FRAGMENT_SET_CONFLICT");
+  });
+
   it("applies deployment descriptor conflict rejection before dependent startup persistence", async () => {
     const sourceDeployment = {
       upsert: vi
@@ -407,6 +490,29 @@ describe("MP-003A runtime persistence contracts", () => {
       }),
     ]);
     expect(JSON.stringify(events)).not.toContain(secret);
+  });
+
+  it("classifies database package import failures narrowly without leaking configuration", () => {
+    const secret = "postgresql://private-user:private-password@example.invalid/private";
+    const missingConfiguration = new Error("DATABASE_URL is required to create the Prisma Client");
+    const initializationFailure = Object.assign(new Error(secret), {
+      name: "PrismaClientInitializationError",
+      code: "P1012",
+    });
+    const unexpectedImportDefect = new Error(secret);
+
+    const cases = [
+      [missingConfiguration, "CONFIG_INVALID", "database_configuration"],
+      [initializationFailure, "PERSISTENCE_STARTUP_FAILED", "persistence_startup"],
+      [unexpectedImportDefect, "INTERNAL_FAILURE", "run"],
+    ] as const;
+    for (const [error, code, stage] of cases) {
+      const failure = classifyDatabaseImportFailure(error);
+      expect(failure).toMatchObject({ code, stage });
+      expect(
+        JSON.stringify({ failure, diagnostic: sanitizedFailureDiagnostic(error) }),
+      ).not.toContain(secret);
+    }
   });
 
   it("exports every MP-003A Prisma delegate through the indexer runtime package path", async () => {

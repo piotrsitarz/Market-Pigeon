@@ -43,17 +43,56 @@ export const ponsV2Deployment = {
     "ponsdotdev/pons-labs README @ 162310fbd1217717e2f5e4cde794d6a11322b469 factory candidate; live eth_getCode and emitter check; exact deployment source and block unverified",
 } as const;
 
-export const ponsV2Event = parseAbi([
-  "event TokenLaunched(address indexed token, address indexed curve, address indexed deployer, address pairToken, uint256 launchConfigId, uint256 graduationThreshold)",
-])[0];
+const ponsV2EventFragment =
+  "event TokenLaunched(address indexed token, address indexed curve, address indexed deployer, address pairToken, uint256 launchConfigId, uint256 graduationThreshold)";
+const ponsV2GetLaunchedTokenFragment =
+  "function getLaunchedToken(address token) view returns ((address token, address curve, address deployer, address creatorFeeRecipient, address pairToken, uint256 graduationThreshold, uint24 poolFee, int24 tickSpacing, uint16 creatorTaxBps, bool buybackEnabled, uint8 phase, uint256 sweptQuote, uint256 sweptTokens, uint256 sweptAt, bool exists))";
+const ponsV2GetReservesFragment =
+  "function getReserves() view returns (uint256 quoteReserve, uint256 tokenReserve)";
+const ponsV2TokenFragment = "function token() view returns (address)";
+const ponsV2PairTokenFragment = "function pairToken() view returns (address)";
 
-const factoryAbi = parseAbi([
-  "function getLaunchedToken(address token) view returns ((address token, address curve, address deployer, address creatorFeeRecipient, address pairToken, uint256 graduationThreshold, uint24 poolFee, int24 tickSpacing, uint16 creatorTaxBps, bool buybackEnabled, uint8 phase, uint256 sweptQuote, uint256 sweptTokens, uint256 sweptAt, bool exists))",
-]);
+const ponsV2AbiFragments = [
+  ponsV2EventFragment,
+  ponsV2GetLaunchedTokenFragment,
+  ponsV2GetReservesFragment,
+  ponsV2TokenFragment,
+  ponsV2PairTokenFragment,
+] as const;
+
+function canonicalAbiValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalAbiValue);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, entry]) => entry !== undefined)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, entry]) => [key, canonicalAbiValue(entry)]),
+  );
+}
+
+/**
+ * Serializes reviewed ABI fragments after viem parses their semantic layout.
+ * Object keys and top-level fragment order are normalized; parameter order is
+ * deliberately preserved because it is ABI-significant.
+ */
+export function canonicalAbiFragmentPayload(fragments: readonly string[]): string {
+  const canonicalFragments = parseAbi([...fragments])
+    .map(canonicalAbiValue)
+    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
+  return JSON.stringify(canonicalFragments);
+}
+
+/** Exact canonical ABI provenance for every MP-003A decode/proof fragment. */
+export const ponsV2AbiFragmentPayload = canonicalAbiFragmentPayload(ponsV2AbiFragments);
+
+export const ponsV2Event = parseAbi([ponsV2EventFragment])[0];
+
+const factoryAbi = parseAbi([ponsV2GetLaunchedTokenFragment]);
 const curveAbi = parseAbi([
-  "function getReserves() view returns (uint256 quoteReserve, uint256 tokenReserve)",
-  "function token() view returns (address)",
-  "function pairToken() view returns (address)",
+  ponsV2GetReservesFragment,
+  ponsV2TokenFragment,
+  ponsV2PairTokenFragment,
 ]);
 
 export function requiredAddress(value: unknown, field: string): Address {

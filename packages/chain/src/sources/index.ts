@@ -1,6 +1,8 @@
 export {
   provePonsV2,
+  canonicalAbiFragmentPayload,
   ponsV2Deployment,
+  ponsV2AbiFragmentPayload,
   ponsV2Event,
   requiredAddress,
   assertSameAddress,
