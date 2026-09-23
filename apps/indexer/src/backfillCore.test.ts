@@ -4,6 +4,7 @@ import { zeroAddress } from "viem";
 import {
   BackfillFailure,
   boundedJson,
+  MAX_PERSISTED_BLOCK_NUMBER,
   MP003A_LIMIT_DEFAULTS,
   normalizeQuoteAsset,
   parseBackfillArgs,
@@ -35,13 +36,35 @@ describe("MP-003A bounded backfill core", () => {
     expect(
       parseBackfillArgs([
         "--from-block",
-        "900719925474099312345",
+        MAX_PERSISTED_BLOCK_NUMBER.toString(10),
         "--to-block",
-        "900719925474099312346",
+        MAX_PERSISTED_BLOCK_NUMBER.toString(10),
       ]),
-    ).toMatchObject({
-      fromBlock: 900719925474099312345n,
-    });
+    ).toMatchObject({ fromBlock: MAX_PERSISTED_BLOCK_NUMBER, toBlock: MAX_PERSISTED_BLOCK_NUMBER });
+    expect(
+      parseBackfillArgs([
+        "--from-block",
+        (MAX_PERSISTED_BLOCK_NUMBER - 1n).toString(10),
+        "--to-block",
+        MAX_PERSISTED_BLOCK_NUMBER.toString(10),
+      ]),
+    ).toMatchObject({ toBlock: MAX_PERSISTED_BLOCK_NUMBER });
+    for (const args of [
+      [
+        "--from-block",
+        (MAX_PERSISTED_BLOCK_NUMBER + 1n).toString(10),
+        "--to-block",
+        (MAX_PERSISTED_BLOCK_NUMBER + 1n).toString(10),
+      ],
+      [
+        "--from-block",
+        MAX_PERSISTED_BLOCK_NUMBER.toString(10),
+        "--to-block",
+        (MAX_PERSISTED_BLOCK_NUMBER + 1n).toString(10),
+      ],
+    ]) {
+      expect(() => parseBackfillArgs(args)).toThrow("CONFIG_INVALID");
+    }
   });
 
   it("accepts pnpm's leading argument separator", () => {
@@ -102,7 +125,7 @@ describe("MP-003A bounded backfill core", () => {
     expect(upper).toMatchObject({ data: "0xabcd", topics: [`0x${"ab".repeat(32)}`] });
   });
 
-  it("rejects oversized raw contents before persistence and preserves valid boundary JSON", () => {
+  it("marks bounded oversized raw contents for quarantine and preserves valid boundary JSON", () => {
     const boundary = {
       ...log,
       data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes)}`,
@@ -123,7 +146,9 @@ describe("MP-003A bounded backfill core", () => {
       { ...log, topics: [`0x${"a".repeat(66)}`] },
       { ...log, data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes + 1)}` },
     ]) {
-      expect(() => validateLogProvenance([oversized], 10n, 10n)).toThrow("RAW_LOG_CONTENT_INVALID");
+      expect(validateLogProvenance([oversized], 10n, 10n)[0]).toMatchObject({
+        rawContentViolation: expect.any(String),
+      });
     }
     const reduced = boundedJson({ payload: "x".repeat(100) }, 20);
     expect(() => JSON.parse(reduced)).not.toThrow();

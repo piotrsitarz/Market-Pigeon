@@ -103,6 +103,8 @@ export function parseBackfillArgs(argv: readonly string[]): BackfillArgs {
   if (
     fromBlock === undefined ||
     toBlock === undefined ||
+    fromBlock > MAX_PERSISTED_BLOCK_NUMBER ||
+    toBlock > MAX_PERSISTED_BLOCK_NUMBER ||
     fromBlock > toBlock ||
     toBlock - fromBlock + 1n > 100_000n ||
     !/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(providerAlias)
@@ -143,6 +145,7 @@ export type CompleteLog = {
   blockHash: `0x${string}`;
   transactionHash: `0x${string}`;
   logIndex: number;
+  rawContentViolation?: "topic_count" | "topic_size" | "topic_shape" | "data_size";
 };
 
 const hashPattern = /^0x[0-9a-fA-F]{64}$/;
@@ -150,6 +153,18 @@ const bytesPattern = /^0x(?:[0-9a-fA-F]{2})*$/;
 
 function hexByteLength(value: string): number {
   return (value.length - 2) / 2;
+}
+
+function rawContentViolation(
+  topics: readonly `0x${string}`[],
+  data: `0x${string}`,
+): CompleteLog["rawContentViolation"] {
+  if (topics.length > MP003A_LIMIT_DEFAULTS.maxRawLogTopics) return "topic_count";
+  if (topics.some((topic) => hexByteLength(topic) > MP003A_LIMIT_DEFAULTS.maxRawLogTopicBytes))
+    return "topic_size";
+  if (topics.some((topic) => !hashPattern.test(topic))) return "topic_shape";
+  if (hexByteLength(data) > MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes) return "data_size";
+  return undefined;
 }
 
 /** The provenance gate intentionally precedes decoding and any quarantine identity. */
@@ -192,15 +207,11 @@ export function validateLogProvenance(
     const rawTopics = log.topics as string[];
     const data = rawData.toLowerCase() as `0x${string}`;
     const topics = rawTopics.map((topic) => topic.toLowerCase() as `0x${string}`);
-    if (
-      topics.length > MP003A_LIMIT_DEFAULTS.maxRawLogTopics ||
-      topics.some((topic) => hexByteLength(topic) > MP003A_LIMIT_DEFAULTS.maxRawLogTopicBytes) ||
-      hexByteLength(data) > MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes
-    ) {
-      throw new BackfillFailure("RAW_LOG_CONTENT_INVALID", "raw_log", false);
-    }
-    if (!topics.every((topic) => hashPattern.test(topic)))
-      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
+    const contentViolation = rawContentViolation(topics, data);
+    // A bounded, fully provenanced content violation is a poison event, not a
+    // provider-wide provenance failure. Its exact canonical bytes are retained
+    // for immutable evidence and quarantine. Required block, transaction, and
+    // log-index provenance was already validated above and remains terminal.
     const normalized: CompleteLog = {
       address: getAddress(log.address),
       data,
@@ -209,6 +220,7 @@ export function validateLogProvenance(
       blockHash: log.blockHash.toLowerCase() as `0x${string}`,
       transactionHash: log.transactionHash.toLowerCase() as `0x${string}`,
       logIndex: log.logIndex,
+      ...(contentViolation ? { rawContentViolation: contentViolation } : {}),
     };
     const identity = `${normalized.blockHash}:${normalized.transactionHash}:${normalized.logIndex}`;
     const content = stableFingerprint({

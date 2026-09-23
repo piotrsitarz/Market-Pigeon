@@ -678,6 +678,15 @@ export async function processLogs(
 ): Promise<Disposition[]> {
   const processed: Disposition[] = [];
   for (const log of logs) {
+    if (log.rawContentViolation) {
+      processed.push({
+        kind: "quarantined",
+        log,
+        code: "RAW_LOG_CONTENT_INVALID",
+        stage: "raw_log",
+      });
+      continue;
+    }
     try {
       processed.push({
         kind: "verified",
@@ -796,7 +805,27 @@ function quarantinePayload(
   disposition: Extract<Disposition, { kind: "quarantined" }>,
   limit: number,
 ): string {
-  return boundedJson({ code: disposition.code, stage: disposition.stage }, limit);
+  const rawContentViolation = disposition.log.rawContentViolation;
+  return boundedJson(
+    {
+      code: disposition.code,
+      stage: disposition.stage,
+      ...(rawContentViolation
+        ? {
+            rawContentViolation,
+            evidence: {
+              blockNumber: disposition.log.blockNumber,
+              blockHash: disposition.log.blockHash,
+              transactionHash: disposition.log.transactionHash,
+              logIndex: disposition.log.logIndex,
+              emitterAddress: disposition.log.address,
+              contentHash: logContentHash(disposition.log),
+            },
+          }
+        : {}),
+    },
+    limit,
+  );
 }
 
 type RunQuarantineStore = {

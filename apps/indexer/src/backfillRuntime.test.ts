@@ -1742,6 +1742,201 @@ describe("MP-003A runtime persistence contracts", () => {
     );
   });
 
+  it("quarantines bounded malformed raw content and continues with valid launches", async () => {
+    const [tooManyTopics] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          topics: Array.from(
+            { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics + 1 },
+            () => eventLog.topics[0]!,
+          ),
+        },
+      ],
+      10n,
+      10n,
+    );
+    const [oversizedData] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          logIndex: 2,
+          data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes + 1)}`,
+        },
+      ],
+      10n,
+      10n,
+    );
+    const verify = vi.fn().mockResolvedValue({ stateBlockNumber: 10n });
+
+    await expect(
+      processLogs({} as never, [tooManyTopics!, oversizedData!, eventLog], verify as never),
+    ).resolves.toEqual([
+      expect.objectContaining({
+        kind: "quarantined",
+        code: "RAW_LOG_CONTENT_INVALID",
+        stage: "raw_log",
+        log: expect.objectContaining({ rawContentViolation: "topic_count" }),
+      }),
+      expect.objectContaining({
+        kind: "quarantined",
+        code: "RAW_LOG_CONTENT_INVALID",
+        stage: "raw_log",
+        log: expect.objectContaining({ rawContentViolation: "data_size" }),
+      }),
+      expect.objectContaining({ kind: "verified", log: eventLog }),
+    ]);
+    expect(verify).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies the existing per-run quarantine budget to every malformed raw event", async () => {
+    const malformed = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          logIndex: 1,
+          topics: Array.from(
+            { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics + 1 },
+            () => eventLog.topics[0]!,
+          ),
+        },
+        {
+          ...eventLog,
+          logIndex: 2,
+          data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes + 1)}`,
+        },
+      ],
+      10n,
+      10n,
+    );
+    const dispositions = await processLogs({} as never, malformed);
+    const quarantines = dispositions.filter((disposition) => disposition.kind === "quarantined");
+
+    expect(quarantines).toHaveLength(2);
+    expect(() =>
+      assertCumulativeQuarantineBudget(
+        { records: MP003A_LIMIT_DEFAULTS.maxQuarantines - 1, bytes: 0 },
+        { records: quarantines.length, bytes: 1 },
+      ),
+    ).toThrow("QUARANTINE_LIMIT_EXCEEDED");
+  });
+
+  it("persists bounded malformed evidence atomically and replays one quarantine admission", async () => {
+    const [malformed] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          data: `0x${"ab".repeat(MP003A_LIMIT_DEFAULTS.maxRawLogDataBytes + 1)}`,
+        },
+      ],
+      10n,
+      10n,
+    );
+    const [disposition] = await processLogs({} as never, [malformed!]);
+    let outcome: Record<string, unknown> | null = null;
+    const admissions = new Map<string, { quarantineBytes: number }>();
+    const outcomeCreate = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      outcome = { id: "outcome-id", ...data };
+      return outcome;
+    });
+    const admissionCreate = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      admissions.set(`${data.ingestionRunId}:${data.processingOutcomeId}`, {
+        quarantineBytes: data.quarantineBytes as number,
+      });
+    });
+    const rawRecord = (values: unknown[]) => ({
+      id: "raw-id",
+      chainId: values[1],
+      blockNumber: values[2],
+      blockHash: values[3],
+      transactionHash: values[4],
+      logIndex: values[5],
+      emitterAddress: values[6],
+      topicsJson: values[7],
+      data: values[8],
+      contentHash: values[9],
+      sourceDeploymentId: values[10],
+      canonicalStatus: values[11],
+    });
+    const query = vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      if (strings[0].includes("SELECT COUNT")) {
+        return [
+          {
+            records: BigInt(admissions.size),
+            bytes: BigInt(
+              [...admissions.values()].reduce((sum, item) => sum + item.quarantineBytes, 0),
+            ),
+          },
+        ];
+      }
+      return [rawRecord(values)];
+    });
+    const checkpoint = vi.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: query,
+      rawLogEvidence: { findUnique: vi.fn().mockResolvedValue({ id: "raw-id" }) },
+      processingOutcome: {
+        findUnique: vi.fn(async () => outcome),
+        create: outcomeCreate,
+      },
+      ingestionRunQuarantine: {
+        findUnique: vi.fn(async ({ where }: { where: Record<string, Record<string, string>> }) => {
+          const key = where.ingestionRunId_processingOutcomeId;
+          return admissions.get(`${key.ingestionRunId}:${key.processingOutcomeId}`) ?? null;
+        }),
+        create: admissionCreate,
+      },
+      canonicalBlockEvidence: { upsert: vi.fn() },
+      checkpointStream: { updateMany: checkpoint },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    );
+    const input = {
+      streamId: "stream-id",
+      runId: "run-id",
+      model: {
+        sourceDeployment: { id: "deployment-id" },
+        processingIdentity: { id: "identity-id" },
+      },
+      fromBlock: 10n,
+      toBlock: 10n,
+      toHash: eventLog.blockHash,
+      canonicalBlocks: new Map([[10n, eventLog.blockHash]]),
+      dispositions: [disposition!],
+      quarantineBytes: MP003A_LIMIT_DEFAULTS.maxQuarantineBytes,
+    };
+
+    await expect(
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+        input as never,
+      ),
+    ).resolves.toMatchObject({ highestCommittedBlock: 10n });
+    await expect(
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+        input as never,
+      ),
+    ).resolves.toMatchObject({ highestCommittedBlock: 10n });
+
+    expect(outcomeCreate).toHaveBeenCalledTimes(1);
+    expect(admissionCreate).toHaveBeenCalledTimes(1);
+    const quarantineJson = outcomeCreate.mock.calls[0]?.[0].data.quarantineJson as string;
+    expect(JSON.parse(quarantineJson)).toMatchObject({
+      code: "RAW_LOG_CONTENT_INVALID",
+      rawContentViolation: "data_size",
+      evidence: expect.objectContaining({ transactionHash: eventLog.transactionHash }),
+    });
+    expect(quarantineJson).not.toContain('"truncated":true');
+    const rawInsert = query.mock.calls.find(([strings]) =>
+      (strings as TemplateStringsArray)[0].includes('INSERT INTO "RawLogEvidence"'),
+    );
+    expect(JSON.parse(rawInsert?.slice(1)[7] as string)).toEqual(malformed!.topics);
+    expect(rawInsert?.slice(1)[8]).toBe(malformed!.data);
+  });
+
   it("admits only a largest batch with a complete attempt and runtime budget", () => {
     expect(MAX_BATCH_ATTEMPT_COST).toBeLessThan(80);
     expect(MAX_BATCH_RUNTIME_MS).toBeLessThan(5 * 60_000);
