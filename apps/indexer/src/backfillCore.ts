@@ -28,6 +28,11 @@ export const MP003A_LIMIT_DEFAULTS = {
   maxStructuredLogs: 200,
 } as const;
 
+/** PostgreSQL INTEGER maximum for every persisted MP-003A log-index field. */
+export const MAX_PERSISTED_LOG_INDEX = 2_147_483_647;
+/** PostgreSQL BIGINT maximum for persisted MP-003A block-number evidence. */
+export const MAX_PERSISTED_BLOCK_NUMBER = 9_223_372_036_854_775_807n;
+
 export type BackfillArgs = { fromBlock: bigint; toBlock: bigint; providerAlias: string };
 
 export type BackfillFailureCode =
@@ -167,6 +172,7 @@ export function validateLogProvenance(
       !Array.isArray(log.topics) ||
       !log.topics.every((topic) => typeof topic === "string" && bytesPattern.test(topic)) ||
       blockNumber === undefined ||
+      blockNumber > MAX_PERSISTED_BLOCK_NUMBER ||
       blockNumber < fromBlock ||
       blockNumber > toBlock ||
       typeof log.blockHash !== "string" ||
@@ -175,7 +181,8 @@ export function validateLogProvenance(
       !hashPattern.test(log.transactionHash) ||
       typeof log.logIndex !== "number" ||
       !Number.isSafeInteger(log.logIndex) ||
-      log.logIndex < 0
+      log.logIndex < 0 ||
+      log.logIndex > MAX_PERSISTED_LOG_INDEX
     ) {
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     }

@@ -9,6 +9,8 @@ import {
 
 import {
   BackfillFailure,
+  MAX_PERSISTED_BLOCK_NUMBER,
+  MAX_PERSISTED_LOG_INDEX,
   MP003A_LIMIT_DEFAULTS,
   parseBackfillArgs,
   stableFingerprint,
@@ -1960,6 +1962,61 @@ describe("MP-003A runtime persistence contracts", () => {
       retryable: false,
     });
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("accepts the PostgreSQL INTEGER log-index boundary before persistence", async () => {
+    const { rpc, request } = provenanceRpc([
+      [rawLog(eventLog, { logIndex: `0x${MAX_PERSISTED_LOG_INDEX.toString(16)}` })],
+    ]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([
+      expect.objectContaining({ logIndex: MAX_PERSISTED_LOG_INDEX }),
+    ]);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([2_147_483_648n, BigInt(Number.MAX_SAFE_INTEGER)])(
+    "rejects out-of-range raw log index %s through bounded provenance retry before persistence",
+    async (logIndex) => {
+      const raw = rawLog(eventLog, { logIndex: `0x${logIndex.toString(16)}` });
+      const { rpc, request } = provenanceRpc([[raw], [raw]]);
+      const persist = vi.fn();
+
+      await expect(
+        (async () => {
+          const logs = await fetchValidatedLogs(rpc, 10n, 10n);
+          await persist(logs);
+        })(),
+      ).rejects.toMatchObject({
+        code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+        stage: "log_provenance",
+        retryable: false,
+      });
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(persist).not.toHaveBeenCalled();
+    },
+  );
+
+  it("rejects a raw block number above PostgreSQL BIGINT before persistence", async () => {
+    const oversizedBlock = MAX_PERSISTED_BLOCK_NUMBER + 1n;
+    const raw = rawLog(eventLog, {
+      blockNumber: `0x${oversizedBlock.toString(16)}`,
+    });
+    const { rpc, request } = provenanceRpc([[raw], [raw]]);
+    const persist = vi.fn();
+
+    await expect(
+      (async () => {
+        const logs = await fetchValidatedLogs(rpc, oversizedBlock, oversizedBlock);
+        await persist(logs);
+      })(),
+    ).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "log_provenance",
+      retryable: false,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(persist).not.toHaveBeenCalled();
   });
 
   it.each(["RPC_TIMEOUT", "RPC_RATE_LIMITED"] as const)(

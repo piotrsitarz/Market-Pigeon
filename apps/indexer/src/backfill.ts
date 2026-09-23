@@ -15,6 +15,8 @@ import {
 
 import {
   BackfillFailure,
+  MAX_PERSISTED_BLOCK_NUMBER,
+  MAX_PERSISTED_LOG_INDEX,
   boundedJson,
   MP003A_LIMIT_DEFAULTS,
   normalizeQuoteAsset,
@@ -478,6 +480,7 @@ function isRawEvidenceSnapshot(value: unknown): value is RawEvidenceSnapshot {
     blockHashPattern.test((value as { transactionHash: string }).transactionHash) &&
     Number.isSafeInteger((value as { logIndex?: unknown }).logIndex) &&
     (value as { logIndex: number }).logIndex >= 0 &&
+    (value as { logIndex: number }).logIndex <= MAX_PERSISTED_LOG_INDEX &&
     typeof (value as { contentHash?: unknown }).contentHash === "string" &&
     fingerprintPattern.test((value as { contentHash: string }).contentHash)
   );
@@ -1482,8 +1485,9 @@ function normalizeRawLogProvenance(
     const logIndex = jsonRpcQuantity(raw.logIndex);
     if (
       blockNumber === undefined ||
+      blockNumber > MAX_PERSISTED_BLOCK_NUMBER ||
       logIndex === undefined ||
-      logIndex > BigInt(Number.MAX_SAFE_INTEGER)
+      logIndex > BigInt(MAX_PERSISTED_LOG_INDEX)
     ) {
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     }
