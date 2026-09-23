@@ -142,6 +142,7 @@ type PartialBlockContract = {
 
 const blockHashPattern = /^0x[0-9a-f]{64}$/;
 const fingerprintPattern = /^[0-9a-f]{64}$/;
+const canonicalBlockHashPattern = /^0x[0-9a-fA-F]{64}$/;
 
 export function assertBatchAdmission(rpc: IdentityRpc): void {
   if (MP003A_LIMIT_DEFAULTS.maxAttempts - rpc.attempts < MAX_BATCH_ATTEMPT_COST)
@@ -562,6 +563,97 @@ export function validateObservedRemainder(
 }
 
 /**
+ * Validates the committed portion of an in-progress block before selecting its
+ * suffix. Raw evidence joined to this processing identity is the durable
+ * prefix contract: every returned log through the cursor must match it, and
+ * every committed prefix entry must be present in the provider response.
+ */
+export function validateCommittedPrefix(
+  logs: CompleteLog[],
+  checkpoint: Pick<
+    CheckpointState,
+    "inProgressBlockNumber" | "inProgressBlockHash" | "inProgressLogIndex"
+  >,
+  committed: RawEvidenceSnapshot[],
+): void {
+  if (
+    checkpoint.inProgressBlockNumber === null ||
+    checkpoint.inProgressBlockHash === null ||
+    checkpoint.inProgressLogIndex === null
+  )
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+
+  const cursorLogIndex = checkpoint.inProgressLogIndex;
+  const expectedByLogIndex = new Map<number, RawEvidenceSnapshot>();
+  for (const entry of committed) {
+    if (
+      entry.blockHash !== checkpoint.inProgressBlockHash ||
+      entry.logIndex > cursorLogIndex ||
+      expectedByLogIndex.has(entry.logIndex)
+    )
+      throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_prefix");
+    expectedByLogIndex.set(entry.logIndex, entry);
+  }
+
+  const returnedByLogIndex = new Map<number, CompleteLog>();
+  for (const log of logs) {
+    if (log.logIndex > cursorLogIndex) continue;
+    if (returnedByLogIndex.has(log.logIndex))
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_prefix", true);
+    returnedByLogIndex.set(log.logIndex, log);
+    const expected = expectedByLogIndex.get(log.logIndex);
+    if (
+      !expected ||
+      log.blockNumber !== checkpoint.inProgressBlockNumber ||
+      log.blockHash !== expected.blockHash ||
+      log.transactionHash !== expected.transactionHash ||
+      logContentHash(log) !== expected.contentHash
+    )
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_prefix", true);
+  }
+
+  if (returnedByLogIndex.size !== expectedByLogIndex.size)
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_prefix", true);
+}
+
+async function readCommittedPrefix(
+  deps: RuntimeDeps,
+  model: Awaited<ReturnType<typeof ensureModel>>,
+  checkpoint: Pick<
+    CheckpointState,
+    "inProgressBlockNumber" | "inProgressBlockHash" | "inProgressLogIndex"
+  >,
+): Promise<RawEvidenceSnapshot[]> {
+  if (
+    checkpoint.inProgressBlockNumber === null ||
+    checkpoint.inProgressBlockHash === null ||
+    checkpoint.inProgressLogIndex === null
+  )
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+  const blockNumber = checkpoint.inProgressBlockNumber;
+  const blockHash = checkpoint.inProgressBlockHash;
+  const cursorLogIndex = checkpoint.inProgressLogIndex;
+  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  return deps.prisma.$transaction(
+    async (tx) => {
+      await setTransactionStatementTimeout(tx, deps.rpc);
+      return tx.rawLogEvidence.findMany({
+        where: {
+          chainId: ROBINHOOD_CHAIN_ID,
+          blockNumber,
+          blockHash,
+          sourceDeploymentId: model.sourceDeployment.id,
+          logIndex: { lte: cursorLogIndex },
+          outcomes: { some: { processingIdentityId: model.processingIdentity.id } },
+        },
+        select: { blockHash: true, transactionHash: true, logIndex: true, contentHash: true },
+      });
+    },
+    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  );
+}
+
+/**
  * Selects one transaction-sized prefix of a single block. A committed cursor is
  * an immutable raw-evidence snapshot from that block, so retries resume
  * strictly after its validated log index.
@@ -606,11 +698,20 @@ export async function assertCanonical(
   expectedHash?: string,
 ): Promise<string> {
   const block = await client.getBlock({ blockNumber });
-  const hash = block.hash?.toLowerCase();
+  const hash =
+    typeof block.hash === "string" && canonicalBlockHashPattern.test(block.hash)
+      ? block.hash.toLowerCase()
+      : undefined;
+  const normalizedExpectedHash =
+    expectedHash === undefined
+      ? undefined
+      : canonicalBlockHashPattern.test(expectedHash)
+        ? expectedHash.toLowerCase()
+        : undefined;
   if (
     block.number !== blockNumber ||
     !hash ||
-    (expectedHash && hash !== expectedHash.toLowerCase())
+    (expectedHash !== undefined && (!normalizedExpectedHash || hash !== normalizedExpectedHash))
   )
     throw new BackfillFailure("CANONICALITY_MISMATCH", "canonicality");
   return hash;
@@ -625,7 +726,9 @@ export async function canonicalHeadersForLogs(
   // This cache contains only header-derived hashes. Every log is compared on
   // every iteration, so a later matching log cannot overwrite an earlier
   // conflicting provider provenance value.
-  const headers = new Map<bigint, string>([[endBlock, endBlockHash]]);
+  if (!canonicalBlockHashPattern.test(endBlockHash))
+    throw new BackfillFailure("CANONICALITY_MISMATCH", "canonicality");
+  const headers = new Map<bigint, string>([[endBlock, endBlockHash.toLowerCase()]]);
   for (const log of logs) {
     let canonicalHash = headers.get(log.blockNumber);
     if (canonicalHash === undefined) {
@@ -644,6 +747,11 @@ export function assertReviewedAnchor(
   canonicalBlockHash: string,
 ): asserts anchor is CompleteLog {
   if (!anchor) throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
+  if (
+    !canonicalBlockHashPattern.test(reviewedBlockHash) ||
+    !canonicalBlockHashPattern.test(canonicalBlockHash)
+  )
+    throw new BackfillFailure("CANONICALITY_MISMATCH", "archive_preflight");
   const reviewed = reviewedBlockHash.toLowerCase();
   const canonical = canonicalBlockHash.toLowerCase();
   if (anchor.blockHash !== reviewed || anchor.blockHash !== canonical)
@@ -1467,7 +1575,7 @@ export async function fetchValidatedLogs(
   rpc: IdentityRpc,
   fromBlock: bigint,
   toBlock: bigint,
-  validateObserved?: (logs: CompleteLog[]) => void,
+  validateObserved?: (logs: CompleteLog[]) => void | Promise<void>,
 ): Promise<CompleteLog[]> {
   const logs = await rpc.retryProvenanceOperation(async () => {
     const providerLogs = await rpc.request<unknown>("eth_getLogs", [
@@ -1479,7 +1587,7 @@ export async function fetchValidatedLogs(
       },
     ]);
     const validated = normalizeRawLogProvenance(providerLogs, fromBlock, toBlock);
-    validateObserved?.(validated);
+    await validateObserved?.(validated);
     return validated;
   });
   if (logs.length > MP003A_LIMIT_DEFAULTS.maxLogs)
@@ -1610,9 +1718,13 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       )
         throw new BackfillFailure("CANONICALITY_MISMATCH", "in_progress_canonicality");
       const observedContract = parseObservedRemainder(checkpoint.inProgressRemainderJson);
-      const logs = await fetchValidatedLogs(deps.rpc, next, end, (candidate) =>
-        validateObservedRemainder(candidate, checkpoint, observedContract),
-      );
+      const logs = await fetchValidatedLogs(deps.rpc, next, end, async (candidate) => {
+        if (observedContract !== null) {
+          const committed = await readCommittedPrefix(deps, model, checkpoint);
+          validateCommittedPrefix(candidate, checkpoint, committed);
+        }
+        validateObservedRemainder(candidate, checkpoint, observedContract);
+      });
       const canonicalHeaders = await canonicalHeadersForLogs(
         deps.client,
         logs,

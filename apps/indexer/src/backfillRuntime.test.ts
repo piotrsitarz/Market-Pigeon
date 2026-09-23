@@ -51,6 +51,7 @@ import {
   sanitizedFailureDiagnostic,
   selectBlockWork,
   TERMINAL_PERSISTENCE_RESERVE_MS,
+  validateCommittedPrefix,
   validateObservedRemainder,
 } from "./backfill.js";
 
@@ -263,6 +264,40 @@ describe("MP-003A runtime persistence contracts", () => {
         `0x${"a".repeat(64)}`,
       ),
     ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+  });
+
+  it("accepts only an exact 32-byte hexadecimal canonical header hash", async () => {
+    const validHash = `0x${"a".repeat(64)}`;
+    await expect(
+      assertCanonical(
+        { getBlock: vi.fn().mockResolvedValue({ number: 10n, hash: validHash }) } as never,
+        10n,
+      ),
+    ).resolves.toBe(validHash);
+    await expect(
+      assertCanonical(
+        {
+          getBlock: vi
+            .fn()
+            .mockResolvedValue({ number: 10n, hash: `0x${validHash.slice(2).toUpperCase()}` }),
+        } as never,
+        10n,
+      ),
+    ).resolves.toBe(validHash);
+
+    for (const hash of [
+      "0x01",
+      `0x${"a".repeat(62)}`,
+      `0x${"a".repeat(66)}`,
+      `0x${"g".repeat(64)}`,
+    ]) {
+      await expect(
+        assertCanonical(
+          { getBlock: vi.fn().mockResolvedValue({ number: 10n, hash }) } as never,
+          10n,
+        ),
+      ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+    }
   });
 
   it("rejects an earlier conflicting log hash even when a later same-block log is canonical", async () => {
@@ -1974,6 +2009,130 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(second).toMatchObject({ complete: true, nextCursor: 3 });
     expect(second.logs.map((log) => log.logIndex)).toEqual([3]);
     expect([...first.logs, ...second.logs].map((log) => log.logIndex)).toEqual([1, 2, 3]);
+  });
+
+  it("rejects a newly returned pre-cursor log before suffix processing or checkpoint advance", () => {
+    const logs = [1, 3, 4].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: 3,
+    };
+    const committed = logs
+      .slice(0, 2)
+      .map((log) => parseObservedRemainder(observedRemainder(log, [logs[2]!]))!.cursor);
+    const newlyReturned = {
+      ...eventLog,
+      logIndex: 2,
+      transactionHash: `0x${"2".repeat(64)}` as `0x${string}`,
+    };
+    const processSuffix = vi.fn();
+    const advanceCheckpoint = vi.fn();
+
+    expect(() => {
+      validateCommittedPrefix([logs[0]!, newlyReturned, logs[1]!, logs[2]!], checkpoint, committed);
+      processSuffix();
+      advanceCheckpoint();
+    }).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+    expect(processSuffix).not.toHaveBeenCalled();
+    expect(advanceCheckpoint).not.toHaveBeenCalled();
+  });
+
+  it("retries an incomplete durable prefix once before accepting the exact response", async () => {
+    const logs = [1, 3, 4].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: 3,
+    };
+    const committed = logs
+      .slice(0, 2)
+      .map((log) => parseObservedRemainder(observedRemainder(log, [logs[2]!]))!.cursor);
+    const newlyReturned = {
+      ...eventLog,
+      logIndex: 2,
+      transactionHash: `0x${"2".repeat(64)}` as `0x${string}`,
+    };
+    const { rpc, request } = provenanceRpc([
+      [logs[0]!, newlyReturned, logs[1]!, logs[2]!].map((log) => rawLog(log)),
+      logs.map((log) => rawLog(log)),
+    ]);
+
+    await expect(
+      fetchValidatedLogs(rpc, 10n, 10n, (candidate) =>
+        validateCommittedPrefix(candidate, checkpoint, committed),
+      ),
+    ).resolves.toEqual(logs);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("accepts an exact durable pre-cursor prefix and rejects omitted or conflicting entries", () => {
+    const logs = [1, 3, 4].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: 3,
+    };
+    const committed = logs
+      .slice(0, 2)
+      .map((log) => parseObservedRemainder(observedRemainder(log, [logs[2]!]))!.cursor);
+
+    expect(() => validateCommittedPrefix(logs, checkpoint, committed)).not.toThrow();
+    expect(() => validateCommittedPrefix([logs[0]!, logs[2]!], checkpoint, committed)).toThrow(
+      "RPC_LOG_PROVENANCE_INCOMPLETE",
+    );
+    for (const conflicting of [
+      { ...logs[0]!, transactionHash: `0x${"d".repeat(64)}` as `0x${string}` },
+      { ...logs[0]!, data: "0x34" as `0x${string}` },
+      { ...logs[0]!, topics: [`0x${"e".repeat(64)}`] as `0x${string}`[] },
+    ]) {
+      expect(() =>
+        validateCommittedPrefix([conflicting, logs[1]!, logs[2]!], checkpoint, committed),
+      ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+    }
+  });
+
+  it("accepts representation-only hexadecimal casing in the durable pre-cursor prefix", () => {
+    const uppercaseHex = (value: `0x${string}`) =>
+      `0x${value.slice(2).toUpperCase()}` as `0x${string}`;
+    const logs = [1, 3, 4].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: 3,
+    };
+    const committed = logs
+      .slice(0, 2)
+      .map((log) => parseObservedRemainder(observedRemainder(log, [logs[2]!]))!.cursor);
+    const replay = validateLogProvenance(
+      logs.map((log) => ({
+        ...log,
+        data: uppercaseHex(log.data),
+        topics: log.topics.map(uppercaseHex),
+        blockHash: uppercaseHex(log.blockHash),
+        transactionHash: uppercaseHex(log.transactionHash),
+      })),
+      10n,
+      10n,
+    );
+
+    expect(() => validateCommittedPrefix(replay, checkpoint, committed)).not.toThrow();
   });
 
   it("retains and validates the observed partial-block remainder before final checkpoint advance", () => {
