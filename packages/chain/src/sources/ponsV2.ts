@@ -10,6 +10,7 @@ import {
 } from "viem";
 
 import { ROBINHOOD_CHAIN_ID } from "../robinhoodChain.js";
+import { DeterministicContractCallFailure } from "../client.js";
 
 // Candidate source: https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/PonsV2LaunchFactory.sol
 // and https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/interfaces/ILaunchpadV2.sol
@@ -159,6 +160,9 @@ function deterministicLaunchReadFailure(
   let current: unknown = error;
   for (let depth = 0; depth < 8 && current; depth += 1) {
     if (current instanceof ProofFailure) return current;
+    if (current instanceof DeterministicContractCallFailure) {
+      return new ProofFailure("CONTRACT_STATE_MISMATCH", stage, context);
+    }
     if (typeof current !== "object" || seen.has(current)) break;
     seen.add(current);
     const name = (current as { name?: unknown }).name;

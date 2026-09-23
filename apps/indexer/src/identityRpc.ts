@@ -1,3 +1,5 @@
+import { DeterministicContractCallFailure } from "@market-pigeon/chain";
+
 import { BackfillFailure } from "./backfillCore.js";
 
 export type RpcLimits = {
@@ -23,6 +25,7 @@ export const MAX_RETRY_AFTER_MS = 1_000;
 
 export class IdentityRpc {
   private readonly runDeadline: number;
+  private readonly workDeadline: number;
   private nextId = 1;
   private beforeRequest: BeforeRequest | undefined;
   attempts = 0;
@@ -32,9 +35,12 @@ export class IdentityRpc {
     private readonly limits: RpcLimits,
     private readonly fetchFn: typeof fetch = fetch,
     now: () => number = Date.now,
+    private readonly terminalPersistenceReserveMs = 0,
   ) {
     this.now = now;
     this.runDeadline = now() + limits.maxRuntimeMs;
+    this.workDeadline =
+      this.runDeadline - Math.max(0, Math.min(terminalPersistenceReserveMs, limits.maxRuntimeMs));
   }
 
   private readonly now: () => number;
@@ -44,11 +50,15 @@ export class IdentityRpc {
   }
 
   remainingRuntimeMs(): number {
-    return Math.max(0, this.runDeadline - this.now());
+    return Math.max(0, this.workDeadline - this.now());
+  }
+
+  remainingTerminalPersistenceMs(): number {
+    return Math.max(0, Math.min(this.terminalPersistenceReserveMs, this.runDeadline - this.now()));
   }
 
   private reserveAttempt(): void {
-    if (this.now() >= this.runDeadline)
+    if (this.now() >= this.workDeadline)
       throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
     if (this.attempts >= this.limits.maxAttempts)
       throw new BackfillFailure("RPC_ATTEMPT_LIMIT_EXCEEDED", "rpc_admission");
@@ -66,7 +76,7 @@ export class IdentityRpc {
         if (retries >= this.limits.maxRetriesPerOperation) throw publicTransportFailure(error);
         const delay = error.retryAfterMs ?? Math.min(250 * 2 ** retries, 2_000);
         const completeBy = this.now() + delay + this.limits.requestTimeoutMs;
-        if (completeBy > this.runDeadline)
+        if (completeBy > this.workDeadline)
           throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
         retries += 1;
         await new Promise<void>((resolve) => setTimeout(resolve, delay));
@@ -91,7 +101,7 @@ export class IdentityRpc {
         if (retries >= this.limits.maxRetriesPerOperation)
           throw new BackfillFailure(error.code, error.stage, false);
         const delay = Math.min(250 * 2 ** retries, MAX_RETRY_AFTER_MS);
-        if (this.now() + delay + this.limits.requestTimeoutMs > this.runDeadline)
+        if (this.now() + delay + this.limits.requestTimeoutMs > this.workDeadline)
           throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
         retries += 1;
         await new Promise<void>((resolve) => setTimeout(resolve, delay));
@@ -103,7 +113,7 @@ export class IdentityRpc {
     await this.beforeRequest?.();
     this.reserveAttempt();
     const requestStartedAt = this.now();
-    const deadline = Math.min(this.runDeadline, requestStartedAt + this.limits.requestTimeoutMs);
+    const deadline = Math.min(this.workDeadline, requestStartedAt + this.limits.requestTimeoutMs);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.max(0, deadline - this.now()));
     const requestId = this.nextId++;
@@ -128,12 +138,17 @@ export class IdentityRpc {
         throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
       }
       const envelope = validateJsonRpcEnvelope<T>(parsed, requestId);
-      if (envelope.error !== undefined) throw classifyJsonRpcError(envelope.error);
+      if (envelope.error !== undefined) throw classifyJsonRpcError(method, envelope.error);
       return envelope.result as T;
     } catch (error) {
-      if (error instanceof BackfillFailure || error instanceof RpcTransportFailure) throw error;
+      if (
+        error instanceof BackfillFailure ||
+        error instanceof RpcTransportFailure ||
+        error instanceof DeterministicContractCallFailure
+      )
+        throw error;
       if (controller.signal.aborted) {
-        if (this.now() >= this.runDeadline)
+        if (this.now() >= this.workDeadline)
           throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
         throw new RpcTransportFailure("RPC_TIMEOUT", true);
       }
@@ -165,13 +180,24 @@ function validateJsonRpcEnvelope<T>(value: unknown, requestId: number): JsonRpcE
   return value as JsonRpcEnvelope<T>;
 }
 
-function classifyJsonRpcError(error: unknown): BackfillFailure | RpcTransportFailure {
+function classifyJsonRpcError(
+  method: string,
+  error: unknown,
+): BackfillFailure | RpcTransportFailure | DeterministicContractCallFailure {
   const code =
     error && typeof error === "object" && typeof (error as { code?: unknown }).code === "number"
       ? (error as { code: number }).code
       : undefined;
   if (code !== undefined && Number.isSafeInteger(code) && transientJsonRpcCodes.has(code))
     return new RpcTransportFailure("RPC_RATE_LIMITED", true);
+  // JSON-RPC code 3 is the EIP-1474 execution-error class. Restrict this
+  // payload-free signal to eth_call: source adapters decide whether a specific
+  // call is launch-local; no other deterministic provider error is quarantined.
+  if (method === "eth_call" && code === 3) {
+    const data =
+      error && typeof error === "object" ? (error as { data?: unknown }).data : undefined;
+    return new DeterministicContractCallFailure(data === "0x" ? "zero_data" : "revert");
+  }
   return new BackfillFailure("RPC_JSONRPC_DETERMINISTIC", "rpc_jsonrpc");
 }
 

@@ -103,6 +103,63 @@ describe("identity-only bounded RPC", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it("preserves a sanitized deterministic eth_call revert for launch-local proof handling", async () => {
+    const secret = "https://provider.example/private-revert-data";
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 3,
+        maxRetriesPerOperation: 1,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(
+        response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            error: { code: 3, message: secret, data: "0x" },
+          }),
+        ),
+      ),
+    );
+
+    const failure = await rpc.request("eth_call").catch((error: unknown) => error);
+    expect(failure).toMatchObject({
+      name: "DeterministicContractCallFailure",
+      kind: "zero_data",
+    });
+    expect(JSON.stringify(failure)).not.toContain(secret);
+  });
+
+  it("keeps an execution error outside eth_call terminal", async () => {
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 3,
+        maxRetriesPerOperation: 1,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(
+        response(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            error: { code: 3, message: "provider details" },
+          }),
+        ),
+      ),
+    );
+
+    await expect(rpc.request("eth_getLogs")).rejects.toMatchObject({
+      code: "RPC_JSONRPC_DETERMINISTIC",
+      stage: "rpc_jsonrpc",
+    });
+  });
+
   it("contains a non-rate-limited HTTP failure behind the stable RPC request code", async () => {
     const rpc = new IdentityRpc(
       "https://provider.example",
@@ -185,5 +242,33 @@ describe("identity-only bounded RPC", () => {
     await expect(rpc.request("eth_chainId")).resolves.toBe("0x1");
     expect(fetchFn).toHaveBeenCalledTimes(2);
     expect(renew).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops work at the pre-reserved terminal persistence boundary", async () => {
+    let now = 0;
+    const fetchFn = vi.fn();
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 3,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 1_000,
+        requestTimeoutMs: 100,
+        maxResponseBytes: 1_000,
+      },
+      fetchFn,
+      () => now,
+      100,
+    );
+
+    expect(rpc.remainingRuntimeMs()).toBe(900);
+    expect(rpc.remainingTerminalPersistenceMs()).toBe(100);
+    now = 900;
+    await expect(rpc.request("eth_chainId")).rejects.toMatchObject({
+      code: "RUN_DEADLINE_EXCEEDED",
+      stage: "rpc_deadline",
+    });
+    expect(rpc.remainingTerminalPersistenceMs()).toBe(100);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });

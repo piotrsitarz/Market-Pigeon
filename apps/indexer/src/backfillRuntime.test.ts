@@ -43,6 +43,7 @@ import {
   runLogger,
   runBackfill,
   selectBlockWork,
+  TERMINAL_PERSISTENCE_RESERVE_MS,
   validateObservedRemainder,
 } from "./backfill.js";
 
@@ -60,13 +61,18 @@ function transactionPrisma<T extends object>(tx: T) {
   const transactionTx = { $executeRaw: vi.fn().mockResolvedValue(1), ...tx };
   return {
     ...tx,
-    $transaction: vi.fn(async (callback: (value: typeof transactionTx) => Promise<unknown>) =>
-      callback(transactionTx),
+    $transaction: vi.fn(
+      async (callback: (value: typeof transactionTx) => Promise<unknown>, _options?: unknown) =>
+        callback(transactionTx),
     ),
   };
 }
 
-const liveDeadline = { attempts: 0, remainingRuntimeMs: () => 10_000 };
+const liveDeadline = {
+  attempts: 0,
+  remainingRuntimeMs: () => 10_000,
+  remainingTerminalPersistenceMs: () => 5_000,
+};
 
 function rawLog(log: CompleteLog, overrides: Record<string, unknown> = {}) {
   return {
@@ -654,6 +660,77 @@ describe("MP-003A runtime persistence contracts", () => {
       }),
     );
     expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
+  });
+
+  it("reserves bounded terminal persistence after the work deadline and cleanup loss", async () => {
+    const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
+    const stream = {
+      id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
+      fromBlock: 10n,
+      toBlock: 10n,
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+      inProgressRemainderJson: null,
+    };
+    let workRemaining = 10_000;
+    const runCreate = vi.fn();
+    const runUpdate = vi.fn();
+    const prisma = transactionPrisma({
+      sourceDeployment: { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord()) },
+      abiFragmentSet: { upsert: vi.fn().mockResolvedValue(abiFragmentSetRecord()) },
+      processingIdentity: {
+        upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+          id: "identity-id",
+          ...create,
+        })),
+      },
+      ingestionRun: { create: runCreate, update: runUpdate },
+      checkpointStream: { upsert: vi.fn().mockResolvedValue(stream) },
+      $queryRaw: vi.fn().mockResolvedValue([stream]),
+    });
+
+    await expect(
+      runBackfill(args, {
+        prisma,
+        rpc: {
+          attempts: 0,
+          remainingRuntimeMs: () => workRemaining,
+          remainingTerminalPersistenceMs: () => TERMINAL_PERSISTENCE_RESERVE_MS,
+          setBeforeRequest: vi.fn(),
+        },
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+          getBlock: vi.fn().mockImplementation(() => {
+            workRemaining = 0;
+            throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
+          }),
+        },
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "rpc_deadline" });
+
+    expect(runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "failed", terminalCode: "RUN_DEADLINE_EXCEEDED" }),
+      }),
+    );
+    expect(prisma.$transaction.mock.calls.at(-1)?.[1]).toEqual({
+      maxWait: TERMINAL_PERSISTENCE_RESERVE_MS,
+      timeout: TERMINAL_PERSISTENCE_RESERVE_MS,
+    });
   });
 
   it("accepts exact replayed immutable raw evidence and rejects every material mismatch", async () => {
@@ -1305,6 +1382,13 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("persists a partial block cursor atomically before the contiguous block checkpoint", async () => {
+    const cursorLog = {
+      ...eventLog,
+      blockHash: `0x${"a".repeat(64)}` as `0x${string}`,
+      logIndex: 2,
+    };
+    const remainderLog = { ...cursorLog, logIndex: 3 };
+    const remainderJson = observedRemainder(cursorLog, [remainderLog]);
     const checkpoint = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
@@ -1340,7 +1424,7 @@ describe("MP-003A runtime persistence contracts", () => {
         },
         completeBlock: false,
         nextLogIndex: 2,
-        nextRemainderJson: observedRemainder([{ ...eventLog, logIndex: 3 }]),
+        nextRemainderJson: remainderJson,
       } as never,
     );
     expect(state).toEqual({
@@ -1349,7 +1433,7 @@ describe("MP-003A runtime persistence contracts", () => {
       inProgressBlockNumber: 10n,
       inProgressBlockHash: `0x${"a".repeat(64)}`,
       inProgressLogIndex: 2,
-      inProgressRemainderJson: observedRemainder([{ ...eventLog, logIndex: 3 }]),
+      inProgressRemainderJson: remainderJson,
     });
     expect(checkpoint).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1507,7 +1591,7 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(snapshots).toEqual([10n, 10n]);
     expect(first).toEqual(second);
     expect(first[0]).toMatchObject({ kind: "verified", launch: { stateBlockNumber: 10n } });
-    expect(MP003A_PROCESSING.verificationPolicy).toBe("mp-003a-source-verification-log-block-2");
+    expect(MP003A_PROCESSING.verificationPolicy).toBe("mp-003a-source-verification-log-block-3");
   });
 
   it("quarantines only a launch-local missing-code adapter failure", async () => {
@@ -1555,6 +1639,9 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(MAX_BATCH_RUNTIME_MS).toBeLessThan(5 * 60_000);
     expect(MAX_ADMITTED_RUN_ATTEMPT_COST).toBeLessThanOrEqual(80);
     expect(MAX_ADMITTED_RUN_RUNTIME_MS).toBeLessThanOrEqual(5 * 60_000);
+    expect(MAX_ADMITTED_RUN_RUNTIME_MS + TERMINAL_PERSISTENCE_RESERVE_MS).toBeLessThanOrEqual(
+      5 * 60_000,
+    );
     expect(() =>
       assertBatchAdmission({
         attempts: 80 - MAX_BATCH_ATTEMPT_COST,
@@ -1593,24 +1680,29 @@ describe("MP-003A runtime persistence contracts", () => {
       transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
     }));
     const first = selectBlockWork(logs, null);
-    const persistedRemainder = observedRemainder(first.remainder);
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: first.nextCursor,
+    };
+    const persistedRemainder = observedRemainder(first.logs.at(-1)!, first.remainder);
     const contract = parseObservedRemainder(persistedRemainder);
 
     expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
     expect(first.remainder.map((log) => log.logIndex)).toEqual([3, 4]);
-    expect(() => validateObservedRemainder(logs, first.nextCursor, contract)).not.toThrow();
-    expect(() => validateObservedRemainder(logs.slice(0, 2), first.nextCursor, contract)).toThrow(
+    expect(() => validateObservedRemainder(logs, checkpoint, contract)).not.toThrow();
+    expect(() => validateObservedRemainder(logs.slice(0, 2), checkpoint, contract)).toThrow(
       "RPC_LOG_PROVENANCE_INCOMPLETE",
     );
     expect(() =>
       validateObservedRemainder(
         [...logs.slice(0, 3), { ...logs[3], data: "0x34" }],
-        first.nextCursor,
+        checkpoint,
         contract,
       ),
     ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
     expect(() =>
-      validateObservedRemainder([logs[0], logs[1], logs[3], logs[2]], first.nextCursor, contract),
+      validateObservedRemainder([logs[0], logs[1], logs[3], logs[2]], checkpoint, contract),
     ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
 
     const final = selectBlockWork(logs, first.nextCursor);
@@ -1618,17 +1710,81 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(final.logs.map((log) => log.logIndex)).toEqual([3, 4]);
   });
 
+  it("rejects a conflicting persisted cursor before processing its unchanged suffix", () => {
+    const logs = [1, 2, 3].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const first = selectBlockWork(logs, null);
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: first.nextCursor,
+    };
+    const contract = parseObservedRemainder(observedRemainder(first.logs.at(-1)!, first.remainder));
+    const processSuffix = vi.fn();
+
+    for (const changedCursor of [
+      { ...logs[1], transactionHash: `0x${"d".repeat(64)}` as `0x${string}` },
+      { ...logs[1], address: "0x2222222222222222222222222222222222222222" as `0x${string}` },
+      { ...logs[1], data: "0x34" as `0x${string}` },
+      { ...logs[1], topics: [`0x${"b".repeat(64)}`] as `0x${string}`[] },
+    ]) {
+      expect(() => {
+        validateObservedRemainder([logs[0]!, changedCursor, logs[2]!], checkpoint, contract);
+        processSuffix();
+      }).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+    }
+    expect(processSuffix).not.toHaveBeenCalled();
+  });
+
+  it("accepts byte-equivalent casing for a persisted cursor and observed suffix", () => {
+    const uppercaseHex = (value: `0x${string}`) =>
+      `0x${value.slice(2).toUpperCase()}` as `0x${string}`;
+    const logs = [1, 2, 3].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const first = selectBlockWork(logs, null);
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: first.nextCursor,
+    };
+    const contract = parseObservedRemainder(observedRemainder(first.logs.at(-1)!, first.remainder));
+    const replay = validateLogProvenance(
+      logs.map((log) => ({
+        ...log,
+        data: uppercaseHex(log.data),
+        topics: log.topics.map(uppercaseHex),
+        blockHash: uppercaseHex(log.blockHash),
+        transactionHash: uppercaseHex(log.transactionHash),
+      })),
+      10n,
+      10n,
+    );
+
+    expect(() => validateObservedRemainder(replay, checkpoint, contract)).not.toThrow();
+  });
+
   it("retries a transient shorter observed-remainder response once and then resumes exact replay", async () => {
     const logs = [1, 2, 3].map((logIndex) => ({ ...eventLog, logIndex }));
     const first = selectBlockWork(logs, null);
-    const contract = parseObservedRemainder(observedRemainder(first.remainder));
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: first.nextCursor,
+    };
+    const contract = parseObservedRemainder(observedRemainder(first.logs.at(-1)!, first.remainder));
     const { rpc, request } = provenanceRpc([
       logs.slice(0, 2).map((log) => rawLog(log)),
       logs.map((log) => rawLog(log)),
     ]);
     await expect(
       fetchValidatedLogs(rpc, 10n, 10n, (candidate) =>
-        validateObservedRemainder(candidate, first.nextCursor, contract),
+        validateObservedRemainder(candidate, checkpoint, contract),
       ),
     ).resolves.toEqual(logs);
     expect(request).toHaveBeenCalledTimes(2);

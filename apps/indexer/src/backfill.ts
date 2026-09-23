@@ -31,7 +31,7 @@ export const MP003A_PROCESSING = {
   adapterVersion: "mp-003a-1",
   abiVersion: "pons-v2-minimal-mp-002a-1",
   // Every launch is verified against its own immutable canonical event block.
-  verificationPolicy: "mp-003a-source-verification-log-block-2",
+  verificationPolicy: "mp-003a-source-verification-log-block-3",
   finalityPolicy: robinhoodChainIngestionConfirmationPolicy.version,
   normalizationVersion: "pons-v2-launch-1",
   derivationSchema: "launch-fact-1",
@@ -39,6 +39,7 @@ export const MP003A_PROCESSING = {
 
 const LEASE_SAFETY_MARGIN_MS = 5_000;
 const COMMIT_SAFETY_MARGIN_MS = 1_000;
+export const TERMINAL_PERSISTENCE_RESERVE_MS = 5_000;
 const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
 const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
 const PROVENANCE_FETCH_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
@@ -76,7 +77,10 @@ export const MAX_ADMITTED_RUN_RUNTIME_MS =
 if (MAX_ADMITTED_RUN_ATTEMPT_COST > MP003A_LIMIT_DEFAULTS.maxAttempts) {
   throw new Error("MP-003A attempt model exceeds its configured total budget");
 }
-if (MAX_ADMITTED_RUN_RUNTIME_MS > MP003A_LIMIT_DEFAULTS.maxRuntimeMs)
+if (
+  MAX_ADMITTED_RUN_RUNTIME_MS + TERMINAL_PERSISTENCE_RESERVE_MS >
+  MP003A_LIMIT_DEFAULTS.maxRuntimeMs
+)
   throw new Error("MP-003A runtime model exceeds its configured total budget");
 type RuntimeDeps = {
   prisma: typeof import("@market-pigeon/db").prisma;
@@ -119,12 +123,19 @@ type BlockWork = {
   remainder: CompleteLog[];
 };
 
-type ObservedRemainder = Array<{
+type RawEvidenceSnapshot = {
   blockHash: string;
   transactionHash: string;
   logIndex: number;
   contentHash: string;
-}>;
+};
+
+type ObservedRemainder = RawEvidenceSnapshot[];
+
+type PartialBlockContract = {
+  cursor: RawEvidenceSnapshot;
+  remainder: ObservedRemainder;
+};
 
 const blockHashPattern = /^0x[0-9a-f]{64}$/;
 const fingerprintPattern = /^[0-9a-f]{64}$/;
@@ -150,6 +161,13 @@ function persistenceTimeoutMs(rpc: IdentityRpc): number {
   if (remaining <= COMMIT_SAFETY_MARGIN_MS)
     throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "persistence_deadline");
   return remaining - COMMIT_SAFETY_MARGIN_MS;
+}
+
+function terminalPersistenceTimeoutMs(rpc: IdentityRpc): number {
+  const remaining = rpc.remainingTerminalPersistenceMs();
+  if (remaining <= 0)
+    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "terminal_persistence_deadline");
+  return remaining;
 }
 
 function safeLog(event: Record<string, unknown>): void {
@@ -179,10 +197,13 @@ export function runLogger(
 async function setTransactionStatementTimeout(
   tx: { $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => Promise<unknown> },
   rpc: IdentityRpc,
+  phase: "work" | "terminal" = "work",
 ): Promise<void> {
   // SET LOCAL is released automatically when this transaction ends, so no
   // statement-timeout setting can leak into Prisma's pooled connections.
-  await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(persistenceTimeoutMs(rpc))}, true)`;
+  const timeoutMs =
+    phase === "terminal" ? terminalPersistenceTimeoutMs(rpc) : persistenceTimeoutMs(rpc);
+  await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`;
 }
 
 function rpcUrlFromEnv(env: NodeJS.ProcessEnv): string {
@@ -410,51 +431,66 @@ function logContentHash(log: CompleteLog): string {
   });
 }
 
-export function observedRemainder(logs: CompleteLog[]): string {
-  const value: ObservedRemainder = logs.map((log) => ({
+function rawEvidenceSnapshot(log: CompleteLog): RawEvidenceSnapshot {
+  return {
     blockHash: log.blockHash,
     transactionHash: log.transactionHash,
     logIndex: log.logIndex,
     contentHash: logContentHash(log),
-  }));
+  };
+}
+
+export function observedRemainder(cursor: CompleteLog, logs: CompleteLog[]): string {
+  const value: PartialBlockContract = {
+    cursor: rawEvidenceSnapshot(cursor),
+    remainder: logs.map(rawEvidenceSnapshot),
+  };
   const json = JSON.stringify(value);
   if (Buffer.byteLength(json) > MP003A_LIMIT_DEFAULTS.maxInProgressRemainderBytes)
     throw new BackfillFailure("RPC_RESPONSE_TOO_LARGE", "observed_remainder");
   return json;
 }
 
-export function parseObservedRemainder(value: string | null): ObservedRemainder {
-  if (value === null) return [];
+function isRawEvidenceSnapshot(value: unknown): value is RawEvidenceSnapshot {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    typeof (value as { blockHash?: unknown }).blockHash === "string" &&
+    blockHashPattern.test((value as { blockHash: string }).blockHash) &&
+    typeof (value as { transactionHash?: unknown }).transactionHash === "string" &&
+    blockHashPattern.test((value as { transactionHash: string }).transactionHash) &&
+    Number.isSafeInteger((value as { logIndex?: unknown }).logIndex) &&
+    (value as { logIndex: number }).logIndex >= 0 &&
+    typeof (value as { contentHash?: unknown }).contentHash === "string" &&
+    fingerprintPattern.test((value as { contentHash: string }).contentHash)
+  );
+}
+
+export function parseObservedRemainder(value: string | null): PartialBlockContract | null {
+  if (value === null) return null;
   if (Buffer.byteLength(value) > MP003A_LIMIT_DEFAULTS.maxInProgressRemainderBytes)
     throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "observed_remainder");
   try {
     const parsed: unknown = JSON.parse(value);
     if (
-      !Array.isArray(parsed) ||
-      parsed.length > MP003A_LIMIT_DEFAULTS.maxLogs ||
-      !parsed.every(
-        (entry) =>
-          entry &&
-          typeof entry === "object" &&
-          typeof (entry as { blockHash?: unknown }).blockHash === "string" &&
-          blockHashPattern.test((entry as { blockHash: string }).blockHash) &&
-          typeof (entry as { transactionHash?: unknown }).transactionHash === "string" &&
-          blockHashPattern.test((entry as { transactionHash: string }).transactionHash) &&
-          Number.isSafeInteger((entry as { logIndex?: unknown }).logIndex) &&
-          (entry as { logIndex: number }).logIndex >= 0 &&
-          typeof (entry as { contentHash?: unknown }).contentHash === "string" &&
-          fingerprintPattern.test((entry as { contentHash: string }).contentHash),
-      )
+      !parsed ||
+      typeof parsed !== "object" ||
+      Array.isArray(parsed) ||
+      !isRawEvidenceSnapshot((parsed as { cursor?: unknown }).cursor) ||
+      !Array.isArray((parsed as { remainder?: unknown }).remainder) ||
+      (parsed as { remainder: unknown[] }).remainder.length === 0 ||
+      (parsed as { remainder: unknown[] }).remainder.length > MP003A_LIMIT_DEFAULTS.maxLogs ||
+      !(parsed as { remainder: unknown[] }).remainder.every(isRawEvidenceSnapshot)
     )
       throw new Error();
-    const remainder = parsed as ObservedRemainder;
+    const contract = parsed as PartialBlockContract;
     if (
-      remainder.some(
-        (entry, index) => index > 0 && remainder[index - 1]!.logIndex >= entry.logIndex,
+      contract.remainder.some(
+        (entry, index) => index > 0 && contract.remainder[index - 1]!.logIndex >= entry.logIndex,
       )
     )
       throw new Error();
-    return remainder;
+    return contract;
   } catch {
     throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "observed_remainder");
   }
@@ -462,14 +498,36 @@ export function parseObservedRemainder(value: string | null): ObservedRemainder 
 
 export function validateObservedRemainder(
   logs: CompleteLog[],
-  cursor: number | null,
-  contract: ObservedRemainder,
+  checkpoint: Pick<
+    CheckpointState,
+    "inProgressBlockNumber" | "inProgressBlockHash" | "inProgressLogIndex"
+  >,
+  contract: PartialBlockContract | null,
 ): void {
-  if (contract.length === 0) return;
-  const remaining = logs.filter((log) => cursor === null || log.logIndex > cursor);
+  if (contract === null) return;
   if (
-    contract.length > remaining.length ||
-    !contract.every((expected, index) => {
+    checkpoint.inProgressBlockNumber === null ||
+    checkpoint.inProgressBlockHash === null ||
+    checkpoint.inProgressLogIndex === null
+  )
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+  const cursorLogIndex = checkpoint.inProgressLogIndex;
+  const cursor = logs.find((log) => log.logIndex === cursorLogIndex);
+  if (
+    !cursor ||
+    cursor.blockNumber !== checkpoint.inProgressBlockNumber ||
+    cursor.blockHash !== checkpoint.inProgressBlockHash ||
+    cursor.blockHash !== contract.cursor.blockHash ||
+    cursor.transactionHash !== contract.cursor.transactionHash ||
+    cursor.logIndex !== contract.cursor.logIndex ||
+    logContentHash(cursor) !== contract.cursor.contentHash
+  ) {
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_cursor", true);
+  }
+  const remaining = logs.filter((log) => log.logIndex > cursorLogIndex);
+  if (
+    contract.remainder.length > remaining.length ||
+    !contract.remainder.every((expected, index) => {
       const actual = remaining[index];
       return (
         actual?.blockHash === expected.blockHash &&
@@ -485,7 +543,8 @@ export function validateObservedRemainder(
 
 /**
  * Selects one transaction-sized prefix of a single block. A committed cursor is
- * an immutable log index from that block, so retries resume strictly after it.
+ * an immutable raw-evidence snapshot from that block, so retries resume
+ * strictly after its validated log index.
  */
 export function selectBlockWork(logs: CompleteLog[], cursor: number | null): BlockWork {
   const ordered = [...logs].sort((left, right) => left.logIndex - right.logIndex);
@@ -1055,13 +1114,20 @@ export async function commitBatch(
             inProgressLogIndex: input.nextLogIndex ?? null,
             inProgressRemainderJson: input.nextRemainderJson ?? null,
           };
-      if (
-        !completeBlock &&
-        (next.inProgressLogIndex === null ||
-          next.inProgressRemainderJson === null ||
-          parseObservedRemainder(next.inProgressRemainderJson).length === 0)
-      )
-        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+      if (!completeBlock) {
+        const contract =
+          next.inProgressRemainderJson === null
+            ? null
+            : parseObservedRemainder(next.inProgressRemainderJson);
+        if (
+          next.inProgressBlockHash === null ||
+          next.inProgressLogIndex === null ||
+          contract === null ||
+          contract.cursor.blockHash !== next.inProgressBlockHash ||
+          contract.cursor.logIndex !== next.inProgressLogIndex
+        )
+          throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+      }
       const advanced = await tx.checkpointStream.updateMany({
         where: {
           id: input.streamId,
@@ -1172,10 +1238,10 @@ async function createRun(deps: RuntimeDeps, args: BackfillArgs, runId: string): 
 }
 
 async function failRun(deps: RuntimeDeps, runId: string, failure: BackfillFailure): Promise<void> {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  const transactionTimeoutMs = terminalPersistenceTimeoutMs(deps.rpc);
   await deps.prisma.$transaction(
     async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
+      await setTransactionStatementTimeout(tx, deps.rpc, "terminal");
       await tx.ingestionRun.update({
         where: { id: runId },
         data: {
@@ -1474,7 +1540,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         throw new BackfillFailure("CANONICALITY_MISMATCH", "in_progress_canonicality");
       const observedContract = parseObservedRemainder(checkpoint.inProgressRemainderJson);
       const logs = await fetchValidatedLogs(deps.rpc, next, end, (candidate) =>
-        validateObservedRemainder(candidate, checkpoint.inProgressLogIndex, observedContract),
+        validateObservedRemainder(candidate, checkpoint, observedContract),
       );
       const canonicalHeaders = await canonicalHeadersForLogs(
         deps.client,
@@ -1509,7 +1575,9 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         checkpoint,
         completeBlock: work.complete,
         nextLogIndex: work.nextCursor,
-        nextRemainderJson: work.complete ? null : observedRemainder(work.remainder),
+        nextRemainderJson: work.complete
+          ? null
+          : observedRemainder(work.logs.at(-1)!, work.remainder),
       });
       log({
         event: "checkpoint_commit",
@@ -1614,7 +1682,13 @@ export async function main(): Promise<void> {
   let rpc: IdentityRpc;
   try {
     args = parseBackfillArgs(process.argv.slice(2));
-    rpc = new IdentityRpc(rpcUrlFromEnv(process.env), MP003A_LIMIT_DEFAULTS);
+    rpc = new IdentityRpc(
+      rpcUrlFromEnv(process.env),
+      MP003A_LIMIT_DEFAULTS,
+      undefined,
+      undefined,
+      TERMINAL_PERSISTENCE_RESERVE_MS,
+    );
   } catch (error) {
     const failure =
       error instanceof BackfillFailure ? error : new BackfillFailure("CONFIG_INVALID", "startup");

@@ -24,6 +24,7 @@ import {
   requiredAddress,
   type PonsV2LaunchLog,
 } from "./ponsV2.js";
+import { DeterministicContractCallFailure } from "../client.js";
 
 // Live factory log at block 0x403e372, transaction
 // 0x404f86c1628162b3e7a491c84ce945e5c3d429f5a4da48940a2a71636c6fa4c7.
@@ -296,6 +297,25 @@ describe("Pons V2 verification", () => {
     mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
       if (functionName === "getLaunchedToken") return factoryState;
       if (functionName === "token") return Promise.reject(reverted);
+      if (functionName === "pairToken") return zeroAddress;
+      return [1n, 2n];
+    });
+
+    await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+      code: "CONTRACT_STATE_MISMATCH",
+      stage: "curve_state",
+    });
+  });
+
+  it("converts a sanitized identity-RPC eth_call revert into quarantinable proof failure", async () => {
+    const { mock, client } = mockClient();
+    const wrapped = Object.assign(new Error("viem wrapper"), {
+      name: "ContractFunctionExecutionError",
+      cause: new DeterministicContractCallFailure("zero_data"),
+    });
+    mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+      if (functionName === "getLaunchedToken") return factoryState;
+      if (functionName === "token") return Promise.reject(wrapped);
       if (functionName === "pairToken") return zeroAddress;
       return [1n, 2n];
     });
