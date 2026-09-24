@@ -47,21 +47,29 @@ export const TERMINAL_PERSISTENCE_RESERVE_MS = 5_000;
 const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
 const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
 const PROVENANCE_FETCH_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
-// Chain ID, confirmed head, archive canonical header, and archive factory code.
-const PREFLIGHT_DIRECT_RPC_OPERATIONS = 4;
+// A raw canonical header is independently retryable for malformed provenance;
+// each nested IdentityRpc request remains independently bounded.
+const CANONICAL_HEADER_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
+const CANONICAL_HEADER_RETRY_DELAYS = 3;
+// Chain ID, confirmed head, and archive factory code. The archive canonical
+// header uses CANONICAL_HEADER_ATTEMPT_COST separately.
+const PREFLIGHT_DIRECT_RPC_OPERATIONS = 3;
 const PREFLIGHT_ATTEMPT_COST =
   PREFLIGHT_DIRECT_RPC_OPERATIONS * RPC_ATTEMPTS_PER_OPERATION +
+  CANONICAL_HEADER_ATTEMPT_COST +
   PROVENANCE_FETCH_ATTEMPT_COST +
   RPC_OPERATIONS_PER_LAUNCH_VERIFICATION * RPC_ATTEMPTS_PER_OPERATION;
-const RESUME_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION;
+const RESUME_ATTEMPT_COST = CANONICAL_HEADER_ATTEMPT_COST;
 export const MAX_BATCH_ATTEMPT_COST =
-  2 * RPC_ATTEMPTS_PER_OPERATION +
+  2 * CANONICAL_HEADER_ATTEMPT_COST +
   PROVENANCE_FETCH_ATTEMPT_COST +
   MP003A_LIMIT_DEFAULTS.maxLogsPerCommit *
     RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
     RPC_ATTEMPTS_PER_OPERATION;
 const MAX_BATCH_RETRY_DELAYS =
-  3 + MP003A_LIMIT_DEFAULTS.maxLogsPerCommit * RPC_OPERATIONS_PER_LAUNCH_VERIFICATION + 2;
+  3 +
+  MP003A_LIMIT_DEFAULTS.maxLogsPerCommit * RPC_OPERATIONS_PER_LAUNCH_VERIFICATION +
+  2 * CANONICAL_HEADER_RETRY_DELAYS;
 export const MAX_BATCH_RUNTIME_MS =
   MAX_BATCH_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
   MAX_BATCH_RETRY_DELAYS * MAX_RETRY_AFTER_MS +
@@ -71,10 +79,14 @@ export const MAX_ADMITTED_RUN_ATTEMPT_COST =
   PREFLIGHT_ATTEMPT_COST + RESUME_ATTEMPT_COST + MAX_BATCH_ATTEMPT_COST;
 const PREFLIGHT_RUNTIME_MS =
   PREFLIGHT_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
-  (PREFLIGHT_DIRECT_RPC_OPERATIONS + 3 + RPC_OPERATIONS_PER_LAUNCH_VERIFICATION) *
+  (PREFLIGHT_DIRECT_RPC_OPERATIONS +
+    CANONICAL_HEADER_RETRY_DELAYS +
+    3 +
+    RPC_OPERATIONS_PER_LAUNCH_VERIFICATION) *
     MAX_RETRY_AFTER_MS;
 const RESUME_RUNTIME_MS =
-  RESUME_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs + MAX_RETRY_AFTER_MS;
+  RESUME_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
+  CANONICAL_HEADER_RETRY_DELAYS * MAX_RETRY_AFTER_MS;
 export const MAX_ADMITTED_RUN_RUNTIME_MS =
   PREFLIGHT_RUNTIME_MS + RESUME_RUNTIME_MS + MAX_BATCH_RUNTIME_MS;
 
@@ -461,10 +473,17 @@ function rawEvidenceSnapshot(log: CompleteLog): RawEvidenceSnapshot {
   };
 }
 
+function canonicalLogOrder(logs: readonly CompleteLog[]): CompleteLog[] {
+  const ordered = [...logs].sort((left, right) => left.logIndex - right.logIndex);
+  if (ordered.some((log, index) => index > 0 && ordered[index - 1]?.logIndex === log.logIndex))
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_index", true);
+  return ordered;
+}
+
 export function observedRemainder(cursor: CompleteLog, logs: CompleteLog[]): string {
   const value: PartialBlockContract = {
     cursor: rawEvidenceSnapshot(cursor),
-    remainder: logs.map(rawEvidenceSnapshot),
+    remainder: canonicalLogOrder(logs).map(rawEvidenceSnapshot),
   };
   const json = JSON.stringify(value);
   if (Buffer.byteLength(json) > MP003A_LIMIT_DEFAULTS.maxInProgressRemainderBytes)
@@ -534,7 +553,8 @@ export function validateObservedRemainder(
   )
     throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
   const cursorLogIndex = checkpoint.inProgressLogIndex;
-  const cursor = logs.find((log) => log.logIndex === cursorLogIndex);
+  const ordered = canonicalLogOrder(logs);
+  const cursor = ordered.find((log) => log.logIndex === cursorLogIndex);
   if (
     !cursor ||
     cursor.blockNumber !== checkpoint.inProgressBlockNumber ||
@@ -546,7 +566,7 @@ export function validateObservedRemainder(
   ) {
     throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_cursor", true);
   }
-  const remaining = logs.filter((log) => log.logIndex > cursorLogIndex);
+  const remaining = ordered.filter((log) => log.logIndex > cursorLogIndex);
   if (
     contract.remainder.length !== remaining.length ||
     !contract.remainder.every((expected, index) => {
@@ -597,7 +617,7 @@ export function validateCommittedPrefix(
   }
 
   const returnedByLogIndex = new Map<number, CompleteLog>();
-  for (const log of logs) {
+  for (const log of canonicalLogOrder(logs)) {
     if (log.logIndex > cursorLogIndex) continue;
     if (returnedByLogIndex.has(log.logIndex))
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_prefix", true);
@@ -659,9 +679,7 @@ async function readCommittedPrefix(
  * strictly after its validated log index.
  */
 export function selectBlockWork(logs: CompleteLog[], cursor: number | null): BlockWork {
-  const ordered = [...logs].sort((left, right) => left.logIndex - right.logIndex);
-  if (ordered.some((log, index) => index > 0 && ordered[index - 1]?.logIndex === log.logIndex))
-    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_index", true);
+  const ordered = canonicalLogOrder(logs);
   if (cursor !== null && !ordered.some((log) => log.logIndex === cursor))
     throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "in_progress_cursor", true);
   const remaining = cursor === null ? ordered : ordered.filter((log) => log.logIndex > cursor);
@@ -693,39 +711,45 @@ async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: stri
 }
 
 export async function assertCanonical(
-  rpc: Pick<IdentityRpc, "request">,
+  rpc: Pick<IdentityRpc, "request" | "retryProvenanceOperation">,
   blockNumber: bigint,
   expectedHash?: string,
 ): Promise<string> {
-  const raw = await rpc.request<unknown>("eth_getBlockByNumber", [toHex(blockNumber), false]);
-  const block =
-    raw && typeof raw === "object" && !Array.isArray(raw)
-      ? (raw as Record<string, unknown>)
-      : undefined;
-  const returnedNumber = block && jsonRpcQuantity(block.number);
-  const hash =
-    block && typeof block.hash === "string" && canonicalBlockHashPattern.test(block.hash)
-      ? block.hash.toLowerCase()
-      : undefined;
   const normalizedExpectedHash =
     expectedHash === undefined
       ? undefined
       : canonicalBlockHashPattern.test(expectedHash)
         ? expectedHash.toLowerCase()
         : undefined;
-  if (
-    returnedNumber === undefined ||
-    returnedNumber > MAX_PERSISTED_BLOCK_NUMBER ||
-    returnedNumber !== blockNumber ||
-    !hash ||
-    (expectedHash !== undefined && (!normalizedExpectedHash || hash !== normalizedExpectedHash))
-  )
-    throw new BackfillFailure("CANONICALITY_MISMATCH", "canonicality");
-  return hash;
+  if (expectedHash !== undefined && !normalizedExpectedHash)
+    throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "canonicality");
+  return rpc.retryProvenanceOperation(async () => {
+    const raw = await rpc.request<unknown>("eth_getBlockByNumber", [toHex(blockNumber), false]);
+    const block =
+      raw && typeof raw === "object" && !Array.isArray(raw)
+        ? (raw as Record<string, unknown>)
+        : undefined;
+    const returnedNumber = block && jsonRpcQuantity(block.number);
+    const hash =
+      block && typeof block.hash === "string" && canonicalBlockHashPattern.test(block.hash)
+        ? block.hash.toLowerCase()
+        : undefined;
+    if (
+      returnedNumber === undefined ||
+      returnedNumber > MAX_PERSISTED_BLOCK_NUMBER ||
+      returnedNumber !== blockNumber ||
+      !hash
+    ) {
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "canonical_header", true);
+    }
+    if (normalizedExpectedHash !== undefined && hash !== normalizedExpectedHash)
+      throw new BackfillFailure("CANONICALITY_MISMATCH", "canonicality");
+    return hash;
+  });
 }
 
 export async function canonicalHeadersForLogs(
-  rpc: Pick<IdentityRpc, "request">,
+  rpc: Pick<IdentityRpc, "request" | "retryProvenanceOperation">,
   logs: CompleteLog[],
   endBlock: bigint,
   endBlockHash: string,
@@ -734,7 +758,7 @@ export async function canonicalHeadersForLogs(
   // every iteration, so a later matching log cannot overwrite an earlier
   // conflicting provider provenance value.
   if (!canonicalBlockHashPattern.test(endBlockHash))
-    throw new BackfillFailure("CANONICALITY_MISMATCH", "canonicality");
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "canonical_header", true);
   const headers = new Map<bigint, string>([[endBlock, endBlockHash.toLowerCase()]]);
   for (const log of logs) {
     let canonicalHash = headers.get(log.blockNumber);
@@ -1729,9 +1753,15 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       const initialEndHash = await assertCanonical(deps.rpc, end);
       if (
         checkpoint.inProgressBlockHash !== null &&
-        checkpoint.inProgressBlockHash.toLowerCase() !== initialEndHash.toLowerCase()
+        (!canonicalBlockHashPattern.test(checkpoint.inProgressBlockHash) ||
+          checkpoint.inProgressBlockHash.toLowerCase() !== initialEndHash.toLowerCase())
       )
-        throw new BackfillFailure("CANONICALITY_MISMATCH", "in_progress_canonicality");
+        throw new BackfillFailure(
+          canonicalBlockHashPattern.test(checkpoint.inProgressBlockHash ?? "")
+            ? "CANONICALITY_MISMATCH"
+            : "CHECKPOINT_STREAM_MISMATCH",
+          "in_progress_canonicality",
+        );
       const observedContract = parseObservedRemainder(checkpoint.inProgressRemainderJson);
       const logs = await fetchValidatedLogs(deps.rpc, next, end, async (candidate) => {
         if (observedContract !== null) {

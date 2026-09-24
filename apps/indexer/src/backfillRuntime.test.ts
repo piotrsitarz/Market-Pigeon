@@ -80,6 +80,7 @@ const liveDeadline = {
   attempts: 0,
   remainingRuntimeMs: () => 10_000,
   remainingTerminalPersistenceMs: () => 5_000,
+  retryProvenanceOperation: async <T>(operation: () => Promise<T>): Promise<T> => operation(),
 };
 
 function rawLog(log: CompleteLog, overrides: Record<string, unknown> = {}) {
@@ -252,36 +253,38 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("rejects a canonical header returned for a different requested block height", async () => {
+    const { rpc } = provenanceRpc([
+      { number: "0xb", hash: `0x${"a".repeat(64)}` },
+      { number: "0xb", hash: `0x${"a".repeat(64)}` },
+    ]);
+    await expect(assertCanonical(rpc, 10n, `0x${"a".repeat(64)}`)).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "canonical_header",
+      retryable: false,
+    });
+  });
+
+  it("keeps a valid conflicting canonical header distinct from malformed provenance", async () => {
     await expect(
       assertCanonical(
-        {
-          request: vi.fn().mockResolvedValue({
-            number: "0xb",
-            hash: `0x${"a".repeat(64)}`,
-          }),
-        } as never,
+        provenanceRpc([{ number: "0xa", hash: `0x${"b".repeat(64)}` }]).rpc,
         10n,
         `0x${"a".repeat(64)}`,
       ),
-    ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+    ).rejects.toMatchObject({
+      code: "CANONICALITY_MISMATCH",
+      stage: "canonicality",
+    });
   });
 
   it("accepts only an exact 32-byte hexadecimal canonical header hash", async () => {
     const validHash = `0x${"a".repeat(64)}`;
     await expect(
-      assertCanonical(
-        { request: vi.fn().mockResolvedValue({ number: "0xa", hash: validHash }) } as never,
-        10n,
-      ),
+      assertCanonical(provenanceRpc([{ number: "0xa", hash: validHash }]).rpc, 10n),
     ).resolves.toBe(validHash);
     await expect(
       assertCanonical(
-        {
-          request: vi.fn().mockResolvedValue({
-            number: "0xa",
-            hash: `0x${validHash.slice(2).toUpperCase()}`,
-          }),
-        } as never,
+        provenanceRpc([{ number: "0xa", hash: `0x${validHash.slice(2).toUpperCase()}` }]).rpc,
         10n,
       ),
     ).resolves.toBe(validHash);
@@ -294,10 +297,16 @@ describe("MP-003A runtime persistence contracts", () => {
     ]) {
       await expect(
         assertCanonical(
-          { request: vi.fn().mockResolvedValue({ number: "0xa", hash }) } as never,
+          provenanceRpc([
+            { number: "0xa", hash },
+            { number: "0xa", hash },
+          ]).rpc,
           10n,
         ),
-      ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+      ).rejects.toMatchObject({
+        code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+        stage: "canonical_header",
+      });
     }
   });
 
@@ -305,7 +314,7 @@ describe("MP-003A runtime persistence contracts", () => {
     const canonicalHash = eventLog.blockHash;
     await expect(
       canonicalHeadersForLogs(
-        { request: vi.fn().mockResolvedValue({ number: "0xa", hash: canonicalHash }) } as never,
+        provenanceRpc([{ number: "0xa", hash: canonicalHash }]).rpc,
         [
           { ...eventLog, logIndex: 1, blockHash: `0x${"d".repeat(64)}` as `0x${string}` },
           { ...eventLog, logIndex: 2, blockHash: canonicalHash },
@@ -320,25 +329,40 @@ describe("MP-003A runtime persistence contracts", () => {
     const validHash = `0x${"a".repeat(64)}`;
     await expect(
       assertCanonical(
-        {
-          request: vi.fn().mockResolvedValue({
-            number: "0xa",
-            hash: validHash,
-            timestamp: "not-a-quantity",
-          }),
-        } as never,
+        provenanceRpc([{ number: "0xa", hash: validHash, timestamp: "not-a-quantity" }]).rpc,
         10n,
       ),
     ).resolves.toBe(validHash);
 
+    for (const raw of [null, {}, { number: "0xa" }]) {
+      await expect(assertCanonical(provenanceRpc([raw, raw]).rpc, 10n)).rejects.toMatchObject({
+        code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+        stage: "canonical_header",
+        retryable: false,
+      });
+    }
+
     for (const number of ["0xzz", "10", "0x", "0x8000000000000000"]) {
       await expect(
         assertCanonical(
-          { request: vi.fn().mockResolvedValue({ number, hash: validHash }) } as never,
+          provenanceRpc([
+            { number, hash: validHash },
+            { number, hash: validHash },
+          ]).rpc,
           10n,
         ),
-      ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH", stage: "canonicality" });
+      ).rejects.toMatchObject({
+        code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+        stage: "canonical_header",
+      });
     }
+
+    const { rpc, request } = provenanceRpc([
+      { number: "0xzz", hash: validHash },
+      { number: "0xa", hash: validHash },
+    ]);
+    await expect(assertCanonical(rpc, 10n)).resolves.toBe(validHash);
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it("rejects a reviewed anchor whose log hash differs from reviewed canonical evidence", () => {
@@ -814,9 +838,10 @@ describe("MP-003A runtime persistence contracts", () => {
         rpc: {
           ...liveDeadline,
           setBeforeRequest: vi.fn(),
-          request: vi
-            .fn()
-            .mockRejectedValue(new BackfillFailure("CANONICALITY_MISMATCH", "canonicality")),
+          request: vi.fn().mockResolvedValue({
+            number: `0x${ponsV2Deployment.knownLaunch.blockNumber.toString(16)}`,
+            hash: `0x${"d".repeat(64)}`,
+          }),
         },
         client: {
           getChainId: vi.fn().mockResolvedValue(4663),
@@ -832,6 +857,84 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(runUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: "failed", terminalCode: "CHECKPOINT_CLAIM_LOST" }),
+      }),
+    );
+    expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
+  });
+
+  it("releases, rather than blocks, a stream after malformed canonical-header provenance", async () => {
+    const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
+    const stream = {
+      id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
+      fromBlock: 10n,
+      toBlock: 10n,
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+      inProgressRemainderJson: null,
+    };
+    const runCreate = vi.fn();
+    const runUpdate = vi.fn();
+    const release = vi.fn().mockResolvedValue({ count: 1 });
+    const execute = vi.fn().mockResolvedValue(1);
+    const prisma = transactionPrisma({
+      $executeRaw: execute,
+      sourceDeployment: { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord()) },
+      abiFragmentSet: { upsert: vi.fn().mockResolvedValue(abiFragmentSetRecord()) },
+      processingIdentity: {
+        upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+          id: "identity-id",
+          ...create,
+        })),
+      },
+      ingestionRun: { create: runCreate, update: runUpdate },
+      checkpointStream: { upsert: vi.fn().mockResolvedValue(stream), updateMany: release },
+      $queryRaw: vi.fn().mockResolvedValue([stream]),
+    });
+
+    await expect(
+      runBackfill(args, {
+        prisma,
+        rpc: {
+          ...liveDeadline,
+          setBeforeRequest: vi.fn(),
+          request: vi.fn().mockResolvedValue({ number: "0xzz", hash: eventLog.blockHash }),
+        },
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+        },
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "canonical_header",
+    });
+
+    expect(release).toHaveBeenCalledWith({
+      where: { id: "stream-id", writerRunId: expect.any(String), status: "active" },
+      data: { writerRunId: null, leaseExpiresAt: null },
+    });
+    expect(
+      execute.mock.calls.some(([strings]) => strings.join("").includes("status = 'blocked'")),
+    ).toBe(false);
+    expect(runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: "failed",
+          terminalCode: "RPC_LOG_PROVENANCE_INCOMPLETE",
+        }),
       }),
     );
     expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
@@ -884,6 +987,8 @@ describe("MP-003A runtime persistence contracts", () => {
           remainingRuntimeMs: () => workRemaining,
           remainingTerminalPersistenceMs: () => TERMINAL_PERSISTENCE_RESERVE_MS,
           setBeforeRequest: vi.fn(),
+          retryProvenanceOperation: async <T>(operation: () => Promise<T>): Promise<T> =>
+            operation(),
           request: vi.fn().mockImplementation(() => {
             workRemaining = 0;
             throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
@@ -2318,6 +2423,53 @@ describe("MP-003A runtime persistence contracts", () => {
     expect([...first.logs, ...second.logs].map((log) => log.logIndex)).toEqual([1, 2, 3]);
   });
 
+  it("uses canonical log-index ordering for persisted and replayed partial-block remainder", () => {
+    const ordered = [1, 2, 3, 4].map((logIndex) => ({
+      ...eventLog,
+      logIndex,
+      transactionHash: `0x${logIndex.toString(16).padStart(64, "0")}` as `0x${string}`,
+    }));
+    const outOfOrder = [ordered[3]!, ordered[2]!, ordered[0]!, ordered[1]!];
+    const first = selectBlockWork(outOfOrder, null);
+    const checkpoint = {
+      inProgressBlockNumber: 10n,
+      inProgressBlockHash: eventLog.blockHash,
+      inProgressLogIndex: first.nextCursor,
+    };
+    const contract = parseObservedRemainder(observedRemainder(first.logs.at(-1)!, first.remainder));
+
+    expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
+    expect(contract?.remainder.map((entry) => entry.logIndex)).toEqual([3, 4]);
+    expect(() => validateObservedRemainder(outOfOrder, checkpoint, contract)).not.toThrow();
+    expect(() =>
+      validateObservedRemainder(
+        [ordered[1]!, ordered[3]!, ordered[0]!, ordered[2]!],
+        checkpoint,
+        contract,
+      ),
+    ).not.toThrow();
+    expect(() =>
+      validateObservedRemainder(
+        [...ordered, { ...ordered[3]!, logIndex: 5 }],
+        checkpoint,
+        contract,
+      ),
+    ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+    expect(() =>
+      selectBlockWork(
+        [...outOfOrder, { ...ordered[2]!, transactionHash: `0x${"d".repeat(64)}` }],
+        null,
+      ),
+    ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+
+    const second = selectBlockWork(
+      [ordered[2]!, ordered[3]!, ordered[1]!, ordered[0]!],
+      first.nextCursor,
+    );
+    expect(second).toMatchObject({ complete: true, nextCursor: 4 });
+    expect(second.logs.map((log) => log.logIndex)).toEqual([3, 4]);
+  });
+
   it("rejects a newly returned pre-cursor log before suffix processing or checkpoint advance", () => {
     const logs = [1, 3, 4].map((logIndex) => ({
       ...eventLog,
@@ -2442,7 +2594,7 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(() => validateCommittedPrefix(replay, checkpoint, committed)).not.toThrow();
   });
 
-  it("retains and validates the observed partial-block remainder before final checkpoint advance", () => {
+  it("retains and validates the canonical observed partial-block remainder before final checkpoint advance", () => {
     const logs = [1, 2, 3, 4].map((logIndex) => ({
       ...eventLog,
       logIndex,
@@ -2490,7 +2642,7 @@ describe("MP-003A runtime persistence contracts", () => {
     }
     expect(() =>
       validateObservedRemainder([logs[0], logs[1], logs[3], logs[2]], checkpoint, contract),
-    ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
+    ).not.toThrow();
 
     const final = selectBlockWork(logs, first.nextCursor);
     expect(final).toMatchObject({ complete: true, nextCursor: 4 });

@@ -132,7 +132,7 @@ export class IdentityRpc {
       if (encoding && encoding.toLowerCase() !== "identity")
         throw new BackfillFailure("RPC_CONTENT_ENCODING_UNSUPPORTED", "rpc_response");
       if (response.status === 429)
-        throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response));
+        throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response, this.now()));
       if (!response.ok)
         throw new RpcTransportFailure(
           "RPC_REQUEST_FAILED",
@@ -221,12 +221,19 @@ class RpcTransportFailure extends Error {
 
 type RetryAfter = { kind: "fallback" } | { kind: "delay"; ms: number } | { kind: "unadmittable" };
 
-function retryAfter(response: Response): RetryAfter {
+function retryAfter(response: Response, now: number): RetryAfter {
   const value = response.headers.get("retry-after");
-  if (!value || !/^[0-9]+$/.test(value)) return { kind: "fallback" };
-  const milliseconds = BigInt(value) * 1_000n;
-  if (milliseconds > BigInt(MAX_RETRY_AFTER_MS)) return { kind: "unadmittable" };
-  return { kind: "delay", ms: Number(milliseconds) };
+  if (!value) return { kind: "fallback" };
+  if (/^[0-9]+$/.test(value)) {
+    const milliseconds = BigInt(value) * 1_000n;
+    if (milliseconds > BigInt(MAX_RETRY_AFTER_MS)) return { kind: "unadmittable" };
+    return { kind: "delay", ms: Number(milliseconds) };
+  }
+  const retryAt = Date.parse(value);
+  if (!Number.isFinite(retryAt)) return { kind: "fallback" };
+  const milliseconds = Math.max(0, retryAt - now);
+  if (milliseconds > MAX_RETRY_AFTER_MS) return { kind: "unadmittable" };
+  return { kind: "delay", ms: milliseconds };
 }
 
 async function readIdentityBody(
