@@ -22,6 +22,7 @@ import {
   ponsV2Event,
   provePonsV2,
   requiredAddress,
+  verifyPonsV2SourceDeployment,
   verifyPonsV2Launch,
   type PonsV2LaunchLog,
 } from "./ponsV2.js";
@@ -86,6 +87,31 @@ describe("Pons V2 verification", () => {
     expect(decoded.args.token.toLowerCase()).toBe("0x6c6b290c84efe7531b76beac4623dc4a6cfcfa1b");
     expect(decoded.args.curve.toLowerCase()).toBe("0x73ac168d046f8be2db136741ec778736f001eb21");
     expect(decoded.args.graduationThreshold).toBe(4_200_000_000_000_000_000n);
+  });
+
+  it("proves reviewed factory runtime identity at the immutable log block", async () => {
+    const { mock, client } = mockClient();
+
+    await expect(verifyPonsV2SourceDeployment(client, eventLog)).resolves.toBeUndefined();
+    expect(mock.getCode).toHaveBeenCalledWith({
+      address: ponsV2Deployment.factory,
+      blockNumber: eventLog.blockNumber,
+    });
+  });
+
+  it.each([
+    ["0x6001", "DEPLOYMENT_CODE_MISMATCH"],
+    ["0x", "CONTRACT_CODE_MISSING"],
+    ["0x0", "CONTRACT_CODE_MISSING"],
+  ] as const)("rejects invalid factory source runtime %s", async (code, expectedCode) => {
+    const { mock, client } = mockClient();
+    mock.getCode.mockResolvedValue(code);
+
+    await expect(verifyPonsV2SourceDeployment(client, eventLog)).rejects.toMatchObject({
+      code: expectedCode,
+      stage: "factory_code",
+      context: { blockNumber: eventLog.blockNumber },
+    });
   });
 
   it("rejects zero and mismatched addresses", () => {

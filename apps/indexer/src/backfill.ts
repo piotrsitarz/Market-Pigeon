@@ -6,10 +6,10 @@ import {
   ponsV2Deployment,
   ponsV2AbiFragmentPayload,
   ponsV2Event,
-  assertPonsV2LogEmitter,
   ROBINHOOD_CHAIN_ID,
   robinhoodChainIngestionConfirmationPolicy,
   robinhoodChain,
+  verifyPonsV2SourceDeployment,
   verifyPonsV2Launch,
   ProofFailure,
 } from "@market-pigeon/chain";
@@ -805,6 +805,10 @@ type LaunchVerifier = (
   log: CompleteLog,
   stateBlockNumber: bigint,
 ) => Promise<VerifiedLaunch>;
+type SourceDeploymentVerifier = (
+  client: PublicClient,
+  log: Pick<CompleteLog, "address" | "blockNumber">,
+) => Promise<void>;
 
 type Disposition =
   | { kind: "verified"; log: CompleteLog; launch: VerifiedLaunch }
@@ -814,13 +818,15 @@ export async function processLogs(
   client: PublicClient,
   logs: CompleteLog[],
   verify: LaunchVerifier = verifyPonsV2Launch,
+  verifySourceDeployment: SourceDeploymentVerifier = verifyPonsV2SourceDeployment,
 ): Promise<Disposition[]> {
   const processed: Disposition[] = [];
   for (const log of logs) {
-    // Establish source identity before classifying bounded malformed event
-    // content. A wrong emitter is not evidence for this source deployment.
-    assertPonsV2LogEmitter(log.address, log.blockNumber);
     if (log.rawContentViolation) {
+      // Establish the entire deployment identity at this immutable log block
+      // before classifying bounded event content. A bad factory runtime is not
+      // evidence for this source deployment and must never be quarantined.
+      await verifySourceDeployment(client, log);
       processed.push({
         kind: "quarantined",
         log,

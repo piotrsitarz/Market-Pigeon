@@ -14,6 +14,7 @@ export {
   assertSameAddress,
   assertPonsV2LogEmitter,
   assertPonsV2FactoryRuntime,
+  verifyPonsV2SourceDeployment,
   verifyPonsV2Launch,
   ProofFailure,
   type PonsV2Proof,

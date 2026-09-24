@@ -295,6 +295,22 @@ export function assertPonsV2LogEmitter(address: Address, blockNumber: bigint): v
 }
 
 /**
+ * Establishes the reviewed source deployment identity for one immutable log
+ * block before any event-local decoding or quarantine decision.
+ */
+export async function verifyPonsV2SourceDeployment(
+  client: Pick<PublicClient, "getCode">,
+  log: Pick<PonsV2LaunchLog, "address" | "blockNumber">,
+): Promise<void> {
+  assertPonsV2LogEmitter(log.address, log.blockNumber);
+  const factoryCode = await client.getCode({
+    address: ponsV2Deployment.factory,
+    blockNumber: log.blockNumber,
+  });
+  assertPonsV2FactoryRuntime(factoryCode, log.blockNumber);
+}
+
+/**
  * The MP-003A adapter entry point. It deliberately accepts a provenance-checked
  * log from the indexer and verifies only the reviewed minimal live interface.
  */
@@ -303,12 +319,7 @@ export async function verifyPonsV2Launch(
   log: PonsV2LaunchLog,
   stateBlockNumber: bigint,
 ): Promise<VerifiedPonsV2Launch> {
-  assertPonsV2LogEmitter(log.address, log.blockNumber);
-  const factoryCode = await client.getCode({
-    address: ponsV2Deployment.factory,
-    blockNumber: log.blockNumber,
-  });
-  assertPonsV2FactoryRuntime(factoryCode, log.blockNumber);
+  await verifyPonsV2SourceDeployment(client, log);
 
   let decoded: ReturnType<typeof decodeEventLog<(typeof ponsV2Event)[]>>;
   try {

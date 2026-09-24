@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  assertPonsV2LogEmitter,
   canonicalAbiFragmentPayload,
   ponsV2AbiFragmentPayload,
   ponsV2Deployment,
@@ -82,6 +83,10 @@ const liveDeadline = {
   remainingTerminalPersistenceMs: () => 5_000,
   retryProvenanceOperation: async <T>(operation: () => Promise<T>): Promise<T> => operation(),
 };
+
+function verifiedSourceDeployment() {
+  return vi.fn().mockResolvedValue(undefined);
+}
 
 function rawLog(log: CompleteLog, overrides: Record<string, unknown> = {}) {
   return {
@@ -2148,9 +2153,15 @@ describe("MP-003A runtime persistence contracts", () => {
       10n,
     );
     const verify = vi.fn().mockResolvedValue({ stateBlockNumber: 10n });
+    const verifySource = verifiedSourceDeployment();
 
     await expect(
-      processLogs({} as never, [tooManyTopics!, oversizedData!, eventLog], verify as never),
+      processLogs(
+        {} as never,
+        [tooManyTopics!, oversizedData!, eventLog],
+        verify as never,
+        verifySource as never,
+      ),
     ).resolves.toEqual([
       expect.objectContaining({
         kind: "quarantined",
@@ -2167,6 +2178,7 @@ describe("MP-003A runtime persistence contracts", () => {
       expect.objectContaining({ kind: "verified", log: eventLog }),
     ]);
     expect(verify).toHaveBeenCalledTimes(1);
+    expect(verifySource).toHaveBeenCalledTimes(2);
   });
 
   it("establishes the configured factory emitter before quarantining malformed content", async () => {
@@ -2195,23 +2207,71 @@ describe("MP-003A runtime persistence contracts", () => {
       10n,
     );
     const verify = vi.fn().mockResolvedValue({ stateBlockNumber: 10n });
+    const verifySource = vi.fn(async (_client, log: CompleteLog) => {
+      assertPonsV2LogEmitter(log.address, log.blockNumber);
+    });
     const persistEvidence = vi.fn();
     const advanceCheckpoint = vi.fn();
 
     await expect(
-      processLogs({} as never, [correctEmitter!, eventLog], verify as never),
+      processLogs({} as never, [correctEmitter!, eventLog], verify as never, verifySource as never),
     ).resolves.toEqual([
       expect.objectContaining({ kind: "quarantined", code: "RAW_LOG_CONTENT_INVALID" }),
       expect.objectContaining({ kind: "verified", log: eventLog }),
     ]);
     await expect(
       (async () => {
-        const dispositions = await processLogs({} as never, [wrongEmitter!], verify as never);
+        const dispositions = await processLogs(
+          {} as never,
+          [wrongEmitter!],
+          verify as never,
+          verifySource as never,
+        );
         await persistEvidence(dispositions);
         await advanceCheckpoint();
       })(),
     ).rejects.toMatchObject({ code: "LOG_EMITTER_MISMATCH", stage: "event_lookup" });
     expect(verify).toHaveBeenCalledTimes(1);
+    expect(persistEvidence).not.toHaveBeenCalled();
+    expect(advanceCheckpoint).not.toHaveBeenCalled();
+  });
+
+  it("does not downgrade a block-scoped factory runtime mismatch into malformed-content quarantine", async () => {
+    const [malformed] = validateLogProvenance(
+      [
+        {
+          ...eventLog,
+          topics: Array.from(
+            { length: MP003A_LIMIT_DEFAULTS.maxRawLogTopics + 1 },
+            () => eventLog.topics[0]!,
+          ),
+        },
+      ],
+      10n,
+      10n,
+    );
+    const verifySource = vi
+      .fn()
+      .mockRejectedValue(new ProofFailure("DEPLOYMENT_CODE_MISMATCH", "factory_code"));
+    const verify = vi.fn();
+    const persistEvidence = vi.fn();
+    const advanceCheckpoint = vi.fn();
+
+    await expect(
+      (async () => {
+        const dispositions = await processLogs(
+          {} as never,
+          [malformed!],
+          verify as never,
+          verifySource as never,
+        );
+        await persistEvidence(dispositions);
+        await advanceCheckpoint();
+      })(),
+    ).rejects.toMatchObject({ code: "DEPLOYMENT_CODE_MISMATCH", stage: "factory_code" });
+
+    expect(verifySource).toHaveBeenCalledWith(expect.anything(), malformed!);
+    expect(verify).not.toHaveBeenCalled();
     expect(persistEvidence).not.toHaveBeenCalled();
     expect(advanceCheckpoint).not.toHaveBeenCalled();
   });
@@ -2231,8 +2291,11 @@ describe("MP-003A runtime persistence contracts", () => {
       10n,
       10n,
     );
+    const verifySource = verifiedSourceDeployment();
 
-    await expect(processLogs({} as never, [casedEmitter!])).resolves.toEqual([
+    await expect(
+      processLogs({} as never, [casedEmitter!], undefined, verifySource as never),
+    ).resolves.toEqual([
       expect.objectContaining({ kind: "quarantined", code: "RAW_LOG_CONTENT_INVALID" }),
     ]);
   });
@@ -2257,7 +2320,12 @@ describe("MP-003A runtime persistence contracts", () => {
       10n,
       10n,
     );
-    const dispositions = await processLogs({} as never, malformed);
+    const dispositions = await processLogs(
+      {} as never,
+      malformed,
+      undefined,
+      verifiedSourceDeployment() as never,
+    );
     const quarantines = dispositions.filter((disposition) => disposition.kind === "quarantined");
 
     expect(quarantines).toHaveLength(2);
@@ -2280,7 +2348,12 @@ describe("MP-003A runtime persistence contracts", () => {
       10n,
       10n,
     );
-    const [disposition] = await processLogs({} as never, [malformed!]);
+    const [disposition] = await processLogs(
+      {} as never,
+      [malformed!],
+      undefined,
+      verifiedSourceDeployment() as never,
+    );
     let outcome: Record<string, unknown> | null = null;
     const admissions = new Map<string, { quarantineBytes: number }>();
     const outcomeCreate = vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
