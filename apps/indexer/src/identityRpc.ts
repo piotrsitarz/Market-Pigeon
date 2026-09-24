@@ -128,16 +128,18 @@ export class IdentityRpc {
         body: JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params }),
         signal: controller.signal,
       });
-      const encoding = response.headers.get("content-encoding");
-      if (encoding && encoding.toLowerCase() !== "identity")
-        throw new BackfillFailure("RPC_CONTENT_ENCODING_UNSUPPORTED", "rpc_response");
-      if (response.status === 429)
-        throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response, this.now()));
-      if (!response.ok)
+      if (!response.ok) {
+        disposeRejectedResponse(response, controller);
+        if (response.status === 429)
+          throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response, this.now()));
         throw new RpcTransportFailure(
           "RPC_REQUEST_FAILED",
           response.status === 408 || response.status >= 500,
         );
+      }
+      const encoding = response.headers.get("content-encoding");
+      if (encoding && encoding.toLowerCase() !== "identity")
+        throw new BackfillFailure("RPC_CONTENT_ENCODING_UNSUPPORTED", "rpc_response");
       const body = await readIdentityBody(response, this.limits.maxResponseBytes, controller);
       let parsed: unknown;
       try {
@@ -220,6 +222,18 @@ class RpcTransportFailure extends Error {
 }
 
 type RetryAfter = { kind: "fallback" } | { kind: "delay"; ms: number } | { kind: "unadmittable" };
+
+function disposeRejectedResponse(response: Response, controller: AbortController): void {
+  // Do not buffer rejected provider bodies. Abort synchronously, then request a
+  // best-effort stream cancel without waiting on an untrusted cleanup promise.
+  controller.abort();
+  try {
+    const cancellation = response.body?.cancel();
+    if (cancellation) void cancellation.catch(() => undefined);
+  } catch {
+    // Rejection cleanup must never replace the classified HTTP failure.
+  }
+}
 
 function retryAfter(response: Response, now: number): RetryAfter {
   const value = response.headers.get("retry-after");

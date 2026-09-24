@@ -6,6 +6,15 @@ function response(body: string, headers: Record<string, string> = {}, status = 2
   return new Response(body, { status, headers });
 }
 
+function rejectedResponse(status: number, cancel: () => Promise<void>): Response {
+  return {
+    status,
+    ok: false,
+    headers: new Headers(),
+    body: { cancel },
+  } as unknown as Response;
+}
+
 describe("identity-only bounded RPC", () => {
   it("sends identity encoding and returns a bounded result", async () => {
     const fetchFn = vi.fn().mockResolvedValue(response('{"jsonrpc":"2.0","id":1,"result":"0x1"}'));
@@ -198,6 +207,45 @@ describe("identity-only bounded RPC", () => {
     expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
+  it("cancels a rejected 4xx response body before returning its stable failure", async () => {
+    const cancel = vi.fn().mockResolvedValue(undefined);
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 1,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(rejectedResponse(400, cancel)),
+    );
+
+    await expect(rpc.request("eth_chainId")).rejects.toMatchObject({ code: "RPC_REQUEST_FAILED" });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not let rejected-body cancellation replace the stable HTTP failure", async () => {
+    const cancel = vi.fn().mockRejectedValue(new Error("cleanup failure"));
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(rejectedResponse(400, cancel)),
+    );
+
+    await expect(rpc.request("eth_chainId")).rejects.toMatchObject({
+      code: "RPC_REQUEST_FAILED",
+      stage: "rpc",
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
   it("retries HTTP 408 within the existing bounded request policy", async () => {
     vi.useFakeTimers();
     try {
@@ -217,6 +265,8 @@ describe("identity-only bounded RPC", () => {
         fetchFn,
       );
       const result = rpc.request("eth_chainId");
+      await Promise.resolve();
+      expect(fetchFn).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(250);
 
       await expect(result).resolves.toBe("0x1");
@@ -276,6 +326,37 @@ describe("identity-only bounded RPC", () => {
       const result = rpc.request("eth_chainId");
       await vi.advanceTimersByTimeAsync(250);
 
+      await expect(result).resolves.toBe("0x1");
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([408, 503])("cancels HTTP %i before its retry starts", async (status) => {
+    vi.useFakeTimers();
+    try {
+      const cancel = vi.fn().mockResolvedValue(undefined);
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(rejectedResponse(status, cancel))
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        fetchFn,
+      );
+
+      const result = rpc.request("eth_chainId");
+      await vi.advanceTimersByTimeAsync(0);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(250);
       await expect(result).resolves.toBe("0x1");
       expect(fetchFn).toHaveBeenCalledTimes(2);
     } finally {

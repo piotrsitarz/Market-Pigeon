@@ -1593,23 +1593,19 @@ export function classifyRunFailure(error: unknown): BackfillFailure {
 }
 
 export async function assertConfirmedRange(
-  client: Pick<PublicClient, "getChainId" | "getBlockNumber">,
+  rpc: Pick<IdentityRpc, "request">,
   toBlock: bigint,
 ): Promise<void> {
-  const chainId = await client.getChainId();
-  if (chainId !== ROBINHOOD_CHAIN_ID) throw new BackfillFailure("CHAIN_ID_MISMATCH", "preflight");
+  const rawChainId = await rpc.request<unknown>("eth_chainId");
+  const chainId = jsonRpcQuantity(rawChainId);
+  if (chainId === undefined || chainId > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new BackfillFailure("RPC_REQUEST_FAILED", "chain_id");
+  if (Number(chainId) !== ROBINHOOD_CHAIN_ID)
+    throw new BackfillFailure("CHAIN_ID_MISMATCH", "preflight");
 
-  let head: bigint;
-  try {
-    head = await client.getBlockNumber();
-  } catch (error) {
-    const failure = classifyRunFailure(error);
-    if (failure.code === "INTERNAL_FAILURE")
-      throw new BackfillFailure("RPC_REQUEST_FAILED", "finality_head");
-    throw failure;
-  }
-  if (typeof head !== "bigint" || head < 0n)
-    throw new BackfillFailure("RPC_REQUEST_FAILED", "finality_head");
+  const rawHead = await rpc.request<unknown>("eth_blockNumber");
+  const head = jsonRpcQuantity(rawHead);
+  if (head === undefined) throw new BackfillFailure("RPC_REQUEST_FAILED", "finality_head");
 
   const { confirmationDepth } = robinhoodChainIngestionConfirmationPolicy;
   if (head < confirmationDepth || toBlock > head - confirmationDepth)
@@ -1683,7 +1679,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
   let log = runLogger(deps, args, runId);
   let model: Awaited<ReturnType<typeof ensureModel>>;
   try {
-    await assertConfirmedRange(deps.client, args.toBlock);
+    await assertConfirmedRange(deps.rpc, args.toBlock);
   } catch (error) {
     const failure = classifyRunFailure(error);
     log({
@@ -1952,11 +1948,45 @@ export async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
+  await runBackfillCli(args, rpc, prisma);
+}
+
+export async function runBackfillCli(
+  args: BackfillArgs,
+  rpc: IdentityRpc,
+  prisma: typeof import("@market-pigeon/db").prisma,
+  run: typeof runBackfill = runBackfill,
+): Promise<void> {
+  let runFailed = false;
   try {
-    await runBackfill(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
+    await run(args, { prisma, rpc, client: makeClient(rpc), log: safeLog });
   } catch {
     // runBackfill owns the terminal event once a run ID exists.
+    runFailed = true;
     process.exitCode = 1;
+  } finally {
+    try {
+      await prisma.$disconnect();
+    } catch {
+      // A disconnect failure cannot obscure a primary run failure. On an
+      // otherwise successful invocation, surface a bounded CLI lifecycle error.
+      if (!runFailed) {
+        safeLog({
+          event: "run_finish",
+          code: "PERSISTENCE_OPERATION_FAILED",
+          stage: "persistence_disconnect",
+          retryable: false,
+          runId: null,
+          chainId: ROBINHOOD_CHAIN_ID,
+          sourceDeploymentId: null,
+          processingIdentityId: null,
+          adapterVersion: MP003A_PROCESSING.adapterVersion,
+          verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+          providerAlias: args.providerAlias,
+        });
+        process.exitCode = 1;
+      }
+    }
   }
 }
 

@@ -49,6 +49,7 @@ import {
   releaseStreamClaim,
   runLogger,
   runBackfill,
+  runBackfillCli,
   sanitizedFailureDiagnostic,
   selectBlockWork,
   TERMINAL_PERSISTENCE_RESERVE_MS,
@@ -81,8 +82,23 @@ const liveDeadline = {
   attempts: 0,
   remainingRuntimeMs: () => 10_000,
   remainingTerminalPersistenceMs: () => 5_000,
+  request: async (method: string): Promise<unknown> => {
+    if (method === "eth_chainId") return "0x1237";
+    if (method === "eth_blockNumber") return "0x64";
+    throw new Error(`unexpected RPC method: ${method}`);
+  },
   retryProvenanceOperation: async <T>(operation: () => Promise<T>): Promise<T> => operation(),
 };
+
+function confirmedRangeRpc(head = "0x64") {
+  return {
+    request: vi.fn(async (method: string): Promise<unknown> => {
+      if (method === "eth_chainId") return "0x1237";
+      if (method === "eth_blockNumber") return head;
+      throw new Error(`unexpected RPC method: ${method}`);
+    }),
+  };
+}
 
 function verifiedSourceDeployment() {
   return vi.fn().mockResolvedValue(undefined);
@@ -169,12 +185,12 @@ function abiFragmentSetRecord(overrides: Record<string, unknown> = {}) {
 
 describe("MP-003A runtime persistence contracts", () => {
   it("admits a range ending exactly at the reviewed confirmed upper bound", async () => {
-    const getBlockNumber = vi.fn().mockResolvedValue(100n);
-    const client = { getChainId: vi.fn().mockResolvedValue(4663), getBlockNumber };
+    const rpc = confirmedRangeRpc();
 
-    await expect(assertConfirmedRange(client as never, 80n)).resolves.toBeUndefined();
-    await expect(assertConfirmedRange(client as never, 79n)).resolves.toBeUndefined();
-    expect(getBlockNumber).toHaveBeenCalledTimes(2);
+    await expect(assertConfirmedRange(rpc as never, 80n)).resolves.toBeUndefined();
+    await expect(assertConfirmedRange(rpc as never, 79n)).resolves.toBeUndefined();
+    expect(rpc.request).toHaveBeenCalledWith("eth_chainId");
+    expect(rpc.request).toHaveBeenCalledWith("eth_blockNumber");
   });
 
   it("rejects an unconfirmed range before durable ingestion work", async () => {
@@ -183,7 +199,7 @@ describe("MP-003A runtime persistence contracts", () => {
     await expect(
       runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "81"]), {
         prisma: { $transaction: transaction },
-        rpc: { attempts: 0 },
+        rpc: { attempts: 0, ...confirmedRangeRpc("0x64") },
         client: {
           getChainId: vi.fn().mockResolvedValue(4663),
           getBlockNumber: vi.fn().mockResolvedValue(100n),
@@ -200,42 +216,160 @@ describe("MP-003A runtime persistence contracts", () => {
   it("fails closed when chain height is below the reviewed confirmation depth", async () => {
     await expect(
       assertConfirmedRange(
-        {
-          getChainId: vi.fn().mockResolvedValue(4663),
-          getBlockNumber: vi
-            .fn()
-            .mockResolvedValue(robinhoodChainIngestionConfirmationPolicy.confirmationDepth - 1n),
-        } as never,
+        confirmedRangeRpc(
+          `0x${(robinhoodChainIngestionConfirmationPolicy.confirmationDepth - 1n).toString(16)}`,
+        ) as never,
         0n,
       ),
     ).rejects.toMatchObject({ code: "RANGE_NOT_CONFIRMED", stage: "range_finality" });
   });
 
   it("preserves chain and head-read failure taxonomy before finality admission", async () => {
-    const getBlockNumber = vi.fn();
-    await expect(
-      assertConfirmedRange(
-        { getChainId: vi.fn().mockResolvedValue(1), getBlockNumber } as never,
-        0n,
-      ),
-    ).rejects.toMatchObject({ code: "CHAIN_ID_MISMATCH", stage: "preflight" });
-    expect(getBlockNumber).not.toHaveBeenCalled();
+    const wrongChain = confirmedRangeRpc();
+    wrongChain.request.mockImplementation(async (method: string): Promise<unknown> => {
+      if (method === "eth_chainId") return "0x1";
+      throw new Error(`unexpected RPC method: ${method}`);
+    });
+    await expect(assertConfirmedRange(wrongChain as never, 0n)).rejects.toMatchObject({
+      code: "CHAIN_ID_MISMATCH",
+      stage: "preflight",
+    });
+    expect(wrongChain.request).toHaveBeenCalledTimes(1);
+  });
 
-    for (const [error, code] of [
-      [new BackfillFailure("RPC_TIMEOUT", "rpc", true), "RPC_TIMEOUT"],
-      [new BackfillFailure("RPC_RATE_LIMITED", "rpc", true), "RPC_RATE_LIMITED"],
-      [new Error("provider details"), "RPC_REQUEST_FAILED"],
+  it("validates raw chain-ID and head quantities before viem can format them", async () => {
+    for (const [method, result, stage] of [
+      ["eth_chainId", "0x00", "chain_id"],
+      ["eth_chainId", "4663", "chain_id"],
+      ["eth_chainId", null, "chain_id"],
+      ["eth_blockNumber", "0x00", "finality_head"],
+      ["eth_blockNumber", "100", "finality_head"],
+      ["eth_blockNumber", null, "finality_head"],
     ] as const) {
-      await expect(
-        assertConfirmedRange(
-          {
-            getChainId: vi.fn().mockResolvedValue(4663),
-            getBlockNumber: vi.fn().mockRejectedValue(error),
-          } as never,
-          0n,
-        ),
-      ).rejects.toMatchObject({ code });
+      const rpc = confirmedRangeRpc();
+      rpc.request.mockImplementation(async (requestedMethod: string): Promise<unknown> => {
+        if (requestedMethod === method) return result;
+        if (requestedMethod === "eth_chainId") return "0x1237";
+        return "0x64";
+      });
+      await expect(assertConfirmedRange(rpc as never, 0n)).rejects.toMatchObject({
+        code: "RPC_REQUEST_FAILED",
+        stage,
+      });
     }
+  });
+
+  it("preserves a raw wrong-chain result as CHAIN_ID_MISMATCH", async () => {
+    const rpc = confirmedRangeRpc();
+    rpc.request.mockImplementation(async (method: string): Promise<unknown> =>
+      method === "eth_chainId" ? "0x1" : "0x64",
+    );
+
+    await expect(assertConfirmedRange(rpc as never, 0n)).rejects.toMatchObject({
+      code: "CHAIN_ID_MISMATCH",
+      stage: "preflight",
+    });
+  });
+
+  it("disconnects the CLI-owned Prisma client after a successful backfill invocation", async () => {
+    const disconnect = vi.fn().mockResolvedValue(undefined);
+    const run = vi.fn().mockResolvedValue(undefined);
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+    try {
+      await runBackfillCli(
+        parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+        {} as never,
+        { $disconnect: disconnect } as never,
+        run,
+      );
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+  });
+
+  it("disconnects the CLI-owned Prisma client after a failed backfill invocation", async () => {
+    const disconnect = vi.fn().mockResolvedValue(undefined);
+    const run = vi.fn().mockRejectedValue(new BackfillFailure("RPC_REQUEST_FAILED", "rpc"));
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+    try {
+      await runBackfillCli(
+        parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+        {} as never,
+        { $disconnect: disconnect } as never,
+        run,
+      );
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+  });
+
+  it("does not let a disconnect failure mask a primary backfill failure", async () => {
+    const disconnect = vi.fn().mockRejectedValue(new Error("disconnect failure"));
+    const run = vi.fn().mockRejectedValue(new BackfillFailure("CHAIN_ID_MISMATCH", "preflight"));
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+    try {
+      await expect(
+        runBackfillCli(
+          parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+          {} as never,
+          { $disconnect: disconnect } as never,
+          run,
+        ),
+      ).resolves.toBeUndefined();
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+  });
+
+  it("reports a disconnect failure after an otherwise successful CLI invocation", async () => {
+    const disconnect = vi.fn().mockRejectedValue(new Error("disconnect failure"));
+    const previousExitCode = process.exitCode;
+    process.exitCode = undefined;
+    try {
+      await runBackfillCli(
+        parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+        {} as never,
+        { $disconnect: disconnect } as never,
+        vi.fn().mockResolvedValue(undefined),
+      );
+      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+  });
+
+  it("does not disconnect an injected Prisma client from runBackfill", async () => {
+    const disconnect = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "81"]), {
+        prisma: { $disconnect: disconnect },
+        rpc: { attempts: 0, ...confirmedRangeRpc("0x64") },
+        client: {},
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "RANGE_NOT_CONFIRMED", stage: "range_finality" });
+    expect(disconnect).not.toHaveBeenCalled();
+  });
+
+  it("disconnects exactly once after a normal CLI-owned run", async () => {
+    const disconnect = vi.fn().mockResolvedValue(undefined);
+    await runBackfillCli(
+      parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+      {} as never,
+      { $disconnect: disconnect } as never,
+      vi.fn().mockResolvedValue(undefined),
+    );
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
   it("includes reviewed finality policy version and depth in processing identity", () => {
@@ -769,7 +903,11 @@ describe("MP-003A runtime persistence contracts", () => {
         rpc: {
           ...liveDeadline,
           setBeforeRequest: vi.fn(),
-          request: vi.fn().mockRejectedValue(new ProofFailure("CHAIN_ID_MISMATCH", "preflight")),
+          request: vi.fn(async (method: string) => {
+            if (method === "eth_chainId") return "0x1237";
+            if (method === "eth_blockNumber") return "0x64";
+            throw new ProofFailure("CHAIN_ID_MISMATCH", "preflight");
+          }),
         },
         client: {
           getChainId: vi.fn().mockResolvedValue(4663),
@@ -843,9 +981,13 @@ describe("MP-003A runtime persistence contracts", () => {
         rpc: {
           ...liveDeadline,
           setBeforeRequest: vi.fn(),
-          request: vi.fn().mockResolvedValue({
-            number: `0x${ponsV2Deployment.knownLaunch.blockNumber.toString(16)}`,
-            hash: `0x${"d".repeat(64)}`,
+          request: vi.fn(async (method: string) => {
+            if (method === "eth_chainId") return "0x1237";
+            if (method === "eth_blockNumber") return "0x64";
+            return {
+              number: `0x${ponsV2Deployment.knownLaunch.blockNumber.toString(16)}`,
+              hash: `0x${"d".repeat(64)}`,
+            };
           }),
         },
         client: {
@@ -914,7 +1056,11 @@ describe("MP-003A runtime persistence contracts", () => {
         rpc: {
           ...liveDeadline,
           setBeforeRequest: vi.fn(),
-          request: vi.fn().mockResolvedValue({ number: "0xzz", hash: eventLog.blockHash }),
+          request: vi.fn(async (method: string) => {
+            if (method === "eth_chainId") return "0x1237";
+            if (method === "eth_blockNumber") return "0x64";
+            return { number: "0xzz", hash: eventLog.blockHash };
+          }),
         },
         client: {
           getChainId: vi.fn().mockResolvedValue(4663),
@@ -994,7 +1140,9 @@ describe("MP-003A runtime persistence contracts", () => {
           setBeforeRequest: vi.fn(),
           retryProvenanceOperation: async <T>(operation: () => Promise<T>): Promise<T> =>
             operation(),
-          request: vi.fn().mockImplementation(() => {
+          request: vi.fn().mockImplementation((method: string) => {
+            if (method === "eth_chainId") return "0x1237";
+            if (method === "eth_blockNumber") return "0x64";
             workRemaining = 0;
             throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
           }),
@@ -2037,7 +2185,11 @@ describe("MP-003A runtime persistence contracts", () => {
 
   it("does not start setup, claim, or release persistence after the run deadline margin", async () => {
     const transaction = vi.fn();
-    const expired = { attempts: 0, remainingRuntimeMs: () => 1_000 };
+    const expired = {
+      attempts: 0,
+      remainingRuntimeMs: () => 1_000,
+      ...confirmedRangeRpc("0x64"),
+    };
     const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
     await expect(
       runBackfill(args, {
@@ -2986,8 +3138,19 @@ describe("MP-003A runtime persistence contracts", () => {
       await expect(
         runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
           prisma,
-          rpc: { ...liveDeadline, setBeforeRequest: vi.fn() },
-          client: { getChainId: vi.fn().mockRejectedValue(error) },
+          rpc: {
+            ...liveDeadline,
+            setBeforeRequest: vi.fn(),
+            request: vi.fn(async (method: string) => {
+              if (method === "eth_chainId") return "0x1237";
+              if (method === "eth_blockNumber") return "0x64";
+              return {
+                number: `0x${ponsV2Deployment.knownLaunch.blockNumber.toString(16)}`,
+                hash: ponsV2Deployment.knownLaunch.blockHash,
+              };
+            }),
+          },
+          client: { getCode: vi.fn().mockRejectedValue(error) },
           log: (event: Record<string, unknown>) => events.push(event),
         } as never),
       ).rejects.toMatchObject({ code });
