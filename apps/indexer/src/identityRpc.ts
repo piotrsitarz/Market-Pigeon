@@ -74,7 +74,11 @@ export class IdentityRpc {
         if (!(error instanceof RpcTransportFailure)) throw error;
         if (!error.retryable) throw publicTransportFailure(error);
         if (retries >= this.limits.maxRetriesPerOperation) throw publicTransportFailure(error);
-        const delay = error.retryAfterMs ?? Math.min(250 * 2 ** retries, 2_000);
+        if (error.retryAfter.kind === "unadmittable") throw publicTransportFailure(error);
+        const delay =
+          error.retryAfter.kind === "delay"
+            ? error.retryAfter.ms
+            : Math.min(250 * 2 ** retries, 2_000);
         const completeBy = this.now() + delay + this.limits.requestTimeoutMs;
         if (completeBy > this.workDeadline)
           throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
@@ -129,7 +133,11 @@ export class IdentityRpc {
         throw new BackfillFailure("RPC_CONTENT_ENCODING_UNSUPPORTED", "rpc_response");
       if (response.status === 429)
         throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response));
-      if (!response.ok) throw new RpcTransportFailure("RPC_REQUEST_FAILED", response.status >= 500);
+      if (!response.ok)
+        throw new RpcTransportFailure(
+          "RPC_REQUEST_FAILED",
+          response.status === 408 || response.status >= 500,
+        );
       const body = await readIdentityBody(response, this.limits.maxResponseBytes, controller);
       let parsed: unknown;
       try {
@@ -205,19 +213,20 @@ class RpcTransportFailure extends Error {
   constructor(
     readonly code: "RPC_RATE_LIMITED" | "RPC_REQUEST_FAILED" | "RPC_TIMEOUT",
     readonly retryable: boolean,
-    readonly retryAfterMs?: number,
+    readonly retryAfter: RetryAfter = { kind: "fallback" },
   ) {
     super(code);
   }
 }
 
-function retryAfter(response: Response): number | undefined {
+type RetryAfter = { kind: "fallback" } | { kind: "delay"; ms: number } | { kind: "unadmittable" };
+
+function retryAfter(response: Response): RetryAfter {
   const value = response.headers.get("retry-after");
-  if (!value || !/^[0-9]+$/.test(value)) return undefined;
-  const milliseconds = Number(value) * 1_000;
-  return Number.isSafeInteger(milliseconds) && milliseconds <= MAX_RETRY_AFTER_MS
-    ? milliseconds
-    : undefined;
+  if (!value || !/^[0-9]+$/.test(value)) return { kind: "fallback" };
+  const milliseconds = BigInt(value) * 1_000n;
+  if (milliseconds > BigInt(MAX_RETRY_AFTER_MS)) return { kind: "unadmittable" };
+  return { kind: "delay", ms: Number(milliseconds) };
 }
 
 async function readIdentityBody(

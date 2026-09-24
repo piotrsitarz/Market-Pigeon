@@ -887,7 +887,6 @@ describe("MP-003A runtime persistence contracts", () => {
       topicsJson: '["0xaaa"]',
       data: "0x12",
       contentHash: "content-hash",
-      sourceDeploymentId: "deployment-id",
       canonicalStatus: "canonical_at_verification" as const,
     };
     const exact = { ...expected, id: "raw-id" };
@@ -904,7 +903,6 @@ describe("MP-003A runtime persistence contracts", () => {
       { topicsJson: '["0xbbb"]' },
       { data: "0x34" },
       { contentHash: "other-content-hash" },
-      { sourceDeploymentId: "other-deployment" },
       { canonicalStatus: "orphaned" },
     ]) {
       const store = {
@@ -955,7 +953,6 @@ describe("MP-003A runtime persistence contracts", () => {
         topics: log.topics.join(","),
         blockNumber: log.blockNumber.toString(10),
       }),
-      sourceDeploymentId: "deployment-id",
       canonicalStatus: "canonical_at_verification" as const,
     });
     const expected = rawData(lower!);
@@ -967,6 +964,141 @@ describe("MP-003A runtime persistence contracts", () => {
     await expect(persistImmutableRawEvidence(store, rawData(upper!))).resolves.toMatchObject({
       id: "raw-id",
     });
+  });
+
+  it("reuses immutable raw evidence across descriptor identities while creating one outcome per processing identity", async () => {
+    let raw:
+      | {
+          id: string;
+          chainId: number;
+          blockNumber: bigint;
+          blockHash: string;
+          transactionHash: string;
+          logIndex: number;
+          emitterAddress: string;
+          topicsJson: string;
+          data: string;
+          contentHash: string;
+          canonicalStatus: string;
+        }
+      | undefined;
+    const outcomes = new Map<string, Record<string, unknown>>();
+    const admissions = new Map<string, { quarantineBytes: number }>();
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        const sql = strings.join("");
+        if (sql.includes("SELECT COUNT")) return [{ records: 0n, bytes: 0n }];
+        if (!raw) {
+          raw = {
+            id: "raw-id",
+            chainId: values[1] as number,
+            blockNumber: values[2] as bigint,
+            blockHash: values[3] as string,
+            transactionHash: values[4] as string,
+            logIndex: values[5] as number,
+            emitterAddress: values[6] as string,
+            topicsJson: values[7] as string,
+            data: values[8] as string,
+            contentHash: values[9] as string,
+            canonicalStatus: values[10] as string,
+          };
+          return [raw];
+        }
+        return [];
+      }),
+      canonicalBlockEvidence: { upsert: vi.fn() },
+      rawLogEvidence: { findUnique: vi.fn().mockImplementation(async () => raw ?? null) },
+      processingOutcome: {
+        findUnique: vi
+          .fn()
+          .mockImplementation(
+            async ({
+              where,
+            }: {
+              where: Record<string, { rawLogEvidenceId: string; processingIdentityId: string }>;
+            }) => {
+              const key = where.rawLogEvidenceId_processingIdentityId;
+              return outcomes.get(`${key.rawLogEvidenceId}:${key.processingIdentityId}`) ?? null;
+            },
+          ),
+        create: vi
+          .fn()
+          .mockImplementation(
+            async ({
+              data,
+            }: {
+              data: { rawLogEvidenceId: string; processingIdentityId: string };
+            }) => {
+              const outcome = { id: `outcome-${data.processingIdentityId}`, ...data };
+              outcomes.set(`${data.rawLogEvidenceId}:${data.processingIdentityId}`, outcome);
+              return outcome;
+            },
+          ),
+      },
+      ingestionRunQuarantine: {
+        findUnique: vi
+          .fn()
+          .mockImplementation(
+            async ({
+              where,
+            }: {
+              where: Record<string, { ingestionRunId: string; processingOutcomeId: string }>;
+            }) => {
+              const key = where.ingestionRunId_processingOutcomeId;
+              return admissions.get(`${key.ingestionRunId}:${key.processingOutcomeId}`) ?? null;
+            },
+          ),
+        create: vi.fn().mockImplementation(
+          async ({
+            data,
+          }: {
+            data: {
+              ingestionRunId: string;
+              processingOutcomeId: string;
+              quarantineBytes: number;
+            };
+          }) => {
+            admissions.set(`${data.ingestionRunId}:${data.processingOutcomeId}`, {
+              quarantineBytes: data.quarantineBytes,
+            });
+          },
+        ),
+      },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    );
+    const batch = (sourceDeploymentId: string, processingIdentityId: string, runId: string) =>
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+        {
+          streamId: `stream-${processingIdentityId}`,
+          runId,
+          model: {
+            sourceDeployment: { id: sourceDeploymentId },
+            processingIdentity: { id: processingIdentityId },
+          },
+          fromBlock: 10n,
+          toBlock: 10n,
+          toHash: eventLog.blockHash,
+          canonicalBlocks: new Map([[10n, eventLog.blockHash]]),
+          dispositions: [
+            { kind: "quarantined", code: "ABI_DECODE_FAILED", stage: "decode", log: eventLog },
+          ],
+          quarantineBytes: 1_024,
+        } as never,
+      );
+
+    await expect(batch("deployment-v1", "identity-v1", "run-v1")).resolves.toBeDefined();
+    await expect(batch("deployment-v2", "identity-v2", "run-v2")).resolves.toBeDefined();
+    await expect(batch("deployment-v2", "identity-v2", "run-v2")).resolves.toBeDefined();
+
+    expect(raw).toMatchObject({ id: "raw-id", blockHash: eventLog.blockHash });
+    expect(outcomes.size).toBe(2);
+    expect(admissions.size).toBe(2);
+    expect(tx.processingOutcome.create).toHaveBeenCalledTimes(2);
+    expect(tx.ingestionRunQuarantine.create).toHaveBeenCalledTimes(2);
   });
 
   it.each([
@@ -1007,8 +1139,7 @@ describe("MP-003A runtime persistence contracts", () => {
         topicsJson: values[7],
         data: values[8],
         contentHash: values[9],
-        sourceDeploymentId: values[10],
-        canonicalStatus: values[11],
+        canonicalStatus: values[10],
       });
       const tx = {
         $executeRaw: vi.fn().mockResolvedValue(1),
@@ -1161,8 +1292,7 @@ describe("MP-003A runtime persistence contracts", () => {
       topicsJson: values[7],
       data: values[8],
       contentHash: values[9],
-      sourceDeploymentId: values[10],
-      canonicalStatus: values[11],
+      canonicalStatus: values[10],
     });
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
@@ -1301,7 +1431,6 @@ describe("MP-003A runtime persistence contracts", () => {
           topicsJson: '["0xaaa"]',
           data: "0x12",
           contentHash: "content-hash",
-          sourceDeploymentId: "deployment-id",
           canonicalStatus: "canonical_at_verification",
         }),
       },
@@ -1367,8 +1496,7 @@ describe("MP-003A runtime persistence contracts", () => {
       topicsJson: values[7],
       data: values[8],
       contentHash: values[9],
-      sourceDeploymentId: values[10],
-      canonicalStatus: values[11],
+      canonicalStatus: values[10],
     });
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
@@ -1551,8 +1679,7 @@ describe("MP-003A runtime persistence contracts", () => {
             topicsJson: values[7],
             data: values[8],
             contentHash: values[9],
-            sourceDeploymentId: values[10],
-            canonicalStatus: values[11],
+            canonicalStatus: values[10],
           },
         ];
       }),
@@ -2039,8 +2166,7 @@ describe("MP-003A runtime persistence contracts", () => {
       topicsJson: values[7],
       data: values[8],
       contentHash: values[9],
-      sourceDeploymentId: values[10],
-      canonicalStatus: values[11],
+      canonicalStatus: values[10],
     });
     const query = vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
       if (strings[0].includes("SELECT COUNT")) {

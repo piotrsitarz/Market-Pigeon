@@ -643,7 +643,6 @@ async function readCommittedPrefix(
           chainId: ROBINHOOD_CHAIN_ID,
           blockNumber,
           blockHash,
-          sourceDeploymentId: model.sourceDeployment.id,
           logIndex: { lte: cursorLogIndex },
           outcomes: { some: { processingIdentityId: model.processingIdentity.id } },
         },
@@ -827,7 +826,6 @@ type RawEvidenceData = {
   topicsJson: string;
   data: string;
   contentHash: string;
-  sourceDeploymentId: string;
   canonicalStatus: "canonical_at_verification";
 };
 
@@ -860,7 +858,6 @@ function rawEvidenceMatches(persisted: RawEvidenceRecord, expected: RawEvidenceD
     persisted.topicsJson === expected.topicsJson &&
     persisted.data === expected.data &&
     persisted.contentHash === expected.contentHash &&
-    persisted.sourceDeploymentId === expected.sourceDeploymentId &&
     persisted.canonicalStatus === expected.canonicalStatus
   );
 }
@@ -894,15 +891,15 @@ export async function persistImmutableRawEvidence(
   const inserted = await store.$queryRaw<RawEvidenceRecord[]>`
     INSERT INTO "RawLogEvidence" (
       "id", "chainId", "blockNumber", "blockHash", "transactionHash", "logIndex",
-      "emitterAddress", "topicsJson", "data", "contentHash", "sourceDeploymentId", "canonicalStatus"
+      "emitterAddress", "topicsJson", "data", "contentHash", "canonicalStatus"
     ) VALUES (
       ${randomUUID()}, ${expected.chainId}, ${expected.blockNumber}, ${expected.blockHash},
       ${expected.transactionHash}, ${expected.logIndex}, ${expected.emitterAddress},
       ${expected.topicsJson}, ${expected.data}, ${expected.contentHash},
-      ${expected.sourceDeploymentId}, ${expected.canonicalStatus}::"CanonicalStatus"
+      ${expected.canonicalStatus}::"CanonicalStatus"
     ) ON CONFLICT ("chainId", "blockHash", "transactionHash", "logIndex") DO NOTHING
     RETURNING "id", "chainId", "blockNumber", "blockHash", "transactionHash", "logIndex",
-      "emitterAddress", "topicsJson", "data", "contentHash", "sourceDeploymentId", "canonicalStatus"
+      "emitterAddress", "topicsJson", "data", "contentHash", "canonicalStatus"
   `;
   const persisted =
     inserted[0] ?? (await store.rawLogEvidence.findUnique({ where: rawEvidenceWhere(expected) }));
@@ -1135,7 +1132,6 @@ export async function commitBatch(
           topicsJson: JSON.stringify(log.topics),
           data: log.data,
           contentHash: logContentHash(log),
-          sourceDeploymentId: input.model.sourceDeployment.id,
           canonicalStatus: "canonical_at_verification",
         });
         const outcomeWhere = {

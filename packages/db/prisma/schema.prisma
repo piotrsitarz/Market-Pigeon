@@ -54,7 +54,6 @@ model SourceDeployment {
   createdAt              DateTime             @default(now())
   processingIdentities   ProcessingIdentity[]
   abiFragmentSets        AbiFragmentSet[]
-  rawEvidence            RawLogEvidence[]
   launchFacts            PonsV2LaunchFact[]
   checkpointStreams      CheckpointStream[]
 
@@ -156,10 +155,8 @@ model RawLogEvidence {
   topicsJson         String
   data               String
   contentHash        String
-  sourceDeploymentId String
   canonicalStatus    CanonicalStatus
   createdAt          DateTime        @default(now())
-  sourceDeployment   SourceDeployment @relation(fields: [sourceDeploymentId], references: [id])
   outcomes           ProcessingOutcome[]
 
   @@unique([chainId, blockHash, transactionHash, logIndex])

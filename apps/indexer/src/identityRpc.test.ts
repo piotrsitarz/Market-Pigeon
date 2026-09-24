@@ -180,6 +180,202 @@ describe("identity-only bounded RPC", () => {
     });
   });
 
+  it.each([400, 401, 403, 404])("keeps ordinary HTTP %i non-retryable", async (status) => {
+    const fetchFn = vi.fn().mockResolvedValue(response("provider details", {}, status));
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 1,
+        maxRuntimeMs: 5_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      fetchFn,
+    );
+
+    await expect(rpc.request("eth_call")).rejects.toMatchObject({ code: "RPC_REQUEST_FAILED" });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries HTTP 408 within the existing bounded request policy", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(response("", {}, 408))
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        fetchFn,
+      );
+      const result = rpc.request("eth_chainId");
+      await vi.advanceTimersByTimeAsync(250);
+
+      await expect(result).resolves.toBe("0x1");
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("exhausts repeated HTTP 408 through the stable request-failure path", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn().mockResolvedValue(response("", {}, 408));
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        fetchFn,
+      );
+      const result = rpc.request("eth_chainId");
+      const assertion = expect(result).rejects.toMatchObject({
+        code: "RPC_REQUEST_FAILED",
+        stage: "rpc",
+      });
+      await vi.advanceTimersByTimeAsync(250);
+
+      await assertion;
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps retryable HTTP 5xx failures within the existing bounded request policy", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(response("", {}, 503))
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        fetchFn,
+      );
+      const result = rpc.request("eth_chainId");
+      await vi.advanceTimersByTimeAsync(250);
+
+      await expect(result).resolves.toBe("0x1");
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("honors admitted Retry-After and never shortens a valid above-bound cooldown", async () => {
+    vi.useFakeTimers();
+    try {
+      const admittedFetch = vi
+        .fn()
+        .mockResolvedValueOnce(response("", { "retry-after": "1" }, 429))
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
+      const admitted = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        admittedFetch,
+      );
+      const admittedResult = admitted.request("eth_chainId");
+      await vi.advanceTimersByTimeAsync(999);
+      expect(admittedFetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(admittedResult).resolves.toBe("0x1");
+
+      const rejectedFetch = vi.fn().mockResolvedValue(response("", { "retry-after": "2" }, 429));
+      const rejected = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        rejectedFetch,
+      );
+      await expect(rejected.request("eth_chainId")).rejects.toMatchObject({
+        code: "RPC_RATE_LIMITED",
+        stage: "rpc",
+      });
+      expect(rejectedFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("uses fallback for absent or invalid Retry-After and lets the deadline win for an admitted delay", async () => {
+    vi.useFakeTimers();
+    try {
+      for (const header of [undefined, "invalid"]) {
+        const fetchFn = vi
+          .fn()
+          .mockResolvedValueOnce(response("", header ? { "retry-after": header } : {}, 429))
+          .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
+        const rpc = new IdentityRpc(
+          "https://provider.example",
+          {
+            maxAttempts: 2,
+            maxRetriesPerOperation: 1,
+            maxRuntimeMs: 5_000,
+            requestTimeoutMs: 500,
+            maxResponseBytes: 1_000,
+          },
+          fetchFn,
+        );
+        const result = rpc.request("eth_chainId");
+        await vi.advanceTimersByTimeAsync(250);
+        await expect(result).resolves.toBe("0x1");
+      }
+
+      const deadlineFetch = vi.fn().mockResolvedValue(response("", { "retry-after": "1" }, 429));
+      const deadline = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 1_400,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        deadlineFetch,
+        () => 0,
+      );
+      await expect(deadline.request("eth_chainId")).rejects.toMatchObject({
+        code: "RUN_DEADLINE_EXCEEDED",
+        stage: "rpc_deadline",
+      });
+      expect(deadlineFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("contains an exhausted retryable transport failure behind a stable RPC code", async () => {
     const rpc = new IdentityRpc(
       "https://provider.example",
