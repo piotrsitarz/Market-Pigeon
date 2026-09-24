@@ -129,7 +129,7 @@ export class IdentityRpc {
         signal: controller.signal,
       });
       if (!response.ok) {
-        disposeRejectedResponse(response, controller);
+        disposeResponseBody(response, controller);
         if (response.status === 429)
           throw new RpcTransportFailure("RPC_RATE_LIMITED", true, retryAfter(response, this.now()));
         throw new RpcTransportFailure(
@@ -138,8 +138,10 @@ export class IdentityRpc {
         );
       }
       const encoding = response.headers.get("content-encoding");
-      if (encoding && encoding.toLowerCase() !== "identity")
+      if (encoding && encoding.toLowerCase() !== "identity") {
+        disposeResponseBody(response, controller);
         throw new BackfillFailure("RPC_CONTENT_ENCODING_UNSUPPORTED", "rpc_response");
+      }
       const body = await readIdentityBody(response, this.limits.maxResponseBytes, controller);
       let parsed: unknown;
       try {
@@ -223,9 +225,9 @@ class RpcTransportFailure extends Error {
 
 type RetryAfter = { kind: "fallback" } | { kind: "delay"; ms: number } | { kind: "unadmittable" };
 
-function disposeRejectedResponse(response: Response, controller: AbortController): void {
-  // Do not buffer rejected provider bodies. Abort synchronously, then request a
-  // best-effort stream cancel without waiting on an untrusted cleanup promise.
+function disposeResponseBody(response: Response, controller: AbortController): void {
+  // Do not buffer rejected or unsupported-encoding bodies. Abort synchronously,
+  // then request a best-effort stream cancel without awaiting untrusted cleanup.
   controller.abort();
   try {
     const cancellation = response.body?.cancel();

@@ -15,6 +15,15 @@ function rejectedResponse(status: number, cancel: () => Promise<void>): Response
   } as unknown as Response;
 }
 
+function unsupportedEncodingResponse(cancel: () => Promise<void>): Response {
+  return {
+    status: 200,
+    ok: true,
+    headers: new Headers({ "content-encoding": "gzip" }),
+    body: { cancel },
+  } as unknown as Response;
+}
+
 describe("identity-only bounded RPC", () => {
   it("sends identity encoding and returns a bounded result", async () => {
     const fetchFn = vi.fn().mockResolvedValue(response('{"jsonrpc":"2.0","id":1,"result":"0x1"}'));
@@ -81,6 +90,54 @@ describe("identity-only bounded RPC", () => {
         vi.fn().mockResolvedValue(response('{"result":"this is too large"}')),
       ).request("eth_chainId"),
     ).rejects.toMatchObject({ code: "RPC_RESPONSE_TOO_LARGE" });
+  });
+
+  it("disposes an unsupported-encoding body before returning its stable failure", async () => {
+    let bodyLive = true;
+    const cancel = vi.fn(async () => {
+      bodyLive = false;
+    });
+    const fetchFn = vi.fn().mockResolvedValue(unsupportedEncodingResponse(cancel));
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 1,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 1_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 100,
+      },
+      fetchFn,
+    );
+
+    await expect(rpc.request("eth_chainId")).rejects.toMatchObject({
+      code: "RPC_CONTENT_ENCODING_UNSUPPORTED",
+      stage: "rpc_response",
+    });
+    expect(fetchFn.mock.calls[0]?.[1].signal.aborted).toBe(true);
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(bodyLive).toBe(false);
+  });
+
+  it("does not let unsupported-encoding cleanup failure replace the primary code", async () => {
+    const cancel = vi.fn().mockRejectedValue(new Error("cleanup failure"));
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 1,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 1_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 100,
+      },
+      vi.fn().mockResolvedValue(unsupportedEncodingResponse(cancel)),
+    );
+
+    await expect(rpc.request("eth_chainId")).rejects.toMatchObject({
+      code: "RPC_CONTENT_ENCODING_UNSUPPORTED",
+      stage: "rpc_response",
+    });
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   it("fails deterministic JSON-RPC errors after one attempt without exposing provider text", async () => {

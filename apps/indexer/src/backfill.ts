@@ -43,6 +43,8 @@ export const MP003A_PROCESSING = {
 
 const LEASE_SAFETY_MARGIN_MS = 5_000;
 const COMMIT_SAFETY_MARGIN_MS = 1_000;
+export const FINAL_BATCH_COMMIT_RESERVE_MS = 1_000;
+export const SUCCESSFUL_COMPLETION_RESERVE_MS = 5_000;
 export const TERMINAL_PERSISTENCE_RESERVE_MS = 5_000;
 const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
 const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
@@ -88,7 +90,11 @@ const RESUME_RUNTIME_MS =
   RESUME_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
   CANONICAL_HEADER_RETRY_DELAYS * MAX_RETRY_AFTER_MS;
 export const MAX_ADMITTED_RUN_RUNTIME_MS =
-  PREFLIGHT_RUNTIME_MS + RESUME_RUNTIME_MS + MAX_BATCH_RUNTIME_MS;
+  PREFLIGHT_RUNTIME_MS +
+  RESUME_RUNTIME_MS +
+  MAX_BATCH_RUNTIME_MS +
+  FINAL_BATCH_COMMIT_RESERVE_MS +
+  SUCCESSFUL_COMPLETION_RESERVE_MS;
 
 if (MAX_ADMITTED_RUN_ATTEMPT_COST > MP003A_LIMIT_DEFAULTS.maxAttempts) {
   throw new Error("MP-003A attempt model exceeds its configured total budget");
@@ -164,6 +170,14 @@ export function assertBatchAdmission(rpc: IdentityRpc): void {
     throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "batch_admission");
 }
 
+export function assertFinalBatchAdmission(rpc: IdentityRpc): void {
+  if (
+    rpc.remainingRuntimeMs() <=
+    COMMIT_SAFETY_MARGIN_MS + FINAL_BATCH_COMMIT_RESERVE_MS + SUCCESSFUL_COMPLETION_RESERVE_MS
+  )
+    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "final_batch_admission");
+}
+
 function leaseDurationMs(): number {
   const retries = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation;
   // A valid Retry-After can replace ordinary exponential backoff on every retry.
@@ -173,11 +187,28 @@ function leaseDurationMs(): number {
   );
 }
 
-function persistenceTimeoutMs(rpc: IdentityRpc): number {
+function persistenceTimeoutMs(rpc: IdentityRpc, reservedCompletionMs = 0): number {
   const remaining = rpc.remainingRuntimeMs();
-  if (remaining <= COMMIT_SAFETY_MARGIN_MS)
+  if (remaining <= COMMIT_SAFETY_MARGIN_MS + reservedCompletionMs)
     throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "persistence_deadline");
-  return remaining - COMMIT_SAFETY_MARGIN_MS;
+  return remaining - COMMIT_SAFETY_MARGIN_MS - reservedCompletionMs;
+}
+
+function completionPersistenceTimeoutMs(rpc: IdentityRpc): number {
+  const remaining = rpc.remainingRuntimeMs();
+  if (remaining < SUCCESSFUL_COMPLETION_RESERVE_MS)
+    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "completion_deadline");
+  return SUCCESSFUL_COMPLETION_RESERVE_MS;
+}
+
+function finalBatchCommitTimeoutMs(rpc: IdentityRpc): number {
+  assertFinalBatchAdmission(rpc);
+  return FINAL_BATCH_COMMIT_RESERVE_MS;
+}
+
+function assertCompletionReserveAvailable(rpc: IdentityRpc): void {
+  if (rpc.remainingRuntimeMs() < SUCCESSFUL_COMPLETION_RESERVE_MS + COMMIT_SAFETY_MARGIN_MS)
+    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "completion_reserve");
 }
 
 function terminalPersistenceTimeoutMs(rpc: IdentityRpc): number {
@@ -214,12 +245,18 @@ export function runLogger(
 async function setTransactionStatementTimeout(
   tx: { $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => Promise<unknown> },
   rpc: IdentityRpc,
-  phase: "work" | "terminal" = "work",
+  phase: "work" | "final_commit" | "completion" | "terminal" = "work",
 ): Promise<void> {
   // SET LOCAL is released automatically when this transaction ends, so no
   // statement-timeout setting can leak into Prisma's pooled connections.
   const timeoutMs =
-    phase === "terminal" ? terminalPersistenceTimeoutMs(rpc) : persistenceTimeoutMs(rpc);
+    phase === "terminal"
+      ? terminalPersistenceTimeoutMs(rpc)
+      : phase === "final_commit"
+        ? finalBatchCommitTimeoutMs(rpc)
+        : phase === "completion"
+          ? completionPersistenceTimeoutMs(rpc)
+          : persistenceTimeoutMs(rpc);
   await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`;
 }
 
@@ -1123,13 +1160,20 @@ export async function commitBatch(
     completeBlock?: boolean;
     nextLogIndex?: number | null;
     nextRemainderJson?: string | null;
+    finalBatch?: boolean;
   },
 ): Promise<CheckpointState> {
   const { prisma } = deps;
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+  const transactionTimeoutMs = input.finalBatch
+    ? finalBatchCommitTimeoutMs(deps.rpc)
+    : persistenceTimeoutMs(deps.rpc);
   return prisma.$transaction(
     async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
+      await setTransactionStatementTimeout(
+        tx,
+        deps.rpc,
+        input.finalBatch ? "final_commit" : "work",
+      );
       const renewed = await tx.$executeRaw`
       UPDATE "CheckpointStream"
       SET "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
@@ -1279,7 +1323,8 @@ export async function commitBatch(
           },
         });
       }
-      persistenceTimeoutMs(deps.rpc);
+      if (input.finalBatch) assertCompletionReserveAvailable(deps.rpc);
+      else persistenceTimeoutMs(deps.rpc);
       // Direct unit callers may omit the initial all-null state; production
       // always supplies the claim snapshot for an exact compare-and-swap.
       const expected: CheckpointState = input.checkpoint ?? {
@@ -1392,18 +1437,22 @@ export async function releaseStreamClaim(
   );
 }
 
-async function completeRun(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
+export async function completeRun(
+  deps: RuntimeDeps,
+  streamId: string,
+  runId: string,
+): Promise<void> {
+  const transactionTimeoutMs = completionPersistenceTimeoutMs(deps.rpc);
   await deps.prisma.$transaction(
     async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
+      await setTransactionStatementTimeout(tx, deps.rpc, "completion");
       const released = await tx.checkpointStream.updateMany({
         where: { id: streamId, writerRunId: runId, status: "active" },
         data: { writerRunId: null, leaseExpiresAt: null },
       });
       if (released.count !== 1)
         throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
-      persistenceTimeoutMs(deps.rpc);
+      completionPersistenceTimeoutMs(deps.rpc);
       await tx.ingestionRun.update({
         where: { id: runId },
         data: {
@@ -1785,8 +1834,10 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       for (const [blockNumber, expectedHash] of canonicalBlocks) {
         await assertCanonical(deps.rpc, blockNumber, expectedHash);
       }
+      const completingRange = work.complete && end === args.toBlock;
       persistenceTimeoutMs(deps.rpc);
       await renewStreamLease(deps, stream.id, runId);
+      if (completingRange) assertFinalBatchAdmission(deps.rpc);
       checkpoint = await commitBatch(deps, {
         streamId: stream.id,
         runId,
@@ -1803,6 +1854,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         nextRemainderJson: work.complete
           ? null
           : observedRemainder(work.logs.at(-1)!, work.remainder),
+        finalBatch: completingRange,
       });
       log({
         event: "checkpoint_commit",
@@ -1815,7 +1867,6 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       });
       if (work.complete) next = end + 1n;
     }
-    persistenceTimeoutMs(deps.rpc);
     await completeRun(deps, stream.id, runId);
     log({
       event: "run_finish",

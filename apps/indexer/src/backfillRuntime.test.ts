@@ -21,6 +21,7 @@ import {
 } from "./backfillCore.js";
 import {
   assertBatchAdmission,
+  assertFinalBatchAdmission,
   assertConfirmedRange,
   assertCanonical,
   canonicalHeadersForLogs,
@@ -32,8 +33,10 @@ import {
   claimStream,
   classifyDatabaseImportFailure,
   classifyRunFailure,
+  completeRun,
   commitBatch,
   fetchValidatedLogs,
+  FINAL_BATCH_COMMIT_RESERVE_MS,
   MAX_ADMITTED_RUN_ATTEMPT_COST,
   MAX_ADMITTED_RUN_RUNTIME_MS,
   MAX_BATCH_ATTEMPT_COST,
@@ -52,6 +55,7 @@ import {
   runBackfillCli,
   sanitizedFailureDiagnostic,
   selectBlockWork,
+  SUCCESSFUL_COMPLETION_RESERVE_MS,
   TERMINAL_PERSISTENCE_RESERVE_MS,
   validateCommittedPrefix,
   validateObservedRemainder,
@@ -2629,6 +2633,51 @@ describe("MP-003A runtime persistence contracts", () => {
         remainingRuntimeMs: () => MAX_BATCH_RUNTIME_MS,
       } as never),
     ).toThrow("RPC_ATTEMPT_LIMIT_EXCEEDED");
+    expect(() =>
+      assertFinalBatchAdmission({
+        remainingRuntimeMs: () =>
+          SUCCESSFUL_COMPLETION_RESERVE_MS + FINAL_BATCH_COMMIT_RESERVE_MS + 1_001,
+      } as never),
+    ).not.toThrow();
+    expect(() =>
+      assertFinalBatchAdmission({
+        remainingRuntimeMs: () =>
+          SUCCESSFUL_COMPLETION_RESERVE_MS + FINAL_BATCH_COMMIT_RESERVE_MS + 1_000,
+      } as never),
+    ).toThrow("RUN_DEADLINE_EXCEEDED");
+  });
+
+  it("uses the reserved successful-completion window after a final batch admission", async () => {
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      checkpointStream: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+      ingestionRun: { update: vi.fn().mockResolvedValue(undefined) },
+    };
+    const transaction = vi.fn(
+      async (callback: (value: typeof tx) => Promise<void>, _options?: unknown) => callback(tx),
+    );
+    const rpc = {
+      attempts: 7,
+      remainingRuntimeMs: () => SUCCESSFUL_COMPLETION_RESERVE_MS,
+    };
+
+    assertFinalBatchAdmission({
+      remainingRuntimeMs: () =>
+        SUCCESSFUL_COMPLETION_RESERVE_MS + FINAL_BATCH_COMMIT_RESERVE_MS + 1_001,
+    } as never);
+    await completeRun(
+      { prisma: { $transaction: transaction }, rpc } as never,
+      "stream-id",
+      "run-id",
+    );
+
+    expect(transaction.mock.calls[0]?.[1]).toEqual({
+      maxWait: SUCCESSFUL_COMPLETION_RESERVE_MS,
+      timeout: SUCCESSFUL_COMPLETION_RESERVE_MS,
+    });
+    expect(tx.ingestionRun.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "completed" }) }),
+    );
   });
 
   it("uses an immutable in-block cursor to complete three valid launches without replaying them", () => {
