@@ -548,7 +548,7 @@ export function validateObservedRemainder(
   }
   const remaining = logs.filter((log) => log.logIndex > cursorLogIndex);
   if (
-    contract.remainder.length > remaining.length ||
+    contract.remainder.length !== remaining.length ||
     !contract.remainder.every((expected, index) => {
       const actual = remaining[index];
       return (
@@ -693,13 +693,18 @@ async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: stri
 }
 
 export async function assertCanonical(
-  client: PublicClient,
+  rpc: Pick<IdentityRpc, "request">,
   blockNumber: bigint,
   expectedHash?: string,
 ): Promise<string> {
-  const block = await client.getBlock({ blockNumber });
+  const raw = await rpc.request<unknown>("eth_getBlockByNumber", [toHex(blockNumber), false]);
+  const block =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : undefined;
+  const returnedNumber = block && jsonRpcQuantity(block.number);
   const hash =
-    typeof block.hash === "string" && canonicalBlockHashPattern.test(block.hash)
+    block && typeof block.hash === "string" && canonicalBlockHashPattern.test(block.hash)
       ? block.hash.toLowerCase()
       : undefined;
   const normalizedExpectedHash =
@@ -709,7 +714,9 @@ export async function assertCanonical(
         ? expectedHash.toLowerCase()
         : undefined;
   if (
-    block.number !== blockNumber ||
+    returnedNumber === undefined ||
+    returnedNumber > MAX_PERSISTED_BLOCK_NUMBER ||
+    returnedNumber !== blockNumber ||
     !hash ||
     (expectedHash !== undefined && (!normalizedExpectedHash || hash !== normalizedExpectedHash))
   )
@@ -718,7 +725,7 @@ export async function assertCanonical(
 }
 
 export async function canonicalHeadersForLogs(
-  client: PublicClient,
+  rpc: Pick<IdentityRpc, "request">,
   logs: CompleteLog[],
   endBlock: bigint,
   endBlockHash: string,
@@ -732,7 +739,7 @@ export async function canonicalHeadersForLogs(
   for (const log of logs) {
     let canonicalHash = headers.get(log.blockNumber);
     if (canonicalHash === undefined) {
-      canonicalHash = await assertCanonical(client, log.blockNumber);
+      canonicalHash = await assertCanonical(rpc, log.blockNumber);
       headers.set(log.blockNumber, canonicalHash);
     }
     if (log.blockHash.toLowerCase() !== canonicalHash.toLowerCase())
@@ -1689,7 +1696,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
     stream = await claimStream(deps, args, model, runId);
     deps.rpc.setBeforeRequest(() => renewStreamLease(deps, stream!.id, runId));
     if (stream.highestCommittedBlock !== null && stream.highestCommittedHash) {
-      await assertCanonical(deps.client, stream.highestCommittedBlock, stream.highestCommittedHash);
+      await assertCanonical(deps.rpc, stream.highestCommittedBlock, stream.highestCommittedHash);
     }
     // Historical deployment code is checked by the adapter before every launch;
     // this archive anchor makes the preflight mandatory even for empty ranges.
@@ -1719,7 +1726,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         next + BigInt(MP003A_LIMIT_DEFAULTS.maxBlockRange - 1) > args.toBlock
           ? args.toBlock
           : next + BigInt(MP003A_LIMIT_DEFAULTS.maxBlockRange - 1);
-      const initialEndHash = await assertCanonical(deps.client, end);
+      const initialEndHash = await assertCanonical(deps.rpc, end);
       if (
         checkpoint.inProgressBlockHash !== null &&
         checkpoint.inProgressBlockHash.toLowerCase() !== initialEndHash.toLowerCase()
@@ -1733,12 +1740,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         }
         validateObservedRemainder(candidate, checkpoint, observedContract);
       });
-      const canonicalHeaders = await canonicalHeadersForLogs(
-        deps.client,
-        logs,
-        end,
-        initialEndHash,
-      );
+      const canonicalHeaders = await canonicalHeadersForLogs(deps.rpc, logs, end, initialEndHash);
       const work = selectBlockWork(logs, checkpoint.inProgressLogIndex);
       const dispositions = await processLogs(deps.client, work.logs);
       const canonicalBlocks = new Map<bigint, string>([[end, initialEndHash]]);
@@ -1749,7 +1751,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         canonicalBlocks.set(log.blockNumber, canonicalHash);
       }
       for (const [blockNumber, expectedHash] of canonicalBlocks) {
-        await assertCanonical(deps.client, blockNumber, expectedHash);
+        await assertCanonical(deps.rpc, blockNumber, expectedHash);
       }
       persistenceTimeoutMs(deps.rpc);
       await renewStreamLease(deps, stream.id, runId);
@@ -1847,7 +1849,7 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
   const { client, rpc } = deps;
   const knownLaunch = ponsV2Deployment.knownLaunch;
   const canonicalKnownBlockHash = await assertCanonical(
-    client,
+    rpc,
     knownLaunch.blockNumber,
     knownLaunch.blockHash,
   );
