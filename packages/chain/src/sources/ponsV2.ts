@@ -41,6 +41,7 @@ export const ponsV2Deployment = {
     "ponsdotdev/pons-labs contractsV2/src/v2 @ 162310fbd1217717e2f5e4cde794d6a11322b469, candidate ABI reviewed 2026-09-19; live log/call cross-check; not a bytecode-exact match",
   deploymentProvenance:
     "ponsdotdev/pons-labs README @ 162310fbd1217717e2f5e4cde794d6a11322b469 factory candidate; live eth_getCode and emitter check; exact deployment source and block unverified",
+  deploymentProvenanceReviewedAt: "2026-09-21T00:00:00.000Z",
 } as const;
 
 const ponsV2EventFragment =

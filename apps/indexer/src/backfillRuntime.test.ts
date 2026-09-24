@@ -55,6 +55,7 @@ import {
   runBackfillCli,
   sanitizedFailureDiagnostic,
   selectBlockWork,
+  sourceDeploymentDescriptor,
   SUCCESSFUL_COMPLETION_RESERVE_MS,
   TERMINAL_PERSISTENCE_RESERVE_MS,
   validateCommittedPrefix,
@@ -170,6 +171,9 @@ function sourceDeploymentRecord(overrides: Record<string, unknown> = {}) {
     runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
     proxyImplementation: null,
     proxyImplementationHash: null,
+    deploymentProvenance: ponsV2Deployment.deploymentProvenance,
+    deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
+    deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
     ...overrides,
   };
 }
@@ -535,6 +539,9 @@ describe("MP-003A runtime persistence contracts", () => {
       runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
       proxyImplementation: null,
       proxyImplementationHash: null,
+      deploymentProvenance: ponsV2Deployment.deploymentProvenance,
+      deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
+      deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
     };
     expect(() => assertImmutableSourceDeployment(expected, expected)).not.toThrow();
     for (const conflictingDescriptor of [
@@ -545,11 +552,148 @@ describe("MP-003A runtime persistence contracts", () => {
       { runtimeVerifiedBlock: expected.runtimeVerifiedBlock + 1n },
       { runtimeVerifiedHash: `0x${"e".repeat(64)}` },
       { proxyImplementation: "0x1111111111111111111111111111111111111111" },
+      { deploymentProvenance: "different reviewed source" },
+      { deploymentReviewedAt: new Date("2026-09-22T00:00:00.000Z") },
     ]) {
       expect(() =>
         assertImmutableSourceDeployment({ ...expected, ...conflictingDescriptor }, expected),
       ).toThrow("SOURCE_DEPLOYMENT_CONFLICT");
     }
+  });
+
+  it("uses reviewed deployment provenance rather than SourceDeployment insertion time", () => {
+    const descriptor = sourceDeploymentDescriptor();
+
+    expect(descriptor).toMatchObject({
+      deploymentProvenance: ponsV2Deployment.deploymentProvenance,
+      deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
+      deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
+    });
+    expect(descriptor).not.toHaveProperty("createdAt");
+  });
+
+  it("creates SourceDeployment with exact reviewed provenance", async () => {
+    const sourceDeployment = {
+      upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+        id: "deployment-id",
+        ...create,
+      })),
+    };
+    const abiFragmentSet = {
+      upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+        id: "abi-id",
+        ...create,
+      })),
+    };
+    const processingIdentity = {
+      upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+        id: "identity-id",
+        ...create,
+      })),
+    };
+    const ingestionRun = {
+      create: vi.fn().mockRejectedValue(new Error("expected setup stop")),
+      update: vi.fn(),
+    };
+
+    await runBackfill(parseBackfillArgs(["--from-block", "10", "--to-block", "10"]), {
+      prisma: transactionPrisma({
+        sourceDeployment,
+        abiFragmentSet,
+        processingIdentity,
+        ingestionRun,
+      }),
+      rpc: liveDeadline,
+      log: vi.fn(),
+    } as never).catch(() => undefined);
+
+    expect(sourceDeployment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          deploymentProvenance: ponsV2Deployment.deploymentProvenance,
+          deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
+          deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
+        }),
+      }),
+    );
+  });
+
+  it("keeps launch facts linked to SourceDeployment without duplicating deployment provenance", async () => {
+    const factCreate = vi.fn();
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        if (strings.join("").includes("SELECT COUNT")) return [{ records: 0n, bytes: 0n }];
+        return [
+          {
+            id: values[0],
+            chainId: values[1],
+            blockNumber: values[2],
+            blockHash: values[3],
+            transactionHash: values[4],
+            logIndex: values[5],
+            emitterAddress: values[6],
+            topicsJson: values[7],
+            data: values[8],
+            contentHash: values[9],
+            canonicalStatus: values[10],
+          },
+        ];
+      }),
+      canonicalBlockEvidence: { upsert: vi.fn() },
+      rawLogEvidence: { findUnique: vi.fn().mockResolvedValue(null) },
+      processingOutcome: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: "outcome-id" }),
+      },
+      asset: {
+        upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+          id: `asset-${String(create.tokenAddress)}`,
+          ...create,
+        })),
+      },
+      ponsV2LaunchFact: { create: factCreate },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    );
+
+    await commitBatch(
+      { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+      {
+        streamId: "stream-id",
+        runId: "run-id",
+        model: {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        },
+        fromBlock: eventLog.blockNumber,
+        toBlock: eventLog.blockNumber,
+        toHash: eventLog.blockHash,
+        canonicalBlocks: new Map([[eventLog.blockNumber, eventLog.blockHash]]),
+        dispositions: [
+          {
+            kind: "verified",
+            log: eventLog,
+            launch: {
+              token: "0x2222222222222222222222222222222222222222",
+              curve: "0x3333333333333333333333333333333333333333",
+              deployer: "0x4444444444444444444444444444444444444444",
+              pairToken: "0x5555555555555555555555555555555555555555",
+              launchConfigId: 1n,
+              graduationThreshold: 2n,
+            },
+          },
+        ],
+        quarantineBytes: 1_024,
+      } as never,
+    );
+
+    const fact = factCreate.mock.calls[0]?.[0].data as Record<string, unknown>;
+    expect(fact).toMatchObject({ sourceDeploymentId: "deployment-id" });
+    expect(fact).not.toHaveProperty("deploymentProvenance");
+    expect(fact).not.toHaveProperty("deploymentSourceCommit");
+    expect(fact).not.toHaveProperty("deploymentReviewedAt");
   });
 
   it("persists the exact canonical MP-003A ABI fragment payload and rejects layout conflicts", () => {

@@ -294,7 +294,7 @@ export function processingFingerprint(
   });
 }
 
-type SourceDeploymentDescriptor = {
+export type SourceDeploymentDescriptor = {
   chainId: number;
   protocol: string;
   generation: string;
@@ -306,6 +306,9 @@ type SourceDeploymentDescriptor = {
   runtimeVerifiedHash: string;
   proxyImplementation: string | null;
   proxyImplementationHash: string | null;
+  deploymentProvenance: string;
+  deploymentSourceCommit: string;
+  deploymentReviewedAt: Date;
 };
 
 export type AbiFragmentSetDescriptor = {
@@ -317,7 +320,7 @@ export type AbiFragmentSetDescriptor = {
   liveVerified: boolean;
 };
 
-function sourceDeploymentDescriptor(): SourceDeploymentDescriptor {
+export function sourceDeploymentDescriptor(): SourceDeploymentDescriptor {
   return {
     chainId: ROBINHOOD_CHAIN_ID,
     protocol: "pons",
@@ -330,6 +333,9 @@ function sourceDeploymentDescriptor(): SourceDeploymentDescriptor {
     runtimeVerifiedHash: ponsV2Deployment.knownLaunch.blockHash,
     proxyImplementation: null,
     proxyImplementationHash: null,
+    deploymentProvenance: ponsV2Deployment.deploymentProvenance,
+    deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
+    deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
   };
 }
 
@@ -338,8 +344,11 @@ export function assertImmutableSourceDeployment(
   expected: SourceDeploymentDescriptor,
 ): void {
   if (
+    persisted.deploymentReviewedAt.getTime() !== expected.deploymentReviewedAt.getTime() ||
     Object.entries(expected).some(
-      ([key, value]) => persisted[key as keyof SourceDeploymentDescriptor] !== value,
+      ([key, value]) =>
+        key !== "deploymentReviewedAt" &&
+        persisted[key as keyof SourceDeploymentDescriptor] !== value,
     )
   )
     throw new BackfillFailure("SOURCE_DEPLOYMENT_CONFLICT", "source_deployment");

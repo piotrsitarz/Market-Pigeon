@@ -51,6 +51,9 @@ model SourceDeployment {
   runtimeVerifiedHash    String
   proxyImplementation    String?
   proxyImplementationHash String?
+  deploymentProvenance   String
+  deploymentSourceCommit String
+  deploymentReviewedAt   DateTime
   createdAt              DateTime             @default(now())
   processingIdentities   ProcessingIdentity[]
   abiFragmentSets        AbiFragmentSet[]
