@@ -141,17 +141,25 @@ export class ProofFailure extends Error {
   }
 }
 
-export function assertPonsV2FactoryRuntime(
-  code: `0x${string}` | undefined,
+const hexBytesPattern = /^0x(?:[0-9a-fA-F]{2})*$/;
+
+/** Validates an eth_getCode value as byte data, never as an odd-length quantity. */
+function assertPonsV2DeployedCode(
+  code: unknown,
+  stage: "factory_code" | "launch_code" | "token_code" | "curve_code",
   blockNumber?: bigint,
-): void {
-  if (!code || code === "0x") {
-    throw new ProofFailure("CONTRACT_CODE_MISSING", "factory_code", {
+): asserts code is `0x${string}` {
+  if (typeof code !== "string" || !hexBytesPattern.test(code) || code === "0x") {
+    throw new ProofFailure("CONTRACT_CODE_MISSING", stage, {
       chainId: ROBINHOOD_CHAIN_ID,
       factory: ponsV2Deployment.factory,
       blockNumber,
     });
   }
+}
+
+export function assertPonsV2FactoryRuntime(code: unknown, blockNumber?: bigint): void {
+  assertPonsV2DeployedCode(code, "factory_code", blockNumber);
   if (keccak256(code) !== ponsV2Deployment.runtimeCodeHash) {
     throw new ProofFailure("DEPLOYMENT_CODE_MISMATCH", "factory_code", {
       chainId: ROBINHOOD_CHAIN_ID,
@@ -365,13 +373,8 @@ export async function verifyPonsV2Launch(
   }
   const tokenCode = await client.getCode({ address: token, blockNumber: log.blockNumber });
   const curveCode = await client.getCode({ address: curve, blockNumber: log.blockNumber });
-  if (!tokenCode || tokenCode === "0x" || !curveCode || curveCode === "0x") {
-    throw new ProofFailure("CONTRACT_CODE_MISSING", "launch_code", {
-      chainId: ROBINHOOD_CHAIN_ID,
-      factory: ponsV2Deployment.factory,
-      blockNumber: log.blockNumber,
-    });
-  }
+  assertPonsV2DeployedCode(tokenCode, "launch_code", log.blockNumber);
+  assertPonsV2DeployedCode(curveCode, "launch_code", log.blockNumber);
   const curveReadContext = {
     chainId: ROBINHOOD_CHAIN_ID,
     factory: ponsV2Deployment.factory,
@@ -664,18 +667,8 @@ export async function provePonsV2(
   }
   const tokenCode = await client.getCode({ address: token, blockNumber: eventBlock });
   const curveCode = await client.getCode({ address: curve, blockNumber: eventBlock });
-  if (!tokenCode || tokenCode === "0x")
-    throw new ProofFailure("CONTRACT_CODE_MISSING", "token_code", {
-      chainId,
-      factory,
-      blockNumber: eventBlock,
-    });
-  if (!curveCode || curveCode === "0x")
-    throw new ProofFailure("CONTRACT_CODE_MISSING", "curve_code", {
-      chainId,
-      factory,
-      blockNumber: eventBlock,
-    });
+  assertPonsV2DeployedCode(tokenCode, "token_code", eventBlock);
+  assertPonsV2DeployedCode(curveCode, "curve_code", eventBlock);
   const curveReadContext = { chainId, factory, blockNumber: stateBlockNumber };
   const curveToken = await readLaunchState(
     () =>

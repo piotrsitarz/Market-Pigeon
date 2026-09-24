@@ -1289,22 +1289,30 @@ export async function commitBatch(
         )
           throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
       }
-      const advanced = await tx.checkpointStream.updateMany({
-        where: {
-          id: input.streamId,
-          writerRunId: input.runId,
-          status: "active",
-          highestCommittedBlock: expected.highestCommittedBlock,
-          highestCommittedHash: expected.highestCommittedHash,
-          inProgressBlockNumber: expected.inProgressBlockNumber,
-          inProgressBlockHash: expected.inProgressBlockHash,
-          inProgressLogIndex: expected.inProgressLogIndex,
-          inProgressRemainderJson: expected.inProgressRemainderJson,
-        },
-        data: next,
-      });
-      if (advanced.count !== 1)
-        throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
+      // This is deliberately a database-time compare-and-swap. PostgreSQL's
+      // clock_timestamp() is evaluated at this final statement rather than at
+      // transaction start. Earlier batch writes remain transactional, so a
+      // zero-row result rolls them back with the failed checkpoint advance.
+      const advanced = await tx.$executeRaw`
+        UPDATE "CheckpointStream"
+        SET "highestCommittedBlock" = ${next.highestCommittedBlock},
+            "highestCommittedHash" = ${next.highestCommittedHash},
+            "inProgressBlockNumber" = ${next.inProgressBlockNumber},
+            "inProgressBlockHash" = ${next.inProgressBlockHash},
+            "inProgressLogIndex" = ${next.inProgressLogIndex},
+            "inProgressRemainderJson" = ${next.inProgressRemainderJson}
+        WHERE id = ${input.streamId}
+          AND "writerRunId" = ${input.runId}
+          AND status = 'active'
+          AND "leaseExpiresAt" > clock_timestamp()
+          AND "highestCommittedBlock" IS NOT DISTINCT FROM ${expected.highestCommittedBlock}
+          AND "highestCommittedHash" IS NOT DISTINCT FROM ${expected.highestCommittedHash}
+          AND "inProgressBlockNumber" IS NOT DISTINCT FROM ${expected.inProgressBlockNumber}
+          AND "inProgressBlockHash" IS NOT DISTINCT FROM ${expected.inProgressBlockHash}
+          AND "inProgressLogIndex" IS NOT DISTINCT FROM ${expected.inProgressLogIndex}
+          AND "inProgressRemainderJson" IS NOT DISTINCT FROM ${expected.inProgressRemainderJson}
+      `;
+      if (advanced !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
       return next;
     },
     { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },

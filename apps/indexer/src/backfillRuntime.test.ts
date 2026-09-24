@@ -1440,7 +1440,10 @@ describe("MP-003A runtime persistence contracts", () => {
       inProgressBlockNumber: null,
     });
     expect(canonical).toHaveBeenCalledTimes(1);
-    expect(checkpoint).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(3);
+    expect(tx.$executeRaw.mock.calls[2]?.[0]?.join("")).toContain(
+      'AND "leaseExpiresAt" > clock_timestamp()',
+    );
   });
 
   it("stops a batch before any persistence after lease renewal reports claim loss", async () => {
@@ -1478,12 +1481,15 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("refuses to overwrite a higher or hash-conflicting checkpoint cursor", async () => {
-    const checkpoint = vi.fn().mockResolvedValue({ count: 0 });
+    const execute = vi
+      .fn()
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(0);
     const tx = {
-      $executeRaw: vi.fn().mockResolvedValue(1),
+      $executeRaw: execute,
       $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
       canonicalBlockEvidence: { upsert: vi.fn() },
-      checkpointStream: { updateMany: checkpoint },
     };
     const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<void>) =>
       callback(tx),
@@ -1511,17 +1517,100 @@ describe("MP-003A runtime persistence contracts", () => {
         } as never,
       ),
     ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST" });
-    expect(checkpoint).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          highestCommittedBlock: null,
-          highestCommittedHash: null,
-          inProgressBlockNumber: null,
-          inProgressBlockHash: null,
-          inProgressLogIndex: null,
-        }),
-      }),
+    expect(execute.mock.calls[2]?.[0]?.join("")).toContain(
+      'AND "leaseExpiresAt" > clock_timestamp()',
     );
+    expect(execute.mock.calls[2]?.[0]?.join("")).toContain("IS NOT DISTINCT FROM");
+  });
+
+  it("rolls back staged batch evidence when the final database-time lease CAS has expired", async () => {
+    const committed = { canonical: 0, evidence: 0, outcome: 0, admission: 0, checkpoint: 0 };
+    let staged = { canonical: 0, evidence: 0, outcome: 0, admission: 0, checkpoint: 0 };
+    const execute = vi.fn(async (strings: TemplateStringsArray) => {
+      const sql = strings.join("");
+      if (sql.includes('UPDATE "CheckpointStream"') && sql.includes("IS NOT DISTINCT FROM")) {
+        staged.checkpoint += 1;
+        return 0; // The database-time lease predicate failed after slow writes.
+      }
+      return 1;
+    });
+    const tx = {
+      $executeRaw: execute,
+      $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+        if (strings.join("").includes("SELECT COUNT")) return [{ records: 0n, bytes: 0n }];
+        staged.evidence += 1;
+        return [
+          {
+            id: "raw-id",
+            chainId: values[1],
+            blockNumber: values[2],
+            blockHash: values[3],
+            transactionHash: values[4],
+            logIndex: values[5],
+            emitterAddress: values[6],
+            topicsJson: values[7],
+            data: values[8],
+            contentHash: values[9],
+            sourceDeploymentId: values[10],
+            canonicalStatus: values[11],
+          },
+        ];
+      }),
+      canonicalBlockEvidence: { upsert: vi.fn(async () => (staged.canonical += 1)) },
+      rawLogEvidence: { findUnique: vi.fn().mockResolvedValue(null) },
+      processingOutcome: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async () => {
+          staged.outcome += 1;
+          return { id: "outcome-id" };
+        }),
+      },
+      ingestionRunQuarantine: {
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn(async () => (staged.admission += 1)),
+      },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) => {
+      staged = { canonical: 0, evidence: 0, outcome: 0, admission: 0, checkpoint: 0 };
+      try {
+        const result = await callback(tx);
+        Object.assign(committed, staged);
+        return result;
+      } catch (error) {
+        // Emulate PostgreSQL transaction rollback: staged writes never publish.
+        throw error;
+      }
+    });
+
+    await expect(
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc: liveDeadline } as never,
+        {
+          streamId: "stream-id",
+          runId: "run-id",
+          model: {
+            sourceDeployment: { id: "deployment-id" },
+            processingIdentity: { id: "identity-id" },
+          },
+          fromBlock: 10n,
+          toBlock: 10n,
+          toHash: eventLog.blockHash,
+          canonicalBlocks: new Map([[10n, eventLog.blockHash]]),
+          dispositions: [
+            { kind: "quarantined", code: "ABI_DECODE_FAILED", stage: "decode", log: eventLog },
+          ],
+          quarantineBytes: 1_024,
+        } as never,
+      ),
+    ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST", stage: "checkpoint_commit" });
+    expect(staged).toEqual({ canonical: 1, evidence: 1, outcome: 1, admission: 1, checkpoint: 1 });
+    expect(committed).toEqual({
+      canonical: 0,
+      evidence: 0,
+      outcome: 0,
+      admission: 0,
+      checkpoint: 0,
+    });
   });
 
   it("persists a partial block cursor atomically before the contiguous block checkpoint", async () => {
@@ -1532,12 +1621,10 @@ describe("MP-003A runtime persistence contracts", () => {
     };
     const remainderLog = { ...cursorLog, logIndex: 3 };
     const remainderJson = observedRemainder(cursorLog, [remainderLog]);
-    const checkpoint = vi.fn().mockResolvedValue({ count: 1 });
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
       $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
       canonicalBlockEvidence: { upsert: vi.fn() },
-      checkpointStream: { updateMany: checkpoint },
     };
     const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<unknown>) =>
       callback(tx),
@@ -1578,14 +1665,8 @@ describe("MP-003A runtime persistence contracts", () => {
       inProgressLogIndex: 2,
       inProgressRemainderJson: remainderJson,
     });
-    expect(checkpoint).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          highestCommittedBlock: null,
-          inProgressBlockNumber: 10n,
-          inProgressLogIndex: 2,
-        }),
-      }),
+    expect(tx.$executeRaw.mock.calls[2]?.[0]?.join("")).toContain(
+      'AND "leaseExpiresAt" > clock_timestamp()',
     );
     const completed = await commitBatch(
       { prisma: { $transaction: transaction }, rpc: { remainingRuntimeMs: () => 10_000 } } as never,

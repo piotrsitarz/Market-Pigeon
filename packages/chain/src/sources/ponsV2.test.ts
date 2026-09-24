@@ -22,6 +22,7 @@ import {
   ponsV2Event,
   provePonsV2,
   requiredAddress,
+  verifyPonsV2Launch,
   type PonsV2LaunchLog,
 } from "./ponsV2.js";
 import { DeterministicContractCallFailure } from "../client.js";
@@ -285,6 +286,69 @@ describe("Pons V2 verification", () => {
       code: "DEPLOYMENT_CODE_MISMATCH",
       stage: "factory_code",
       context: { blockNumber: 900n },
+    });
+  });
+
+  it.each([
+    ["token", 2, "token_code"],
+    ["curve", 3, "curve_code"],
+  ] as const)(
+    "accepts well-formed non-empty %s bytecode as deployment evidence",
+    async (_role, codeCall, stage) => {
+      const { mock, client } = mockClient();
+      mock.getCode.mockImplementation((_input: unknown) => {
+        const call = mock.getCode.mock.calls.length;
+        return call === codeCall + 1 ? "0x00" : reviewedFactoryCode;
+      });
+
+      await expect(provePonsV2(client, { mode: "recent" })).resolves.toMatchObject({
+        verification: expect.objectContaining({
+          [stage === "token_code" ? "tokenCode" : "curveCode"]: true,
+        }),
+      });
+    },
+  );
+
+  it.each(["0x", "0x0", "0x001", "0xzz", "6000"])(
+    "rejects malformed or empty token bytecode %s",
+    async (code) => {
+      const { mock, client } = mockClient();
+      mock.getCode
+        .mockResolvedValueOnce(reviewedFactoryCode)
+        .mockResolvedValueOnce(reviewedFactoryCode)
+        .mockResolvedValueOnce(code);
+
+      await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+        code: "CONTRACT_CODE_MISSING",
+        stage: "token_code",
+      });
+    },
+  );
+
+  it.each(["0x", "0x0", "0x001", "0xzz", "6000"])(
+    "rejects malformed or empty curve bytecode %s",
+    async (code) => {
+      const { mock, client } = mockClient();
+      mock.getCode
+        .mockResolvedValueOnce(reviewedFactoryCode)
+        .mockResolvedValueOnce(reviewedFactoryCode)
+        .mockResolvedValueOnce("0x00")
+        .mockResolvedValueOnce(code);
+
+      await expect(provePonsV2(client, { mode: "recent" })).rejects.toMatchObject({
+        code: "CONTRACT_CODE_MISSING",
+        stage: "curve_code",
+      });
+    },
+  );
+
+  it("rejects malformed token bytecode in the adapter before a launch can verify", async () => {
+    const { mock, client } = mockClient();
+    mock.getCode.mockResolvedValueOnce(reviewedFactoryCode).mockResolvedValueOnce("0x0");
+
+    await expect(verifyPonsV2Launch(client, eventLog, eventLog.blockNumber)).rejects.toMatchObject({
+      code: "CONTRACT_CODE_MISSING",
+      stage: "launch_code",
     });
   });
 
