@@ -1010,7 +1010,7 @@ describe("MP-003A runtime persistence contracts", () => {
     });
   });
 
-  it("durably blocks a canonicality-failed stream only while this run owns its lease", async () => {
+  it("durably blocks a canonicality-failed stream only while this run owns a live statement-time lease", async () => {
     const execute = vi.fn().mockResolvedValue(1);
 
     await expect(
@@ -1023,13 +1023,28 @@ describe("MP-003A runtime persistence contracts", () => {
 
     expect(execute.mock.calls[1]?.[0]?.join("")).toContain("SET status = 'blocked'");
     expect(execute.mock.calls[1]?.[0]?.join("?")).toContain(
-      'WHERE id = ? AND "writerRunId" = ? AND "leaseExpiresAt" > CURRENT_TIMESTAMP',
+      'WHERE id = ? AND "writerRunId" = ? AND "leaseExpiresAt" > clock_timestamp()',
     );
     expect(execute.mock.calls[1]?.slice(1)).toEqual(["stream-id", "run-id"]);
   });
 
-  it("reports claim loss instead of pretending a stale canonicality block succeeded", async () => {
-    const execute = vi.fn().mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+  it("rejects a canonicality block when statement-time lease evaluation observes expiry", async () => {
+    const transactionStartedAt = 1_000;
+    const statementExecutedAt = 2_000;
+    const leaseExpiresAt = 1_500;
+    let blocked = false;
+    const execute = vi.fn((strings: TemplateStringsArray) => {
+      const sql = strings.join("");
+      if (!sql.includes("SET status = 'blocked'")) return 1;
+      if (!sql.includes('"leaseExpiresAt" > clock_timestamp()')) return 1;
+      if (leaseExpiresAt > statementExecutedAt) {
+        blocked = true;
+        return 1;
+      }
+      return 0;
+    });
+    expect(transactionStartedAt).toBeLessThan(leaseExpiresAt);
+    expect(leaseExpiresAt).toBeLessThan(statementExecutedAt);
 
     await expect(
       blockStream(
@@ -1039,11 +1054,37 @@ describe("MP-003A runtime persistence contracts", () => {
       ),
     ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST", stage: "stream_block" });
 
-    // The conditional predicate protects a claim that belongs to another invocation.
+    // A statement delayed past expiry affects zero rows rather than blocking the stream.
     expect(execute.mock.calls[1]?.[0]?.join("?")).toContain(
-      'WHERE id = ? AND "writerRunId" = ? AND "leaseExpiresAt" > CURRENT_TIMESTAMP',
+      'WHERE id = ? AND "writerRunId" = ? AND "leaseExpiresAt" > clock_timestamp()',
     );
     expect(execute.mock.calls[1]?.slice(1)).toEqual(["stream-id", "run-id"]);
+    expect(blocked).toBe(false);
+  });
+
+  it("never blocks a claim owned by another writer", async () => {
+    const otherRunId = "other-run-id";
+    let blocked = false;
+    const execute = vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
+      const sql = strings.join("");
+      if (!sql.includes("SET status = 'blocked'")) return 1;
+      if (values[0] === "stream-id" && values[1] === otherRunId) {
+        blocked = true;
+        return 1;
+      }
+      return 0;
+    });
+
+    await expect(
+      blockStream(
+        { prisma: transactionPrisma({ $executeRaw: execute }), rpc: liveDeadline } as never,
+        "stream-id",
+        "run-id",
+      ),
+    ).rejects.toMatchObject({ code: "CHECKPOINT_CLAIM_LOST", stage: "stream_block" });
+
+    expect(execute.mock.calls[1]?.slice(1)).toEqual(["stream-id", "run-id"]);
+    expect(blocked).toBe(false);
   });
 
   it("persists a failed run after conditional claim cleanup reports ownership loss", async () => {

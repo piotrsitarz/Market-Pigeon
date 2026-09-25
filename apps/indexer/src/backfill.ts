@@ -484,9 +484,13 @@ export async function claimStream(
       const claimed = await prisma.$queryRaw<ClaimedStream[]>`
     UPDATE "CheckpointStream"
     SET "writerRunId" = ${runId},
-        "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
+        "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
     WHERE id = ${stream.id} AND status = 'active'
-      AND ("writerRunId" IS NULL OR "writerRunId" = ${runId} OR "leaseExpiresAt" <= CURRENT_TIMESTAMP)
+      AND (
+        "writerRunId" IS NULL
+        OR ("writerRunId" = ${runId} AND "leaseExpiresAt" > clock_timestamp())
+        OR ("writerRunId" <> ${runId} AND "leaseExpiresAt" <= clock_timestamp())
+      )
     RETURNING id, "fromBlock", "toBlock", "highestCommittedBlock", "highestCommittedHash",
       "inProgressBlockNumber", "inProgressBlockHash", "inProgressLogIndex", "inProgressRemainderJson"
       `;
@@ -756,9 +760,9 @@ async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: stri
       await setTransactionStatementTimeout(tx, deps.rpc);
       const renewed = await tx.$executeRaw`
     UPDATE "CheckpointStream"
-    SET "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
+    SET "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
     WHERE id = ${streamId} AND "writerRunId" = ${runId}
-      AND "leaseExpiresAt" > CURRENT_TIMESTAMP AND status = 'active'
+      AND "leaseExpiresAt" > clock_timestamp() AND status = 'active'
       `;
       if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_renewal");
     },
@@ -1195,9 +1199,9 @@ export async function commitBatch(
       );
       const renewed = await tx.$executeRaw`
       UPDATE "CheckpointStream"
-      SET "leaseExpiresAt" = CURRENT_TIMESTAMP + ${leaseDurationMs()} * INTERVAL '1 millisecond'
+      SET "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
       WHERE id = ${input.streamId} AND "writerRunId" = ${input.runId}
-        AND "leaseExpiresAt" > CURRENT_TIMESTAMP AND status = 'active'
+        AND "leaseExpiresAt" > clock_timestamp() AND status = 'active'
     `;
       if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
       const batchQuarantines = await newQuarantineTotals(
@@ -1428,7 +1432,7 @@ export async function blockStream(
       const blocked = await tx.$executeRaw`
     UPDATE "CheckpointStream"
     SET status = 'blocked', "writerRunId" = NULL, "leaseExpiresAt" = NULL
-    WHERE id = ${streamId} AND "writerRunId" = ${runId} AND "leaseExpiresAt" > CURRENT_TIMESTAMP
+    WHERE id = ${streamId} AND "writerRunId" = ${runId} AND "leaseExpiresAt" > clock_timestamp()
       `;
       if (blocked !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_block");
     },
