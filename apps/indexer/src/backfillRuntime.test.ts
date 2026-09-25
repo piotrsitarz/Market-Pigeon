@@ -164,7 +164,7 @@ function sourceDeploymentRecord(overrides: Record<string, unknown> = {}) {
     protocol: "pons",
     generation: ponsV2Deployment.generation,
     factoryAddress: ponsV2Deployment.factory,
-    descriptorVersion: MP003A_PROCESSING.adapterVersion,
+    descriptorVersion: ponsV2Deployment.adapterVersion,
     runtimeHash: ponsV2Deployment.runtimeCodeHash,
     runtimeHashAlgorithm: "keccak256",
     runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
@@ -399,6 +399,35 @@ describe("MP-003A runtime persistence contracts", () => {
     ).not.toBe(baseline);
   });
 
+  it("separates Pons adapter and MP-003A pipeline versions in processing identity", () => {
+    const baseline = processingFingerprint();
+    const sourceAdapterChanged = processingFingerprint(undefined, {
+      sourceAdapterVersion: "pons-v2-source-adapter-next",
+    });
+    const pipelineChanged = processingFingerprint(undefined, {
+      ingestionPipelineVersion: "mp-003a-pipeline-next",
+    });
+
+    expect(sourceAdapterChanged).not.toBe(baseline);
+    expect(pipelineChanged).not.toBe(baseline);
+    expect(processingFingerprint()).toBe(baseline);
+    expect(
+      streamKey({
+        sourceDeploymentId: "pons-v2-source-adapter-next",
+        processingIdentityId: sourceAdapterChanged,
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+    ).not.toBe(
+      streamKey({
+        sourceDeploymentId: ponsV2Deployment.adapterVersion,
+        processingIdentityId: baseline,
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+    );
+  });
+
   it("rejects a canonical header returned for a different requested block height", async () => {
     const { rpc } = provenanceRpc([
       { number: "0xb", hash: `0x${"a".repeat(64)}` },
@@ -532,7 +561,7 @@ describe("MP-003A runtime persistence contracts", () => {
       protocol: "pons",
       generation: ponsV2Deployment.generation,
       factoryAddress: ponsV2Deployment.factory,
-      descriptorVersion: MP003A_PROCESSING.adapterVersion,
+      descriptorVersion: ponsV2Deployment.adapterVersion,
       runtimeHash: ponsV2Deployment.runtimeCodeHash,
       runtimeHashAlgorithm: "keccak256",
       runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
@@ -547,6 +576,7 @@ describe("MP-003A runtime persistence contracts", () => {
     for (const conflictingDescriptor of [
       { protocol: "other" },
       { generation: "other" },
+      { descriptorVersion: "other" },
       { runtimeHash: `0x${"f".repeat(64)}` },
       { runtimeHashAlgorithm: "other" },
       { runtimeVerifiedBlock: expected.runtimeVerifiedBlock + 1n },
@@ -565,6 +595,7 @@ describe("MP-003A runtime persistence contracts", () => {
     const descriptor = sourceDeploymentDescriptor();
 
     expect(descriptor).toMatchObject({
+      descriptorVersion: ponsV2Deployment.adapterVersion,
       deploymentProvenance: ponsV2Deployment.deploymentProvenance,
       deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
       deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
@@ -614,6 +645,11 @@ describe("MP-003A runtime persistence contracts", () => {
           deploymentSourceCommit: ponsV2Deployment.candidateSourceCommit,
           deploymentReviewedAt: new Date(ponsV2Deployment.deploymentProvenanceReviewedAt),
         }),
+      }),
+    );
+    expect(processingIdentity.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ adapterVersion: MP003A_PROCESSING.adapterVersion }),
       }),
     );
   });
@@ -690,7 +726,11 @@ describe("MP-003A runtime persistence contracts", () => {
     );
 
     const fact = factCreate.mock.calls[0]?.[0].data as Record<string, unknown>;
-    expect(fact).toMatchObject({ sourceDeploymentId: "deployment-id" });
+    expect(fact).toMatchObject({
+      sourceDeploymentId: "deployment-id",
+      adapterVersion: ponsV2Deployment.adapterVersion,
+      derivationVersion: MP003A_PROCESSING.derivationSchema,
+    });
     expect(fact).not.toHaveProperty("deploymentProvenance");
     expect(fact).not.toHaveProperty("deploymentSourceCommit");
     expect(fact).not.toHaveProperty("deploymentReviewedAt");
@@ -1528,9 +1568,27 @@ describe("MP-003A runtime persistence contracts", () => {
         } as never,
       );
 
-    await expect(batch("deployment-v1", "identity-v1", "run-v1")).resolves.toBeDefined();
-    await expect(batch("deployment-v2", "identity-v2", "run-v2")).resolves.toBeDefined();
-    await expect(batch("deployment-v2", "identity-v2", "run-v2")).resolves.toBeDefined();
+    const previousProcessingIdentity = processingFingerprint();
+    const sourceAdapterChangedProcessingIdentity = processingFingerprint(undefined, {
+      sourceAdapterVersion: "pons-v2-source-adapter-next",
+    });
+    await expect(
+      batch(`deployment-${ponsV2Deployment.adapterVersion}`, previousProcessingIdentity, "run-v1"),
+    ).resolves.toBeDefined();
+    await expect(
+      batch(
+        "deployment-pons-v2-source-adapter-next",
+        sourceAdapterChangedProcessingIdentity,
+        "run-v2",
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      batch(
+        "deployment-pons-v2-source-adapter-next",
+        sourceAdapterChangedProcessingIdentity,
+        "run-v2",
+      ),
+    ).resolves.toBeDefined();
 
     expect(raw).toMatchObject({ id: "raw-id", blockHash: eventLog.blockHash });
     expect(outcomes.size).toBe(2);

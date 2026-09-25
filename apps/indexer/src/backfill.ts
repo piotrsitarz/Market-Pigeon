@@ -32,6 +32,7 @@ import {
 import { IdentityRpc, MAX_RETRY_AFTER_MS } from "./identityRpc.js";
 
 export const MP003A_PROCESSING = {
+  // This is the MP-003A ingestion-pipeline version, not the Pons source-adapter version.
   adapterVersion: "mp-003a-1",
   abiVersion: "pons-v2-minimal-mp-003a-2",
   // Every launch is verified against its own immutable canonical event block.
@@ -283,12 +284,21 @@ export function processingFingerprint(
     version: string;
     confirmationDepth: bigint;
   } = robinhoodChainIngestionConfirmationPolicy,
+  versions: {
+    sourceAdapterVersion?: string;
+    ingestionPipelineVersion?: string;
+  } = {},
 ): string {
   return stableFingerprint({
     chainId: String(ROBINHOOD_CHAIN_ID),
     factory: ponsV2Deployment.factory,
     runtimeHash: ponsV2Deployment.runtimeCodeHash,
-    ...MP003A_PROCESSING,
+    sourceAdapterVersion: versions.sourceAdapterVersion ?? ponsV2Deployment.adapterVersion,
+    ingestionPipelineVersion: versions.ingestionPipelineVersion ?? MP003A_PROCESSING.adapterVersion,
+    abiVersion: MP003A_PROCESSING.abiVersion,
+    verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+    normalizationVersion: MP003A_PROCESSING.normalizationVersion,
+    derivationSchema: MP003A_PROCESSING.derivationSchema,
     finalityPolicy: confirmationPolicy.version,
     confirmationDepth: confirmationPolicy.confirmationDepth.toString(10),
   });
@@ -326,7 +336,7 @@ export function sourceDeploymentDescriptor(): SourceDeploymentDescriptor {
     protocol: "pons",
     generation: ponsV2Deployment.generation,
     factoryAddress: ponsV2Deployment.factory,
-    descriptorVersion: MP003A_PROCESSING.adapterVersion,
+    descriptorVersion: ponsV2Deployment.adapterVersion,
     runtimeHash: ponsV2Deployment.runtimeCodeHash,
     runtimeHashAlgorithm: "keccak256",
     runtimeVerifiedBlock: ponsV2Deployment.runtimeVerifiedBlock,
@@ -1299,7 +1309,7 @@ export async function commitBatch(
           launchConfigId: disposition.launch.launchConfigId.toString(10),
           graduationThreshold: disposition.launch.graduationThreshold.toString(10),
           finalityPolicy: MP003A_PROCESSING.finalityPolicy,
-          adapterVersion: MP003A_PROCESSING.adapterVersion,
+          adapterVersion: ponsV2Deployment.adapterVersion,
           abiVersion: MP003A_PROCESSING.abiVersion,
           derivationVersion: MP003A_PROCESSING.derivationSchema,
         };
