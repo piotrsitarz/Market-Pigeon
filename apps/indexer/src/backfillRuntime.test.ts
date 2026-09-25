@@ -37,6 +37,7 @@ import {
   commitBatch,
   fetchValidatedLogs,
   FINAL_BATCH_COMMIT_RESERVE_MS,
+  finalBatchCommitTimeoutMs,
   MAX_ADMITTED_RUN_ATTEMPT_COST,
   MAX_ADMITTED_RUN_RUNTIME_MS,
   MAX_BATCH_ATTEMPT_COST,
@@ -2921,6 +2922,118 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(tx.ingestionRun.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "completed" }) }),
     );
+  });
+
+  it("gives a final batch its bounded available commit window rather than a fixed one-second timeout", async () => {
+    const remainingRuntimeMs = 30_000;
+    const expectedCommitWindow = remainingRuntimeMs - SUCCESSFUL_COMPLETION_RESERVE_MS - 1_000;
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
+    };
+    const transaction = vi.fn(
+      async (callback: (value: typeof tx) => Promise<unknown>, _options?: unknown) => callback(tx),
+    );
+    const rpc = {
+      remainingRuntimeMs: () => remainingRuntimeMs,
+      remainingTerminalPersistenceMs: () => TERMINAL_PERSISTENCE_RESERVE_MS,
+    };
+
+    expect(finalBatchCommitTimeoutMs(rpc as never)).toBe(expectedCommitWindow);
+    expect(finalBatchCommitTimeoutMs(rpc as never)).toBeGreaterThan(FINAL_BATCH_COMMIT_RESERVE_MS);
+    await expect(
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc } as never,
+        {
+          streamId: "stream-id",
+          runId: "run-id",
+          model: {
+            sourceDeployment: { id: "deployment-id" },
+            processingIdentity: { id: "identity-id" },
+          },
+          fromBlock: 10n,
+          toBlock: 10n,
+          toHash: eventLog.blockHash,
+          canonicalBlocks: new Map(),
+          dispositions: [],
+          quarantineBytes: 1_024,
+          finalBatch: true,
+        } as never,
+      ),
+    ).resolves.toBeDefined();
+
+    expect(transaction.mock.calls[0]?.[1]).toEqual({
+      maxWait: expectedCommitWindow,
+      timeout: expectedCommitWindow,
+    });
+    expect(tx.$executeRaw.mock.calls[0]?.[1]).toBe(String(expectedCommitWindow));
+    expect(rpc.remainingRuntimeMs()).toBe(
+      expectedCommitWindow + SUCCESSFUL_COMPLETION_RESERVE_MS + 1_000,
+    );
+    expect(rpc.remainingTerminalPersistenceMs()).toBe(TERMINAL_PERSISTENCE_RESERVE_MS);
+
+    const ordinaryTx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
+    };
+    const ordinaryTransaction = vi.fn(
+      async (callback: (value: typeof ordinaryTx) => Promise<unknown>, _options?: unknown) =>
+        callback(ordinaryTx),
+    );
+    await commitBatch(
+      { prisma: { $transaction: ordinaryTransaction }, rpc } as never,
+      {
+        streamId: "stream-id",
+        runId: "run-id",
+        model: {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        },
+        fromBlock: 10n,
+        toBlock: 10n,
+        toHash: eventLog.blockHash,
+        canonicalBlocks: new Map(),
+        dispositions: [],
+        quarantineBytes: 1_024,
+      } as never,
+    );
+    expect(ordinaryTransaction.mock.calls[0]?.[1]).toEqual({
+      maxWait: remainingRuntimeMs - 1_000,
+      timeout: remainingRuntimeMs - 1_000,
+    });
+  });
+
+  it("rejects an undersized final commit window before checkpoint persistence", async () => {
+    const transaction = vi.fn();
+    const rpc = {
+      remainingRuntimeMs: () =>
+        SUCCESSFUL_COMPLETION_RESERVE_MS + FINAL_BATCH_COMMIT_RESERVE_MS + 1_000,
+      remainingTerminalPersistenceMs: () => TERMINAL_PERSISTENCE_RESERVE_MS,
+    };
+
+    await expect(
+      commitBatch(
+        { prisma: { $transaction: transaction }, rpc } as never,
+        {
+          streamId: "stream-id",
+          runId: "run-id",
+          model: {
+            sourceDeployment: { id: "deployment-id" },
+            processingIdentity: { id: "identity-id" },
+          },
+          fromBlock: 10n,
+          toBlock: 10n,
+          toHash: eventLog.blockHash,
+          canonicalBlocks: new Map(),
+          dispositions: [],
+          quarantineBytes: 1_024,
+          finalBatch: true,
+        } as never,
+      ),
+    ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "final_batch_admission" });
+
+    expect(transaction).not.toHaveBeenCalled();
+    expect(rpc.remainingTerminalPersistenceMs()).toBe(TERMINAL_PERSISTENCE_RESERVE_MS);
   });
 
   it("uses an immutable in-block cursor to complete three valid launches without replaying them", () => {

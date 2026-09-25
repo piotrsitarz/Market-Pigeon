@@ -172,11 +172,7 @@ export function assertBatchAdmission(rpc: IdentityRpc): void {
 }
 
 export function assertFinalBatchAdmission(rpc: IdentityRpc): void {
-  if (
-    rpc.remainingRuntimeMs() <=
-    COMMIT_SAFETY_MARGIN_MS + FINAL_BATCH_COMMIT_RESERVE_MS + SUCCESSFUL_COMPLETION_RESERVE_MS
-  )
-    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "final_batch_admission");
+  finalBatchCommitTimeoutMs(rpc);
 }
 
 function leaseDurationMs(): number {
@@ -202,9 +198,12 @@ function completionPersistenceTimeoutMs(rpc: IdentityRpc): number {
   return SUCCESSFUL_COMPLETION_RESERVE_MS;
 }
 
-function finalBatchCommitTimeoutMs(rpc: IdentityRpc): number {
-  assertFinalBatchAdmission(rpc);
-  return FINAL_BATCH_COMMIT_RESERVE_MS;
+export function finalBatchCommitTimeoutMs(rpc: IdentityRpc): number {
+  const availableCommitWindow =
+    rpc.remainingRuntimeMs() - SUCCESSFUL_COMPLETION_RESERVE_MS - COMMIT_SAFETY_MARGIN_MS;
+  if (availableCommitWindow <= FINAL_BATCH_COMMIT_RESERVE_MS)
+    throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "final_batch_admission");
+  return availableCommitWindow;
 }
 
 function assertCompletionReserveAvailable(rpc: IdentityRpc): void {
@@ -247,17 +246,19 @@ async function setTransactionStatementTimeout(
   tx: { $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => Promise<unknown> },
   rpc: IdentityRpc,
   phase: "work" | "final_commit" | "completion" | "terminal" = "work",
+  fixedTimeoutMs?: number,
 ): Promise<void> {
   // SET LOCAL is released automatically when this transaction ends, so no
   // statement-timeout setting can leak into Prisma's pooled connections.
   const timeoutMs =
-    phase === "terminal"
+    fixedTimeoutMs ??
+    (phase === "terminal"
       ? terminalPersistenceTimeoutMs(rpc)
       : phase === "final_commit"
         ? finalBatchCommitTimeoutMs(rpc)
         : phase === "completion"
           ? completionPersistenceTimeoutMs(rpc)
-          : persistenceTimeoutMs(rpc);
+          : persistenceTimeoutMs(rpc));
   await tx.$executeRaw`SELECT set_config('statement_timeout', ${String(timeoutMs)}, true)`;
 }
 
@@ -1196,6 +1197,7 @@ export async function commitBatch(
         tx,
         deps.rpc,
         input.finalBatch ? "final_commit" : "work",
+        transactionTimeoutMs,
       );
       const renewed = await tx.$executeRaw`
       UPDATE "CheckpointStream"
