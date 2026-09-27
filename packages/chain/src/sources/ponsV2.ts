@@ -10,7 +10,7 @@ import {
 } from "viem";
 
 import { ROBINHOOD_CHAIN_ID } from "../robinhoodChain.js";
-import { DeterministicContractCallFailure } from "../client.js";
+import { DeterministicContractCallFailure, MalformedProviderResultFailure } from "../client.js";
 
 // Candidate source: https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/PonsV2LaunchFactory.sol
 // and https://github.com/ponsdotdev/pons-labs/blob/162310fbd1217717e2f5e4cde794d6a11322b469/contractsV2/src/v2/interfaces/ILaunchpadV2.sol
@@ -150,7 +150,9 @@ function assertPonsV2DeployedCode(
   stage: "factory_code" | "launch_code" | "token_code" | "curve_code",
   blockNumber?: bigint,
 ): asserts code is `0x${string}` {
-  if (typeof code !== "string" || !hexBytesPattern.test(code) || code === "0x") {
+  if (typeof code !== "string" || !hexBytesPattern.test(code))
+    throw new MalformedProviderResultFailure("eth_getCode");
+  if (code === "0x") {
     throw new ProofFailure("CONTRACT_CODE_MISSING", stage, {
       chainId: ROBINHOOD_CHAIN_ID,
       factory: ponsV2Deployment.factory,

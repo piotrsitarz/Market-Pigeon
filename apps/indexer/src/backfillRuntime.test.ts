@@ -4,6 +4,7 @@ import {
   canonicalAbiFragmentPayload,
   ponsV2AbiFragmentPayload,
   ponsV2Deployment,
+  MalformedProviderResultFailure,
   ProofFailure,
   robinhoodChainIngestionConfirmationPolicy,
 } from "@market-pigeon/chain";
@@ -2638,7 +2639,7 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("does not quarantine or advance for a malformed-provider RPC failure", async () => {
-    const malformedProviderFailure = new BackfillFailure("RPC_REQUEST_FAILED", "rpc", false);
+    const malformedProviderFailure = new MalformedProviderResultFailure("eth_getCode");
     const verify = vi.fn().mockRejectedValue(malformedProviderFailure);
     const checkpoint = vi.fn();
 
@@ -2650,6 +2651,10 @@ describe("MP-003A runtime persistence contracts", () => {
     ).rejects.toBe(malformedProviderFailure);
 
     expect(checkpoint).not.toHaveBeenCalled();
+    expect(classifyRunFailure(malformedProviderFailure)).toMatchObject({
+      code: "RPC_REQUEST_FAILED",
+      stage: "rpc",
+    });
   });
 
   it("quarantines bounded malformed raw content and continues with valid launches", async () => {

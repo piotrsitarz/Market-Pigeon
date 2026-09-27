@@ -14,6 +14,14 @@ export class DeterministicContractCallFailure extends Error {
   }
 }
 
+/** A structurally invalid provider result that cannot be treated as chain state. */
+export class MalformedProviderResultFailure extends Error {
+  constructor(readonly method: "eth_getCode") {
+    super("MALFORMED_PROVIDER_RESULT");
+    this.name = "MalformedProviderResultFailure";
+  }
+}
+
 export function createRobinhoodPublicClient(rpcUrl: string): PublicClient {
   return createPublicClient({
     chain: robinhoodChain,

@@ -1,4 +1,8 @@
-export { createRobinhoodPublicClient, DeterministicContractCallFailure } from "./client.js";
+export {
+  createRobinhoodPublicClient,
+  DeterministicContractCallFailure,
+  MalformedProviderResultFailure,
+} from "./client.js";
 export {
   ROBINHOOD_CHAIN_ID,
   robinhoodChain,

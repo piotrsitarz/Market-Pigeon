@@ -9,9 +9,11 @@ import {
   ROBINHOOD_CHAIN_ID,
   robinhoodChainIngestionConfirmationPolicy,
   robinhoodChain,
+  assertPonsV2FactoryRuntime,
   verifyPonsV2SourceDeployment,
   verifyPonsV2Launch,
   ProofFailure,
+  MalformedProviderResultFailure,
 } from "@market-pigeon/chain";
 
 import {
@@ -1654,6 +1656,8 @@ function deterministicWrappedFailure(error: unknown): BackfillFailure | undefine
   for (const item of chain) {
     if (isPersistenceError(item))
       return new BackfillFailure("PERSISTENCE_OPERATION_FAILED", "persistence_operation");
+    if (item instanceof MalformedProviderResultFailure)
+      return new BackfillFailure("RPC_REQUEST_FAILED", "rpc", true);
     const value = item as { name?: unknown; status?: unknown; code?: unknown };
     if (
       value.status === 429 ||
@@ -1988,10 +1992,9 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
     address: ponsV2Deployment.factory,
     blockNumber: ponsV2Deployment.runtimeVerifiedBlock,
   });
+  assertPonsV2FactoryRuntime(code, ponsV2Deployment.runtimeVerifiedBlock);
   // Reuse the adapter's normal launch verification by checking the reviewed
   // known launch; it proves archive log, code, state, and curve reads together.
-  if (!code || code === "0x")
-    throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
   const checked = await fetchValidatedLogs(rpc, knownLaunch.blockNumber, knownLaunch.blockNumber);
   const anchor = checked.find(
     (log) =>
