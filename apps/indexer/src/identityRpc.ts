@@ -15,7 +15,13 @@ type JsonRpcEnvelope<T> = {
   jsonrpc: "2.0";
   id: number;
   result?: T;
-  error?: unknown;
+  error?: JsonRpcError;
+};
+
+type JsonRpcError = {
+  code: number;
+  message: string;
+  data?: unknown;
 };
 
 // Only this numeric provider code is treated as transient. Generic server errors
@@ -189,26 +195,36 @@ function validateJsonRpcEnvelope<T>(value: unknown, requestId: number): JsonRpcE
   const hasResult = Object.hasOwn(value, "result");
   const hasError = Object.hasOwn(value, "error");
   if (hasResult === hasError) throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+  if (hasError) validateJsonRpcError((value as { error?: unknown }).error);
   return value as JsonRpcEnvelope<T>;
+}
+
+function validateJsonRpcError(value: unknown): JsonRpcError {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    !Object.hasOwn(value, "code") ||
+    !Object.hasOwn(value, "message") ||
+    !Number.isSafeInteger((value as { code?: unknown }).code) ||
+    typeof (value as { message?: unknown }).message !== "string"
+  ) {
+    throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
+  }
+  return value as JsonRpcError;
 }
 
 function classifyJsonRpcError(
   method: string,
-  error: unknown,
+  error: JsonRpcError,
 ): BackfillFailure | RpcTransportFailure | DeterministicContractCallFailure {
-  const code =
-    error && typeof error === "object" && typeof (error as { code?: unknown }).code === "number"
-      ? (error as { code: number }).code
-      : undefined;
-  if (code !== undefined && Number.isSafeInteger(code) && transientJsonRpcCodes.has(code))
+  if (transientJsonRpcCodes.has(error.code))
     return new RpcTransportFailure("RPC_RATE_LIMITED", true);
   // JSON-RPC code 3 is the EIP-1474 execution-error class. Restrict this
   // payload-free signal to eth_call: source adapters decide whether a specific
   // call is launch-local; no other deterministic provider error is quarantined.
-  if (method === "eth_call" && code === 3) {
-    const data =
-      error && typeof error === "object" ? (error as { data?: unknown }).data : undefined;
-    return new DeterministicContractCallFailure(data === "0x" ? "zero_data" : "revert");
+  if (method === "eth_call" && error.code === 3) {
+    return new DeterministicContractCallFailure(error.data === "0x" ? "zero_data" : "revert");
   }
   return new BackfillFailure("RPC_JSONRPC_DETERMINISTIC", "rpc_jsonrpc");
 }

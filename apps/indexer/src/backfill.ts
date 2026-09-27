@@ -287,10 +287,13 @@ function rpcUrlFromEnv(env: NodeJS.ProcessEnv): string {
   }
 }
 
-function makeClient(rpc: IdentityRpc): PublicClient {
+export function makeClient(rpc: IdentityRpc): PublicClient {
   return createPublicClient({
     chain: robinhoodChain,
-    transport: custom({ request: ({ method, params }) => rpc.request(method, params ?? []) }),
+    transport: custom(
+      { request: ({ method, params }) => rpc.request(method, params ?? []) },
+      { retryCount: 0 },
+    ),
   });
 }
 

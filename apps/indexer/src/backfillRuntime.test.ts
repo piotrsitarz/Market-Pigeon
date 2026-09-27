@@ -43,6 +43,7 @@ import {
   MAX_ADMITTED_RUN_RUNTIME_MS,
   MAX_BATCH_ATTEMPT_COST,
   MAX_BATCH_RUNTIME_MS,
+  makeClient,
   MP003A_PROCESSING,
   persistImmutableRawEvidence,
   persistQuarantineAdmission,
@@ -195,6 +196,32 @@ function abiFragmentSetRecord(overrides: Record<string, unknown> = {}) {
 }
 
 describe("MP-003A runtime persistence contracts", () => {
+  it("disables viem transport retries so getCode and readContract use IdentityRpc once", async () => {
+    const request = vi.fn().mockRejectedValue(new Error("transient provider failure"));
+    const client = makeClient({ request } as never);
+
+    expect(client.transport.retryCount).toBe(0);
+    await expect(client.getCode({ address: ponsV2Deployment.factory })).rejects.toBeDefined();
+    await expect(
+      client.readContract({
+        address: ponsV2Deployment.factory,
+        abi: [
+          {
+            type: "function",
+            name: "token",
+            stateMutability: "view",
+            inputs: [],
+            outputs: [{ type: "address" }],
+          },
+        ] as const,
+        functionName: "token",
+      }),
+    ).rejects.toBeDefined();
+
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.map(([method]) => method)).toEqual(["eth_getCode", "eth_call"]);
+  });
+
   it("admits a range ending exactly at the reviewed confirmed upper bound", async () => {
     const rpc = confirmedRangeRpc();
 
@@ -2608,6 +2635,21 @@ describe("MP-003A runtime persistence contracts", () => {
     await expect(processLogs({} as never, [eventLog], providerRead as never)).rejects.toBe(
       providerFailure,
     );
+  });
+
+  it("does not quarantine or advance for a malformed-provider RPC failure", async () => {
+    const malformedProviderFailure = new BackfillFailure("RPC_REQUEST_FAILED", "rpc", false);
+    const verify = vi.fn().mockRejectedValue(malformedProviderFailure);
+    const checkpoint = vi.fn();
+
+    await expect(
+      (async () => {
+        const dispositions = await processLogs({} as never, [eventLog], verify as never);
+        await checkpoint(dispositions);
+      })(),
+    ).rejects.toBe(malformedProviderFailure);
+
+    expect(checkpoint).not.toHaveBeenCalled();
   });
 
   it("quarantines bounded malformed raw content and continues with valid launches", async () => {
