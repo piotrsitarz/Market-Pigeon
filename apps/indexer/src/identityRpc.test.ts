@@ -40,8 +40,43 @@ describe("identity-only bounded RPC", () => {
     );
     await expect(rpc.request("eth_chainId")).resolves.toBe("0x1");
     expect(fetchFn.mock.calls[0][1].headers["accept-encoding"]).toBe("identity");
+    expect(fetchFn.mock.calls[0][1].redirect).toBe("error");
     expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toMatchObject({ jsonrpc: "2.0", id: 1 });
   });
+
+  it.each([301, 302, 307, 308])(
+    "rejects HTTP %i redirects without forwarding the JSON-RPC POST to another URL",
+    async (status) => {
+      const configuredUrl = "https://provider.example/configured";
+      const redirectedUrl = "https://redirect.example/other";
+      const fetchFn = vi.fn(async (url: string, options: RequestInit) => {
+        expect(url).toBe(configuredUrl);
+        expect(options.redirect).toBe("error");
+        expect(options.method).toBe("POST");
+        expect(options.body).toContain('"eth_chainId"');
+        throw new TypeError(`redirect ${status} rejected`);
+      });
+      const rpc = new IdentityRpc(
+        configuredUrl,
+        {
+          maxAttempts: 1,
+          maxRetriesPerOperation: 0,
+          maxRuntimeMs: 1_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 100,
+        },
+        fetchFn as typeof fetch,
+      );
+
+      await expect(rpc.request("eth_chainId")).rejects.toMatchObject({
+        code: "RPC_REQUEST_FAILED",
+        stage: "rpc",
+      });
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(fetchFn).not.toHaveBeenCalledWith(redirectedUrl, expect.anything());
+      expect(rpc.attempts).toBe(1);
+    },
+  );
 
   it.each([
     ["missing jsonrpc", { id: 1, result: "0x1" }],

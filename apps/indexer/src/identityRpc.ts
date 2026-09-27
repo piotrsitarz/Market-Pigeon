@@ -133,6 +133,7 @@ export class IdentityRpc {
         headers: { "content-type": "application/json", "accept-encoding": "identity" },
         body: JSON.stringify({ jsonrpc: "2.0", id: requestId, method, params }),
         signal: controller.signal,
+        redirect: "error",
       });
       if (!response.ok) {
         disposeResponseBody(response, controller);
