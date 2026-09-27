@@ -44,6 +44,7 @@ export const MP003A_PROCESSING = {
 
 const LEASE_SAFETY_MARGIN_MS = 5_000;
 const COMMIT_SAFETY_MARGIN_MS = 1_000;
+export const MAX_PERSISTENCE_POOL_WAIT_MS = 1_000;
 export const FINAL_BATCH_COMMIT_RESERVE_MS = 1_000;
 export const SUCCESSFUL_COMPLETION_RESERVE_MS = 5_000;
 export const TERMINAL_PERSISTENCE_RESERVE_MS = 5_000;
@@ -218,6 +219,19 @@ function terminalPersistenceTimeoutMs(rpc: IdentityRpc): number {
   return remaining;
 }
 
+/**
+ * Prisma accounts pool acquisition and interactive transaction execution
+ * separately. Split one reviewed persistence window between them so their
+ * maximum combined duration cannot consume a later runtime reserve.
+ */
+export function persistenceTransactionDeadline(windowMs: number): {
+  maxWait: number;
+  timeout: number;
+} {
+  const maxWait = Math.min(MAX_PERSISTENCE_POOL_WAIT_MS, Math.floor(windowMs / 2));
+  return { maxWait, timeout: windowMs - maxWait };
+}
+
 function safeLog(event: Record<string, unknown>): void {
   // Values supplied here are controlled IDs, bounded numeric strings, and stable
   // codes. It never receives an RPC URL, body, or provider exception message.
@@ -381,68 +395,65 @@ export function assertImmutableAbiFragmentSet(
 }
 
 async function ensureModel(deps: RuntimeDeps) {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  return deps.prisma.$transaction(
-    async (prisma) => {
-      await setTransactionStatementTimeout(prisma, deps.rpc);
-      const descriptor = sourceDeploymentDescriptor();
-      const sourceDeployment = await prisma.sourceDeployment.upsert({
-        where: {
-          chainId_factoryAddress_descriptorVersion: {
-            chainId: descriptor.chainId,
-            factoryAddress: descriptor.factoryAddress,
-            descriptorVersion: descriptor.descriptorVersion,
-          },
+  const transactionDeadline = persistenceTransactionDeadline(persistenceTimeoutMs(deps.rpc));
+  return deps.prisma.$transaction(async (prisma) => {
+    await setTransactionStatementTimeout(prisma, deps.rpc, "work", transactionDeadline.timeout);
+    const descriptor = sourceDeploymentDescriptor();
+    const sourceDeployment = await prisma.sourceDeployment.upsert({
+      where: {
+        chainId_factoryAddress_descriptorVersion: {
+          chainId: descriptor.chainId,
+          factoryAddress: descriptor.factoryAddress,
+          descriptorVersion: descriptor.descriptorVersion,
         },
-        create: descriptor,
-        update: {},
-      });
-      assertImmutableSourceDeployment(sourceDeployment, descriptor);
-      const abiDescriptor: AbiFragmentSetDescriptor = {
-        sourceDeploymentId: sourceDeployment.id,
-        version: MP003A_PROCESSING.abiVersion,
-        signatures: ponsV2AbiFragmentPayload,
-        sourceReference: ponsV2Deployment.abiProvenance,
-        verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
-        liveVerified: true,
-      };
-      const abiFragmentSet = await prisma.abiFragmentSet.upsert({
-        where: {
-          sourceDeploymentId_version: {
-            sourceDeploymentId: abiDescriptor.sourceDeploymentId,
-            version: abiDescriptor.version,
-          },
+      },
+      create: descriptor,
+      update: {},
+    });
+    assertImmutableSourceDeployment(sourceDeployment, descriptor);
+    const abiDescriptor: AbiFragmentSetDescriptor = {
+      sourceDeploymentId: sourceDeployment.id,
+      version: MP003A_PROCESSING.abiVersion,
+      signatures: ponsV2AbiFragmentPayload,
+      sourceReference: ponsV2Deployment.abiProvenance,
+      verifiedAt: new Date("2026-09-21T00:00:00.000Z"),
+      liveVerified: true,
+    };
+    const abiFragmentSet = await prisma.abiFragmentSet.upsert({
+      where: {
+        sourceDeploymentId_version: {
+          sourceDeploymentId: abiDescriptor.sourceDeploymentId,
+          version: abiDescriptor.version,
         },
-        create: abiDescriptor,
-        update: {},
-      });
-      assertImmutableAbiFragmentSet(abiFragmentSet, abiDescriptor);
-      const fingerprint = processingFingerprint();
-      const processingDescriptor = {
-        fingerprint,
-        sourceDeploymentId: sourceDeployment.id,
-        abiFragmentSetId: abiFragmentSet.id,
-        adapterVersion: MP003A_PROCESSING.adapterVersion,
-        verificationPolicy: MP003A_PROCESSING.verificationPolicy,
-        finalityPolicy: MP003A_PROCESSING.finalityPolicy,
-        normalizationVersion: MP003A_PROCESSING.normalizationVersion,
-        derivationSchema: MP003A_PROCESSING.derivationSchema,
-      };
-      const processingIdentity = await prisma.processingIdentity.upsert({
-        where: { fingerprint },
-        create: processingDescriptor,
-        update: {},
-      });
-      if (
-        Object.entries(processingDescriptor).some(
-          ([key, value]) => processingIdentity[key as keyof typeof processingDescriptor] !== value,
-        )
+      },
+      create: abiDescriptor,
+      update: {},
+    });
+    assertImmutableAbiFragmentSet(abiFragmentSet, abiDescriptor);
+    const fingerprint = processingFingerprint();
+    const processingDescriptor = {
+      fingerprint,
+      sourceDeploymentId: sourceDeployment.id,
+      abiFragmentSetId: abiFragmentSet.id,
+      adapterVersion: MP003A_PROCESSING.adapterVersion,
+      verificationPolicy: MP003A_PROCESSING.verificationPolicy,
+      finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+      normalizationVersion: MP003A_PROCESSING.normalizationVersion,
+      derivationSchema: MP003A_PROCESSING.derivationSchema,
+    };
+    const processingIdentity = await prisma.processingIdentity.upsert({
+      where: { fingerprint },
+      create: processingDescriptor,
+      update: {},
+    });
+    if (
+      Object.entries(processingDescriptor).some(
+        ([key, value]) => processingIdentity[key as keyof typeof processingDescriptor] !== value,
       )
-        throw new BackfillFailure("PROCESSING_IDENTITY_CONFLICT", "processing_identity");
-      return { sourceDeployment, abiFragmentSet, processingIdentity };
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+    )
+      throw new BackfillFailure("PROCESSING_IDENTITY_CONFLICT", "processing_identity");
+    return { sourceDeployment, abiFragmentSet, processingIdentity };
+  }, transactionDeadline);
 }
 
 export async function claimStream(
@@ -457,32 +468,31 @@ export async function claimStream(
     fromBlock: args.fromBlock,
     toBlock: args.toBlock,
   });
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  return deps.prisma.$transaction(
-    async (prisma) => {
-      await setTransactionStatementTimeout(prisma, deps.rpc);
-      const stream = await prisma.checkpointStream.upsert({
-        where: { streamKey: key },
-        create: {
-          streamKey: key,
-          sourceDeploymentId: model.sourceDeployment.id,
-          processingIdentityId: model.processingIdentity.id,
-          mode: "backfill",
-          fromBlock: args.fromBlock,
-          toBlock: args.toBlock,
-        },
-        update: {},
-      });
-      if (
-        stream.streamKey !== key ||
-        stream.sourceDeploymentId !== model.sourceDeployment.id ||
-        stream.processingIdentityId !== model.processingIdentity.id ||
-        stream.mode !== "backfill" ||
-        stream.fromBlock !== args.fromBlock ||
-        stream.toBlock !== args.toBlock
-      )
-        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
-      const claimed = await prisma.$queryRaw<ClaimedStream[]>`
+  const transactionDeadline = persistenceTransactionDeadline(persistenceTimeoutMs(deps.rpc));
+  return deps.prisma.$transaction(async (prisma) => {
+    await setTransactionStatementTimeout(prisma, deps.rpc, "work", transactionDeadline.timeout);
+    const stream = await prisma.checkpointStream.upsert({
+      where: { streamKey: key },
+      create: {
+        streamKey: key,
+        sourceDeploymentId: model.sourceDeployment.id,
+        processingIdentityId: model.processingIdentity.id,
+        mode: "backfill",
+        fromBlock: args.fromBlock,
+        toBlock: args.toBlock,
+      },
+      update: {},
+    });
+    if (
+      stream.streamKey !== key ||
+      stream.sourceDeploymentId !== model.sourceDeployment.id ||
+      stream.processingIdentityId !== model.processingIdentity.id ||
+      stream.mode !== "backfill" ||
+      stream.fromBlock !== args.fromBlock ||
+      stream.toBlock !== args.toBlock
+    )
+      throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
+    const claimed = await prisma.$queryRaw<ClaimedStream[]>`
     UPDATE "CheckpointStream"
     SET "writerRunId" = ${runId},
         "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
@@ -495,14 +505,12 @@ export async function claimStream(
     RETURNING id, "fromBlock", "toBlock", "highestCommittedBlock", "highestCommittedHash",
       "inProgressBlockNumber", "inProgressBlockHash", "inProgressLogIndex", "inProgressRemainderJson"
       `;
-      const current = claimed[0];
-      if (!current) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
-      if (current.fromBlock !== args.fromBlock || current.toBlock !== args.toBlock)
-        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
-      return current;
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+    const current = claimed[0];
+    if (!current) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
+    if (current.fromBlock !== args.fromBlock || current.toBlock !== args.toBlock)
+      throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
+    return current;
+  }, transactionDeadline);
 }
 
 function checkpointState(stream: ClaimedStream): CheckpointState {
@@ -715,23 +723,20 @@ async function readCommittedPrefix(
   const blockNumber = checkpoint.inProgressBlockNumber;
   const blockHash = checkpoint.inProgressBlockHash;
   const cursorLogIndex = checkpoint.inProgressLogIndex;
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  return deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
-      return tx.rawLogEvidence.findMany({
-        where: {
-          chainId: ROBINHOOD_CHAIN_ID,
-          blockNumber,
-          blockHash,
-          logIndex: { lte: cursorLogIndex },
-          outcomes: { some: { processingIdentityId: model.processingIdentity.id } },
-        },
-        select: { blockHash: true, transactionHash: true, logIndex: true, contentHash: true },
-      });
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+  const transactionDeadline = persistenceTransactionDeadline(persistenceTimeoutMs(deps.rpc));
+  return deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "work", transactionDeadline.timeout);
+    return tx.rawLogEvidence.findMany({
+      where: {
+        chainId: ROBINHOOD_CHAIN_ID,
+        blockNumber,
+        blockHash,
+        logIndex: { lte: cursorLogIndex },
+        outcomes: { some: { processingIdentityId: model.processingIdentity.id } },
+      },
+      select: { blockHash: true, transactionHash: true, logIndex: true, contentHash: true },
+    });
+  }, transactionDeadline);
 }
 
 /**
@@ -755,20 +760,17 @@ export function selectBlockWork(logs: CompleteLog[], cursor: number | null): Blo
 }
 
 async function renewStreamLease(deps: RuntimeDeps, streamId: string, runId: string): Promise<void> {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  await deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
-      const renewed = await tx.$executeRaw`
+  const transactionDeadline = persistenceTransactionDeadline(persistenceTimeoutMs(deps.rpc));
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "work", transactionDeadline.timeout);
+    const renewed = await tx.$executeRaw`
     UPDATE "CheckpointStream"
     SET "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
     WHERE id = ${streamId} AND "writerRunId" = ${runId}
       AND "leaseExpiresAt" > clock_timestamp() AND status = 'active'
       `;
-      if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_renewal");
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+    if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_renewal");
+  }, transactionDeadline);
 }
 
 export async function assertCanonical(
@@ -1188,215 +1190,214 @@ export async function commitBatch(
   },
 ): Promise<CheckpointState> {
   const { prisma } = deps;
-  const transactionTimeoutMs = input.finalBatch
-    ? finalBatchCommitTimeoutMs(deps.rpc)
-    : persistenceTimeoutMs(deps.rpc);
-  return prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(
-        tx,
-        deps.rpc,
-        input.finalBatch ? "final_commit" : "work",
-        transactionTimeoutMs,
-      );
-      const renewed = await tx.$executeRaw`
+  const transactionDeadline = persistenceTransactionDeadline(
+    input.finalBatch ? finalBatchCommitTimeoutMs(deps.rpc) : persistenceTimeoutMs(deps.rpc),
+  );
+  return prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(
+      tx,
+      deps.rpc,
+      input.finalBatch ? "final_commit" : "work",
+      transactionDeadline.timeout,
+    );
+    const renewed = await tx.$executeRaw`
       UPDATE "CheckpointStream"
       SET "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
       WHERE id = ${input.streamId} AND "writerRunId" = ${input.runId}
         AND "leaseExpiresAt" > clock_timestamp() AND status = 'active'
     `;
-      if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
-      const batchQuarantines = await newQuarantineTotals(
-        tx as unknown as QuarantineAdmissionStore,
-        input.dispositions,
-        input.runId,
-        input.model.processingIdentity.id,
-        input.quarantineBytes,
-      );
-      const existingQuarantines = await persistedQuarantineTotals(tx, input.runId);
-      // Immutable outcomes capture the event result; admissions capture each
-      // bounded run that durably consumed a quarantine allowance.
-      assertCumulativeQuarantineBudget(existingQuarantines, batchQuarantines);
-      for (const [blockNumber, blockHash] of input.canonicalBlocks) {
-        await tx.canonicalBlockEvidence.upsert({
-          where: {
-            chainId_blockNumber_blockHash: { chainId: ROBINHOOD_CHAIN_ID, blockNumber, blockHash },
-          },
-          create: { chainId: ROBINHOOD_CHAIN_ID, blockNumber, blockHash },
-          update: {},
-        });
-      }
-      for (const disposition of input.dispositions) {
-        const { log } = disposition;
-        const raw = await persistImmutableRawEvidence(tx as unknown as RawEvidenceStore, {
-          chainId: ROBINHOOD_CHAIN_ID,
-          blockNumber: log.blockNumber,
-          blockHash: log.blockHash,
-          transactionHash: log.transactionHash,
-          logIndex: log.logIndex,
-          emitterAddress: log.address,
-          topicsJson: JSON.stringify(log.topics),
-          data: log.data,
-          contentHash: logContentHash(log),
-          canonicalStatus: "canonical_at_verification",
-        });
-        const outcomeWhere = {
-          rawLogEvidenceId_processingIdentityId: {
-            rawLogEvidenceId: raw.id,
-            processingIdentityId: input.model.processingIdentity.id,
-          },
-        };
-        const existingOutcome = await tx.processingOutcome.findUnique({ where: outcomeWhere });
-        if (disposition.kind === "quarantined") {
-          const quarantineJson = quarantinePayload(disposition, input.quarantineBytes);
-          const quarantineBytes = Buffer.byteLength(quarantineJson);
-          let outcomeId: string;
-          if (existingOutcome) {
-            if (
-              existingOutcome.disposition !== "quarantined" ||
-              existingOutcome.quarantineCode !== disposition.code ||
-              existingOutcome.quarantineJson !== quarantineJson
-            )
-              throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
-            outcomeId = existingOutcome.id;
-          } else {
-            const outcome = await tx.processingOutcome.create({
-              data: {
-                rawLogEvidenceId: raw.id,
-                processingIdentityId: input.model.processingIdentity.id,
-                disposition: "quarantined",
-                quarantineCode: disposition.code,
-                quarantineJson,
-              },
-            });
-            outcomeId = outcome.id;
-          }
-          await persistQuarantineAdmission(tx as unknown as QuarantineAdmissionStore, {
-            ingestionRunId: input.runId,
-            processingOutcomeId: outcomeId,
-            quarantineBytes,
-          });
-          continue;
-        }
-        if (existingOutcome && existingOutcome.disposition !== "verified")
-          throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
-        const quote = normalizeQuoteAsset(disposition.launch.pairToken);
-        const tokenAsset = await tx.asset.upsert({
-          where: {
-            chainId_tokenAddress: {
-              chainId: ROBINHOOD_CHAIN_ID,
-              tokenAddress: disposition.launch.token,
-            },
-          },
-          create: { chainId: ROBINHOOD_CHAIN_ID, tokenAddress: disposition.launch.token },
-          update: {},
-        });
-        const quoteAsset =
-          quote.kind === "erc20"
-            ? await tx.asset.upsert({
-                where: {
-                  chainId_tokenAddress: {
-                    chainId: ROBINHOOD_CHAIN_ID,
-                    tokenAddress: quote.address,
-                  },
-                },
-                create: { chainId: ROBINHOOD_CHAIN_ID, tokenAddress: quote.address },
-                update: {},
-              })
-            : null;
-        const factData = {
-          sourceDeploymentId: input.model.sourceDeployment.id,
-          tokenAssetId: tokenAsset.id,
-          curveAddress: disposition.launch.curve,
-          deployerAddress: disposition.launch.deployer,
-          rawPairToken: quote.rawPairToken,
-          quoteKind: quote.kind,
-          quoteAssetId: quoteAsset?.id ?? null,
-          launchConfigId: disposition.launch.launchConfigId.toString(10),
-          graduationThreshold: disposition.launch.graduationThreshold.toString(10),
-          finalityPolicy: MP003A_PROCESSING.finalityPolicy,
-          adapterVersion: ponsV2Deployment.adapterVersion,
-          abiVersion: MP003A_PROCESSING.abiVersion,
-          derivationVersion: MP003A_PROCESSING.derivationSchema,
-        };
+    if (renewed !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
+    const batchQuarantines = await newQuarantineTotals(
+      tx as unknown as QuarantineAdmissionStore,
+      input.dispositions,
+      input.runId,
+      input.model.processingIdentity.id,
+      input.quarantineBytes,
+    );
+    const existingQuarantines = await persistedQuarantineTotals(tx, input.runId);
+    // Immutable outcomes capture the event result; admissions capture each
+    // bounded run that durably consumed a quarantine allowance.
+    assertCumulativeQuarantineBudget(existingQuarantines, batchQuarantines);
+    for (const [blockNumber, blockHash] of input.canonicalBlocks) {
+      await tx.canonicalBlockEvidence.upsert({
+        where: {
+          chainId_blockNumber_blockHash: { chainId: ROBINHOOD_CHAIN_ID, blockNumber, blockHash },
+        },
+        create: { chainId: ROBINHOOD_CHAIN_ID, blockNumber, blockHash },
+        update: {},
+      });
+    }
+    for (const disposition of input.dispositions) {
+      const { log } = disposition;
+      const raw = await persistImmutableRawEvidence(tx as unknown as RawEvidenceStore, {
+        chainId: ROBINHOOD_CHAIN_ID,
+        blockNumber: log.blockNumber,
+        blockHash: log.blockHash,
+        transactionHash: log.transactionHash,
+        logIndex: log.logIndex,
+        emitterAddress: log.address,
+        topicsJson: JSON.stringify(log.topics),
+        data: log.data,
+        contentHash: logContentHash(log),
+        canonicalStatus: "canonical_at_verification",
+      });
+      const outcomeWhere = {
+        rawLogEvidenceId_processingIdentityId: {
+          rawLogEvidenceId: raw.id,
+          processingIdentityId: input.model.processingIdentity.id,
+        },
+      };
+      const existingOutcome = await tx.processingOutcome.findUnique({ where: outcomeWhere });
+      if (disposition.kind === "quarantined") {
+        const quarantineJson = quarantinePayload(disposition, input.quarantineBytes);
+        const quarantineBytes = Buffer.byteLength(quarantineJson);
+        let outcomeId: string;
         if (existingOutcome) {
-          if (existingOutcome.quarantineCode !== null || existingOutcome.quarantineJson !== null)
-            throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
-          const existingFact = await tx.ponsV2LaunchFact.findUnique({
-            where: { processingOutcomeId: existingOutcome.id },
-          });
           if (
-            !existingFact ||
-            Object.entries(factData).some(
-              ([key, value]) => existingFact[key as keyof typeof factData] !== value,
-            )
+            existingOutcome.disposition !== "quarantined" ||
+            existingOutcome.quarantineCode !== disposition.code ||
+            existingOutcome.quarantineJson !== quarantineJson
           )
             throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
-          continue;
+          outcomeId = existingOutcome.id;
+        } else {
+          const outcome = await tx.processingOutcome.create({
+            data: {
+              rawLogEvidenceId: raw.id,
+              processingIdentityId: input.model.processingIdentity.id,
+              disposition: "quarantined",
+              quarantineCode: disposition.code,
+              quarantineJson,
+            },
+          });
+          outcomeId = outcome.id;
         }
-        const outcome = await tx.processingOutcome.create({
-          data: {
-            rawLogEvidenceId: raw.id,
-            processingIdentityId: input.model.processingIdentity.id,
-            disposition: "verified",
-          },
+        await persistQuarantineAdmission(tx as unknown as QuarantineAdmissionStore, {
+          ingestionRunId: input.runId,
+          processingOutcomeId: outcomeId,
+          quarantineBytes,
         });
-        await tx.ponsV2LaunchFact.create({
-          data: {
-            processingOutcomeId: outcome.id,
-            ...factData,
-          },
-        });
+        continue;
       }
-      if (input.finalBatch) assertCompletionReserveAvailable(deps.rpc);
-      else persistenceTimeoutMs(deps.rpc);
-      // Direct unit callers may omit the initial all-null state; production
-      // always supplies the claim snapshot for an exact compare-and-swap.
-      const expected: CheckpointState = input.checkpoint ?? {
-        highestCommittedBlock: null,
-        highestCommittedHash: null,
-        inProgressBlockNumber: null,
-        inProgressBlockHash: null,
-        inProgressLogIndex: null,
-        inProgressRemainderJson: null,
+      if (existingOutcome && existingOutcome.disposition !== "verified")
+        throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+      const quote = normalizeQuoteAsset(disposition.launch.pairToken);
+      const tokenAsset = await tx.asset.upsert({
+        where: {
+          chainId_tokenAddress: {
+            chainId: ROBINHOOD_CHAIN_ID,
+            tokenAddress: disposition.launch.token,
+          },
+        },
+        create: { chainId: ROBINHOOD_CHAIN_ID, tokenAddress: disposition.launch.token },
+        update: {},
+      });
+      const quoteAsset =
+        quote.kind === "erc20"
+          ? await tx.asset.upsert({
+              where: {
+                chainId_tokenAddress: {
+                  chainId: ROBINHOOD_CHAIN_ID,
+                  tokenAddress: quote.address,
+                },
+              },
+              create: { chainId: ROBINHOOD_CHAIN_ID, tokenAddress: quote.address },
+              update: {},
+            })
+          : null;
+      const factData = {
+        sourceDeploymentId: input.model.sourceDeployment.id,
+        tokenAssetId: tokenAsset.id,
+        curveAddress: disposition.launch.curve,
+        deployerAddress: disposition.launch.deployer,
+        rawPairToken: quote.rawPairToken,
+        quoteKind: quote.kind,
+        quoteAssetId: quoteAsset?.id ?? null,
+        launchConfigId: disposition.launch.launchConfigId.toString(10),
+        graduationThreshold: disposition.launch.graduationThreshold.toString(10),
+        finalityPolicy: MP003A_PROCESSING.finalityPolicy,
+        adapterVersion: ponsV2Deployment.adapterVersion,
+        abiVersion: MP003A_PROCESSING.abiVersion,
+        derivationVersion: MP003A_PROCESSING.derivationSchema,
       };
-      const completeBlock = input.completeBlock ?? true;
-      const next: CheckpointState = completeBlock
-        ? {
-            highestCommittedBlock: input.toBlock,
-            highestCommittedHash: input.toHash,
-            inProgressBlockNumber: null,
-            inProgressBlockHash: null,
-            inProgressLogIndex: null,
-            inProgressRemainderJson: null,
-          }
-        : {
-            highestCommittedBlock: expected.highestCommittedBlock,
-            highestCommittedHash: expected.highestCommittedHash,
-            inProgressBlockNumber: input.toBlock,
-            inProgressBlockHash: input.toHash,
-            inProgressLogIndex: input.nextLogIndex ?? null,
-            inProgressRemainderJson: input.nextRemainderJson ?? null,
-          };
-      if (!completeBlock) {
-        const contract =
-          next.inProgressRemainderJson === null
-            ? null
-            : parseObservedRemainder(next.inProgressRemainderJson);
+      if (existingOutcome) {
+        if (existingOutcome.quarantineCode !== null || existingOutcome.quarantineJson !== null)
+          throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+        const existingFact = await tx.ponsV2LaunchFact.findUnique({
+          where: { processingOutcomeId: existingOutcome.id },
+        });
         if (
-          next.inProgressBlockHash === null ||
-          next.inProgressLogIndex === null ||
-          contract === null ||
-          contract.cursor.blockHash !== next.inProgressBlockHash ||
-          contract.cursor.logIndex !== next.inProgressLogIndex
+          !existingFact ||
+          Object.entries(factData).some(
+            ([key, value]) => existingFact[key as keyof typeof factData] !== value,
+          )
         )
-          throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+          throw new BackfillFailure("PROCESSING_OUTCOME_CONFLICT", "processing_outcome");
+        continue;
       }
-      // This is deliberately a database-time compare-and-swap. PostgreSQL's
-      // clock_timestamp() is evaluated at this final statement rather than at
-      // transaction start. Earlier batch writes remain transactional, so a
-      // zero-row result rolls them back with the failed checkpoint advance.
-      const advanced = await tx.$executeRaw`
+      const outcome = await tx.processingOutcome.create({
+        data: {
+          rawLogEvidenceId: raw.id,
+          processingIdentityId: input.model.processingIdentity.id,
+          disposition: "verified",
+        },
+      });
+      await tx.ponsV2LaunchFact.create({
+        data: {
+          processingOutcomeId: outcome.id,
+          ...factData,
+        },
+      });
+    }
+    if (input.finalBatch) assertCompletionReserveAvailable(deps.rpc);
+    else persistenceTimeoutMs(deps.rpc);
+    // Direct unit callers may omit the initial all-null state; production
+    // always supplies the claim snapshot for an exact compare-and-swap.
+    const expected: CheckpointState = input.checkpoint ?? {
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+      inProgressRemainderJson: null,
+    };
+    const completeBlock = input.completeBlock ?? true;
+    const next: CheckpointState = completeBlock
+      ? {
+          highestCommittedBlock: input.toBlock,
+          highestCommittedHash: input.toHash,
+          inProgressBlockNumber: null,
+          inProgressBlockHash: null,
+          inProgressLogIndex: null,
+          inProgressRemainderJson: null,
+        }
+      : {
+          highestCommittedBlock: expected.highestCommittedBlock,
+          highestCommittedHash: expected.highestCommittedHash,
+          inProgressBlockNumber: input.toBlock,
+          inProgressBlockHash: input.toHash,
+          inProgressLogIndex: input.nextLogIndex ?? null,
+          inProgressRemainderJson: input.nextRemainderJson ?? null,
+        };
+    if (!completeBlock) {
+      const contract =
+        next.inProgressRemainderJson === null
+          ? null
+          : parseObservedRemainder(next.inProgressRemainderJson);
+      if (
+        next.inProgressBlockHash === null ||
+        next.inProgressLogIndex === null ||
+        contract === null ||
+        contract.cursor.blockHash !== next.inProgressBlockHash ||
+        contract.cursor.logIndex !== next.inProgressLogIndex
+      )
+        throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "in_progress_cursor");
+    }
+    // This is deliberately a database-time compare-and-swap. PostgreSQL's
+    // clock_timestamp() is evaluated at this final statement rather than at
+    // transaction start. Earlier batch writes remain transactional, so a
+    // zero-row result rolls them back with the failed checkpoint advance.
+    const advanced = await tx.$executeRaw`
         UPDATE "CheckpointStream"
         SET "highestCommittedBlock" = ${next.highestCommittedBlock},
             "highestCommittedHash" = ${next.highestCommittedHash},
@@ -1415,11 +1416,9 @@ export async function commitBatch(
           AND "inProgressLogIndex" IS NOT DISTINCT FROM ${expected.inProgressLogIndex}
           AND "inProgressRemainderJson" IS NOT DISTINCT FROM ${expected.inProgressRemainderJson}
       `;
-      if (advanced !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
-      return next;
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+    if (advanced !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "checkpoint_commit");
+    return next;
+  }, transactionDeadline);
 }
 
 export async function blockStream(
@@ -1427,19 +1426,48 @@ export async function blockStream(
   streamId: string,
   runId: string,
 ): Promise<void> {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  await deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
-      const blocked = await tx.$executeRaw`
+  const transactionDeadline = persistenceTransactionDeadline(
+    terminalPersistenceTimeoutMs(deps.rpc),
+  );
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "terminal", transactionDeadline.timeout);
+    const blocked = await tx.$executeRaw`
     UPDATE "CheckpointStream"
     SET status = 'blocked', "writerRunId" = NULL, "leaseExpiresAt" = NULL
     WHERE id = ${streamId} AND "writerRunId" = ${runId} AND "leaseExpiresAt" > clock_timestamp()
       `;
-      if (blocked !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_block");
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+    if (blocked !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_block");
+  }, transactionDeadline);
+}
+
+async function blockStreamAndFailRun(
+  deps: RuntimeDeps,
+  streamId: string,
+  runId: string,
+  failure: BackfillFailure,
+): Promise<void> {
+  const transactionDeadline = persistenceTransactionDeadline(
+    terminalPersistenceTimeoutMs(deps.rpc),
   );
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "terminal", transactionDeadline.timeout);
+    const blocked = await tx.$executeRaw`
+        UPDATE "CheckpointStream"
+        SET status = 'blocked', "writerRunId" = NULL, "leaseExpiresAt" = NULL
+        WHERE id = ${streamId} AND "writerRunId" = ${runId}
+          AND "leaseExpiresAt" > clock_timestamp()
+      `;
+    if (blocked !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_block");
+    await tx.ingestionRun.update({
+      where: { id: runId },
+      data: {
+        status: "failed",
+        terminalCode: failure.code,
+        finishedAt: new Date(),
+        countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
+      },
+    });
+  }, transactionDeadline);
 }
 
 export async function releaseStreamClaim(
@@ -1447,19 +1475,15 @@ export async function releaseStreamClaim(
   streamId: string,
   runId: string,
 ): Promise<void> {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  await deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
-      const released = await tx.checkpointStream.updateMany({
-        where: { id: streamId, writerRunId: runId, status: "active" },
-        data: { writerRunId: null, leaseExpiresAt: null },
-      });
-      if (released.count !== 1)
-        throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+  const transactionDeadline = persistenceTransactionDeadline(persistenceTimeoutMs(deps.rpc));
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "work", transactionDeadline.timeout);
+    const released = await tx.checkpointStream.updateMany({
+      where: { id: streamId, writerRunId: runId, status: "active" },
+      data: { writerRunId: null, leaseExpiresAt: null },
+    });
+    if (released.count !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
+  }, transactionDeadline);
 }
 
 export async function completeRun(
@@ -1467,69 +1491,63 @@ export async function completeRun(
   streamId: string,
   runId: string,
 ): Promise<void> {
-  const transactionTimeoutMs = completionPersistenceTimeoutMs(deps.rpc);
-  await deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc, "completion");
-      const released = await tx.checkpointStream.updateMany({
-        where: { id: streamId, writerRunId: runId, status: "active" },
-        data: { writerRunId: null, leaseExpiresAt: null },
-      });
-      if (released.count !== 1)
-        throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
-      completionPersistenceTimeoutMs(deps.rpc);
-      await tx.ingestionRun.update({
-        where: { id: runId },
-        data: {
-          status: "completed",
-          finishedAt: new Date(),
-          countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
-        },
-      });
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  const transactionDeadline = persistenceTransactionDeadline(
+    completionPersistenceTimeoutMs(deps.rpc),
   );
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "completion", transactionDeadline.timeout);
+    const released = await tx.checkpointStream.updateMany({
+      where: { id: streamId, writerRunId: runId, status: "active" },
+      data: { writerRunId: null, leaseExpiresAt: null },
+    });
+    if (released.count !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
+    completionPersistenceTimeoutMs(deps.rpc);
+    await tx.ingestionRun.update({
+      where: { id: runId },
+      data: {
+        status: "completed",
+        finishedAt: new Date(),
+        countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
+      },
+    });
+  }, transactionDeadline);
 }
 
 async function createRun(deps: RuntimeDeps, args: BackfillArgs, runId: string): Promise<void> {
-  const transactionTimeoutMs = persistenceTimeoutMs(deps.rpc);
-  await deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc);
-      await tx.ingestionRun.create({
-        data: {
-          id: runId,
-          mode: "backfill",
-          fromBlock: args.fromBlock,
-          toBlock: args.toBlock,
-          status: "running",
-          providerAlias: args.providerAlias,
-          limitsJson: boundedJson(MP003A_LIMIT_DEFAULTS, 2_048),
-          countersJson: "{}",
-        },
-      });
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
-  );
+  const transactionDeadline = persistenceTransactionDeadline(persistenceTimeoutMs(deps.rpc));
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "work", transactionDeadline.timeout);
+    await tx.ingestionRun.create({
+      data: {
+        id: runId,
+        mode: "backfill",
+        fromBlock: args.fromBlock,
+        toBlock: args.toBlock,
+        status: "running",
+        providerAlias: args.providerAlias,
+        limitsJson: boundedJson(MP003A_LIMIT_DEFAULTS, 2_048),
+        countersJson: "{}",
+      },
+    });
+  }, transactionDeadline);
 }
 
 async function failRun(deps: RuntimeDeps, runId: string, failure: BackfillFailure): Promise<void> {
-  const transactionTimeoutMs = terminalPersistenceTimeoutMs(deps.rpc);
-  await deps.prisma.$transaction(
-    async (tx) => {
-      await setTransactionStatementTimeout(tx, deps.rpc, "terminal");
-      await tx.ingestionRun.update({
-        where: { id: runId },
-        data: {
-          status: "failed",
-          terminalCode: failure.code,
-          finishedAt: new Date(),
-          countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
-        },
-      });
-    },
-    { maxWait: transactionTimeoutMs, timeout: transactionTimeoutMs },
+  const transactionDeadline = persistenceTransactionDeadline(
+    terminalPersistenceTimeoutMs(deps.rpc),
   );
+  await deps.prisma.$transaction(async (tx) => {
+    await setTransactionStatementTimeout(tx, deps.rpc, "terminal", transactionDeadline.timeout);
+    await tx.ingestionRun.update({
+      where: { id: runId },
+      data: {
+        status: "failed",
+        terminalCode: failure.code,
+        finishedAt: new Date(),
+        countersJson: boundedJson({ attempts: deps.rpc.attempts }, 1_024),
+      },
+    });
+  }, transactionDeadline);
 }
 
 export function classifyPersistenceStartupFailure(error: unknown): BackfillFailure {
@@ -1905,10 +1923,12 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
   } catch (error) {
     const failure = classifyRunFailure(error);
     let terminalFailure = failure;
+    let canonicalityFailurePersisted = false;
     try {
-      if (failure.code === "CANONICALITY_MISMATCH" && stream)
-        await blockStream(deps, stream.id, runId);
-      else if (stream) await releaseStreamClaim(deps, stream.id, runId);
+      if (failure.code === "CANONICALITY_MISMATCH" && stream) {
+        await blockStreamAndFailRun(deps, stream.id, runId, failure);
+        canonicalityFailurePersisted = true;
+      } else if (stream) await releaseStreamClaim(deps, stream.id, runId);
     } catch (cleanupError) {
       const cleanupFailure = classifyRunFailure(cleanupError);
       if (failure.code === "CANONICALITY_MISMATCH") {
@@ -1928,7 +1948,7 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       // prevent durable persistence of a terminal run result.
     }
     try {
-      await failRun(deps, runId, terminalFailure);
+      if (!canonicalityFailurePersisted) await failRun(deps, runId, terminalFailure);
     } catch (persistenceError) {
       const persistenceFailure = classifyRunFailure(persistenceError);
       log({

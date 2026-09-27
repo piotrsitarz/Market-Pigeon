@@ -38,6 +38,7 @@ import {
   fetchValidatedLogs,
   FINAL_BATCH_COMMIT_RESERVE_MS,
   finalBatchCommitTimeoutMs,
+  MAX_PERSISTENCE_POOL_WAIT_MS,
   MAX_ADMITTED_RUN_ATTEMPT_COST,
   MAX_ADMITTED_RUN_RUNTIME_MS,
   MAX_BATCH_ATTEMPT_COST,
@@ -45,6 +46,7 @@ import {
   MP003A_PROCESSING,
   persistImmutableRawEvidence,
   persistQuarantineAdmission,
+  persistenceTransactionDeadline,
   persistedQuarantineTotals,
   observedRemainder,
   parseObservedRemainder,
@@ -1239,6 +1241,87 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(runUpdate.mock.calls[0]?.[0].where.id).toBe(runCreate.mock.calls[0]?.[0].data.id);
   });
 
+  it("uses the terminal reserve to atomically block and fail after canonicality is detected at work expiry", async () => {
+    const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
+    const stream = {
+      id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
+      fromBlock: 10n,
+      toBlock: 10n,
+      highestCommittedBlock: null,
+      highestCommittedHash: null,
+      inProgressBlockNumber: null,
+      inProgressBlockHash: null,
+      inProgressLogIndex: null,
+      inProgressRemainderJson: null,
+    };
+    let workRemaining = 10_000;
+    const runCreate = vi.fn();
+    const runUpdate = vi.fn();
+    const execute = vi.fn().mockResolvedValue(1);
+    const prisma = transactionPrisma({
+      $executeRaw: execute,
+      sourceDeployment: { upsert: vi.fn().mockResolvedValue(sourceDeploymentRecord()) },
+      abiFragmentSet: { upsert: vi.fn().mockResolvedValue(abiFragmentSetRecord()) },
+      processingIdentity: {
+        upsert: vi.fn().mockImplementation(({ create }: { create: Record<string, unknown> }) => ({
+          id: "identity-id",
+          ...create,
+        })),
+      },
+      ingestionRun: { create: runCreate, update: runUpdate },
+      checkpointStream: { upsert: vi.fn().mockResolvedValue(stream) },
+      $queryRaw: vi.fn().mockResolvedValue([stream]),
+    });
+
+    await expect(
+      runBackfill(args, {
+        prisma,
+        rpc: {
+          ...liveDeadline,
+          remainingRuntimeMs: () => workRemaining,
+          remainingTerminalPersistenceMs: () => TERMINAL_PERSISTENCE_RESERVE_MS,
+          setBeforeRequest: vi.fn(),
+          request: vi.fn(async (method: string) => {
+            if (method === "eth_chainId") return "0x1237";
+            if (method === "eth_blockNumber") return "0x64";
+            workRemaining = 0;
+            return {
+              number: `0x${ponsV2Deployment.knownLaunch.blockNumber.toString(16)}`,
+              hash: `0x${"d".repeat(64)}`,
+            };
+          }),
+        },
+        client: {
+          getChainId: vi.fn().mockResolvedValue(4663),
+          getBlockNumber: vi.fn().mockResolvedValue(100n),
+        },
+        log: vi.fn(),
+      } as never),
+    ).rejects.toMatchObject({ code: "CANONICALITY_MISMATCH" });
+
+    expect(
+      execute.mock.calls.some(([strings]) => strings.join("").includes("status = 'blocked'")),
+    ).toBe(true);
+    expect(runUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "failed", terminalCode: "CANONICALITY_MISMATCH" }),
+      }),
+    );
+    expect(prisma.$transaction.mock.calls.at(-1)?.[1]).toEqual({
+      maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
+      timeout: TERMINAL_PERSISTENCE_RESERVE_MS - MAX_PERSISTENCE_POOL_WAIT_MS,
+    });
+  });
+
   it("releases, rather than blocks, a stream after malformed canonical-header provenance", async () => {
     const args = parseBackfillArgs(["--from-block", "10", "--to-block", "10"]);
     const stream = {
@@ -1391,8 +1474,8 @@ describe("MP-003A runtime persistence contracts", () => {
       }),
     );
     expect(prisma.$transaction.mock.calls.at(-1)?.[1]).toEqual({
-      maxWait: TERMINAL_PERSISTENCE_RESERVE_MS,
-      timeout: TERMINAL_PERSISTENCE_RESERVE_MS,
+      maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
+      timeout: TERMINAL_PERSISTENCE_RESERVE_MS - MAX_PERSISTENCE_POOL_WAIT_MS,
     });
   });
 
@@ -2916,17 +2999,35 @@ describe("MP-003A runtime persistence contracts", () => {
     );
 
     expect(transaction.mock.calls[0]?.[1]).toEqual({
-      maxWait: SUCCESSFUL_COMPLETION_RESERVE_MS,
-      timeout: SUCCESSFUL_COMPLETION_RESERVE_MS,
+      maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
+      timeout: SUCCESSFUL_COMPLETION_RESERVE_MS - MAX_PERSISTENCE_POOL_WAIT_MS,
     });
     expect(tx.ingestionRun.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "completed" }) }),
     );
   });
 
+  it("shares one persistence window between pool acquisition and transaction execution", () => {
+    const finalCommitWindow = 24_000;
+    expect(persistenceTransactionDeadline(finalCommitWindow)).toEqual({
+      maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
+      timeout: finalCommitWindow - MAX_PERSISTENCE_POOL_WAIT_MS,
+    });
+    expect(
+      persistenceTransactionDeadline(finalCommitWindow).maxWait +
+        persistenceTransactionDeadline(finalCommitWindow).timeout,
+    ).toBe(finalCommitWindow);
+    expect(persistenceTransactionDeadline(1_500)).toEqual({ maxWait: 750, timeout: 750 });
+  });
+
   it("gives a final batch its bounded available commit window rather than a fixed one-second timeout", async () => {
     const remainingRuntimeMs = 30_000;
     const expectedCommitWindow = remainingRuntimeMs - SUCCESSFUL_COMPLETION_RESERVE_MS - 1_000;
+    const expectedPoolWait = Math.min(
+      MAX_PERSISTENCE_POOL_WAIT_MS,
+      Math.floor(expectedCommitWindow / 2),
+    );
+    const expectedExecutionWindow = expectedCommitWindow - expectedPoolWait;
     const tx = {
       $executeRaw: vi.fn().mockResolvedValue(1),
       $queryRaw: vi.fn().mockResolvedValue([{ records: 0n, bytes: 0n }]),
@@ -2963,10 +3064,10 @@ describe("MP-003A runtime persistence contracts", () => {
     ).resolves.toBeDefined();
 
     expect(transaction.mock.calls[0]?.[1]).toEqual({
-      maxWait: expectedCommitWindow,
-      timeout: expectedCommitWindow,
+      maxWait: expectedPoolWait,
+      timeout: expectedExecutionWindow,
     });
-    expect(tx.$executeRaw.mock.calls[0]?.[1]).toBe(String(expectedCommitWindow));
+    expect(tx.$executeRaw.mock.calls[0]?.[1]).toBe(String(expectedExecutionWindow));
     expect(rpc.remainingRuntimeMs()).toBe(
       expectedCommitWindow + SUCCESSFUL_COMPLETION_RESERVE_MS + 1_000,
     );
@@ -2998,8 +3099,8 @@ describe("MP-003A runtime persistence contracts", () => {
       } as never,
     );
     expect(ordinaryTransaction.mock.calls[0]?.[1]).toEqual({
-      maxWait: remainingRuntimeMs - 1_000,
-      timeout: remainingRuntimeMs - 1_000,
+      maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
+      timeout: remainingRuntimeMs - 1_000 - MAX_PERSISTENCE_POOL_WAIT_MS,
     });
   });
 
