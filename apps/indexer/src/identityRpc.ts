@@ -123,8 +123,8 @@ export class IdentityRpc {
   }
 
   /**
-   * Retries a complete contract-read operation only when viem rejected a
-   * successful but malformed eth_call result after IdentityRpc accepted it.
+   * Retries a complete contract-read operation only for reviewed malformed
+   * successful eth_call or eth_getCode results accepted by IdentityRpc.
    */
   async retryMalformedProviderResultOperation<T>(operation: () => Promise<T>): Promise<T> {
     let retries = 0;
@@ -132,7 +132,10 @@ export class IdentityRpc {
       try {
         return await operation();
       } catch (error) {
-        if (!(error instanceof MalformedProviderResultFailure) || error.method !== "eth_call")
+        if (
+          !(error instanceof MalformedProviderResultFailure) ||
+          (error.method !== "eth_call" && error.method !== "eth_getCode")
+        )
           throw error;
         if (retries >= this.limits.maxRetriesPerOperation)
           throw new BackfillFailure("RPC_REQUEST_FAILED", "rpc", false);

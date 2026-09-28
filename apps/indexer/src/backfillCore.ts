@@ -19,7 +19,7 @@ export const MP003A_LIMIT_DEFAULTS = {
   maxAttempts: 80,
   maxRetriesPerOperation: 1,
   maxRuntimeMs: 5 * 60_000,
-  requestTimeoutMs: 3_000,
+  requestTimeoutMs: 2_900,
   maxResponseBytes: 2 * 1024 * 1024,
   maxQuarantines: 25,
   maxQuarantineBytes: 1_024,

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { getEventSelector } from "viem";
 import {
   assertPonsV2LogEmitter,
   canonicalAbiFragmentPayload,
   ponsV2AbiFragmentPayload,
   ponsV2Deployment,
+  ponsV2Event,
   MalformedProviderResultFailure,
   ProofFailure,
   robinhoodChainIngestionConfirmationPolicy,
@@ -71,7 +73,7 @@ import {
 const eventLog: CompleteLog = {
   address: ponsV2Deployment.factory,
   data: "0x12",
-  topics: [`0x${"a".repeat(64)}`],
+  topics: [getEventSelector(ponsV2Event)],
   blockNumber: 10n,
   blockHash: `0x${"b".repeat(64)}`,
   transactionHash: `0x${"c".repeat(64)}`,
@@ -2745,7 +2747,10 @@ describe("MP-003A runtime persistence contracts", () => {
       try {
         return await operation();
       } catch (error) {
-        if (!(error instanceof MalformedProviderResultFailure) || error.method !== "eth_call")
+        if (
+          !(error instanceof MalformedProviderResultFailure) ||
+          (error.method !== "eth_call" && error.method !== "eth_getCode")
+        )
           throw error;
         return operation();
       }
@@ -3093,8 +3098,8 @@ describe("MP-003A runtime persistence contracts", () => {
   it("admits only a largest batch with a complete attempt and runtime budget", () => {
     expect(MP003A_LIMIT_DEFAULTS.maxLogsPerCommit).toBe(1);
     expect(MAX_BATCH_ATTEMPT_COST).toBe(36);
-    expect(MAX_BATCH_RUNTIME_MS).toBe(136_000);
-    expect(MAX_ADMITTED_RUN_ATTEMPT_COST).toBe(78);
+    expect(MAX_BATCH_RUNTIME_MS).toBe(132_400);
+    expect(MAX_ADMITTED_RUN_ATTEMPT_COST).toBe(80);
     expect(MAX_ADMITTED_RUN_RUNTIME_MS).toBe(293_000);
     expect(MAX_ADMITTED_RUN_RUNTIME_MS + TERMINAL_PERSISTENCE_RESERVE_MS).toBeLessThanOrEqual(
       5 * 60_000,
@@ -3752,6 +3757,49 @@ describe("MP-003A runtime persistence contracts", () => {
       expect.objectContaining({ blockHash: eventLog.blockHash }),
     ]);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a valid but wrong TokenLaunched selector before accepting the exact filter", async () => {
+    const { rpc, request } = provenanceRpc([
+      [rawLog(eventLog, { topics: [`0x${"b".repeat(64)}`] })],
+      [rawLog(eventLog)],
+    ]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([eventLog]);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("exhausts a valid but wrong TokenLaunched selector as retryable provenance", async () => {
+    const wrongSelector = rawLog(eventLog, { topics: [`0x${"b".repeat(64)}`] });
+    const { rpc, request } = provenanceRpc([[wrongSelector], [wrongSelector]]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "log_filter",
+      retryable: false,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("exhausts a wrong factory emitter at the filter boundary before adapter work", async () => {
+    const { rpc, request } = provenanceRpc([
+      [rawLog(eventLog, { address: "0x1111111111111111111111111111111111111111" })],
+      [rawLog(eventLog, { address: "0x1111111111111111111111111111111111111111" })],
+    ]);
+    const adapter = vi.fn();
+
+    await expect(
+      (async () => {
+        const logs = await fetchValidatedLogs(rpc, 10n, 10n);
+        await processLogs({} as never, logs, adapter as never);
+      })(),
+    ).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "log_filter",
+      retryable: false,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(adapter).not.toHaveBeenCalled();
   });
 
   it("does not retry a deterministic provenance failure", async () => {

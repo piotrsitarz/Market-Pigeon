@@ -51,17 +51,17 @@ export const FINAL_BATCH_COMMIT_RESERVE_MS = 1_000;
 export const SUCCESSFUL_COMPLETION_RESERVE_MS = 5_000;
 export const TERMINAL_PERSISTENCE_RESERVE_MS = 5_000;
 const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
-const MALFORMED_CALL_LOGICAL_ATTEMPTS = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
+const MALFORMED_PROVIDER_RESULT_LOGICAL_ATTEMPTS = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
 const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
 const LAUNCH_VERIFICATION_ATTEMPT_COST =
   RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
-  MALFORMED_CALL_LOGICAL_ATTEMPTS *
+  MALFORMED_PROVIDER_RESULT_LOGICAL_ATTEMPTS *
   RPC_ATTEMPTS_PER_OPERATION;
 const FULL_OPERATION_RETRY_DELAYS =
   RPC_ATTEMPTS_PER_OPERATION * MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation +
   MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation;
 const LAUNCH_VERIFICATION_RETRY_DELAYS =
-  MALFORMED_CALL_LOGICAL_ATTEMPTS *
+  MALFORMED_PROVIDER_RESULT_LOGICAL_ATTEMPTS *
     RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
     MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation +
   MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation;
@@ -70,11 +70,15 @@ const PROVENANCE_FETCH_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
 // each nested IdentityRpc request remains independently bounded.
 const CANONICAL_HEADER_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
 const CANONICAL_HEADER_RETRY_DELAYS = FULL_OPERATION_RETRY_DELAYS;
-// Chain ID, confirmed head, and archive factory code. The archive canonical
-// header uses CANONICAL_HEADER_ATTEMPT_COST separately.
-const PREFLIGHT_DIRECT_RPC_OPERATIONS = 3;
+// Chain ID and confirmed head each use IdentityRpc's transport retry. The
+// standalone archive factory-code proof also uses the malformed-provider-result
+// logical retry, while the archive canonical header remains separate.
+const PREFLIGHT_DIRECT_RPC_OPERATIONS = 2;
+const PREFLIGHT_FACTORY_CODE_ATTEMPT_COST =
+  MALFORMED_PROVIDER_RESULT_LOGICAL_ATTEMPTS * RPC_ATTEMPTS_PER_OPERATION;
 const PREFLIGHT_ATTEMPT_COST =
   PREFLIGHT_DIRECT_RPC_OPERATIONS * RPC_ATTEMPTS_PER_OPERATION +
+  PREFLIGHT_FACTORY_CODE_ATTEMPT_COST +
   CANONICAL_HEADER_ATTEMPT_COST +
   PROVENANCE_FETCH_ATTEMPT_COST +
   LAUNCH_VERIFICATION_ATTEMPT_COST;
@@ -97,6 +101,7 @@ export const MAX_ADMITTED_RUN_ATTEMPT_COST =
 const PREFLIGHT_RUNTIME_MS =
   PREFLIGHT_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
   (PREFLIGHT_DIRECT_RPC_OPERATIONS * MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation +
+    FULL_OPERATION_RETRY_DELAYS +
     CANONICAL_HEADER_RETRY_DELAYS +
     FULL_OPERATION_RETRY_DELAYS +
     LAUNCH_VERIFICATION_RETRY_DELAYS) *
@@ -1746,6 +1751,7 @@ export async function fetchValidatedLogs(
       },
     ]);
     const validated = normalizeRawLogProvenance(providerLogs, fromBlock, toBlock);
+    validatePonsV2LogFilter(validated);
     await validateObserved?.(validated);
     return validated;
   });
@@ -1790,6 +1796,21 @@ function normalizeRawLogProvenance(
     return { ...raw, blockNumber, logIndex: Number(logIndex) } as CompleteLog;
   });
   return validateLogProvenance(logs, fromBlock, toBlock);
+}
+
+function validatePonsV2LogFilter(logs: CompleteLog[]): void {
+  const factory = ponsV2Deployment.factory.toLowerCase();
+  const selector = getEventSelector(ponsV2Event).toLowerCase();
+  for (const log of logs) {
+    if (log.address.toLowerCase() !== factory)
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_filter", true);
+    const topic0 = log.topics[0];
+    // A malformed topic remains subject to the existing bounded raw-content
+    // policy. A complete, valid but different selector contradicts the exact
+    // provider filter and therefore cannot be event-local poison evidence.
+    if (topic0 === undefined || (canonicalBlockHashPattern.test(topic0) && topic0 !== selector))
+      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_filter", true);
+  }
 }
 
 export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promise<void> {
@@ -1898,6 +1919,10 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
         (client, log, stateBlockNumber) =>
           deps.rpc.retryMalformedProviderResultOperation(() =>
             verifyPonsV2Launch(client, log, stateBlockNumber),
+          ),
+        (client, log) =>
+          deps.rpc.retryMalformedProviderResultOperation(() =>
+            verifyPonsV2SourceDeployment(client, log),
           ),
       );
       const canonicalBlocks = new Map<bigint, string>([[end, initialEndHash]]);
@@ -2014,11 +2039,13 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
     knownLaunch.blockNumber,
     knownLaunch.blockHash,
   );
-  const code = await client.getCode({
-    address: ponsV2Deployment.factory,
-    blockNumber: ponsV2Deployment.runtimeVerifiedBlock,
+  await rpc.retryMalformedProviderResultOperation(async () => {
+    const code = await client.getCode({
+      address: ponsV2Deployment.factory,
+      blockNumber: ponsV2Deployment.runtimeVerifiedBlock,
+    });
+    assertPonsV2FactoryRuntime(code, ponsV2Deployment.runtimeVerifiedBlock);
   });
-  assertPonsV2FactoryRuntime(code, ponsV2Deployment.runtimeVerifiedBlock);
   // Reuse the adapter's normal launch verification by checking the reviewed
   // known launch; it proves archive log, code, state, and curve reads together.
   let anchor!: CompleteLog;
