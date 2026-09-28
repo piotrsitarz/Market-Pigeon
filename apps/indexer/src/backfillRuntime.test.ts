@@ -2712,7 +2712,7 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("does not quarantine or advance for a malformed-provider RPC failure", async () => {
-    const malformedProviderFailure = new MalformedProviderResultFailure("eth_getCode");
+    const malformedProviderFailure = new MalformedProviderResultFailure("eth_call");
     const verify = vi.fn().mockRejectedValue(malformedProviderFailure);
     const checkpoint = vi.fn();
 
@@ -2727,6 +2727,7 @@ describe("MP-003A runtime persistence contracts", () => {
     expect(classifyRunFailure(malformedProviderFailure)).toMatchObject({
       code: "RPC_REQUEST_FAILED",
       stage: "rpc",
+      retryable: true,
     });
   });
 
@@ -3122,9 +3123,113 @@ describe("MP-003A runtime persistence contracts", () => {
       maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
       timeout: SUCCESSFUL_COMPLETION_RESERVE_MS - MAX_PERSISTENCE_POOL_WAIT_MS,
     });
+    expect(tx.$executeRaw.mock.calls[0]?.[1]).toBe(
+      String(SUCCESSFUL_COMPLETION_RESERVE_MS - MAX_PERSISTENCE_POOL_WAIT_MS),
+    );
     expect(tx.ingestionRun.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "completed" }) }),
     );
+  });
+
+  it("uses the admitted completion window after stream release consumes part of it", async () => {
+    let remainingRuntimeMs = SUCCESSFUL_COMPLETION_RESERVE_MS;
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      checkpointStream: {
+        updateMany: vi.fn().mockImplementation(async () => {
+          remainingRuntimeMs = 1;
+          return { count: 1 };
+        }),
+      },
+      ingestionRun: { update: vi.fn().mockResolvedValue(undefined) },
+    };
+    const transaction = vi.fn(
+      async (callback: (value: typeof tx) => Promise<void>, _options?: unknown) => callback(tx),
+    );
+    const remaining = vi.fn(() => remainingRuntimeMs);
+
+    await completeRun(
+      {
+        prisma: { $transaction: transaction },
+        rpc: { attempts: 7, remainingRuntimeMs: remaining },
+      } as never,
+      "stream-id",
+      "run-id",
+    );
+
+    expect(remaining).toHaveBeenCalledTimes(1);
+    expect(transaction.mock.calls[0]?.[1]).toEqual({
+      maxWait: MAX_PERSISTENCE_POOL_WAIT_MS,
+      timeout: SUCCESSFUL_COMPLETION_RESERVE_MS - MAX_PERSISTENCE_POOL_WAIT_MS,
+    });
+    expect(tx.ingestionRun.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "completed" }) }),
+    );
+  });
+
+  it("rejects completion before transaction admission without borrowing the terminal reserve", async () => {
+    const transaction = vi.fn();
+
+    await expect(
+      completeRun(
+        {
+          prisma: { $transaction: transaction },
+          rpc: {
+            attempts: 7,
+            remainingRuntimeMs: () => SUCCESSFUL_COMPLETION_RESERVE_MS - 1,
+            remainingTerminalPersistenceMs: () => TERMINAL_PERSISTENCE_RESERVE_MS,
+          },
+        } as never,
+        "stream-id",
+        "run-id",
+      ),
+    ).rejects.toMatchObject({ code: "RUN_DEADLINE_EXCEEDED", stage: "completion_deadline" });
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it("rolls back stream release with run completion when the completion transaction fails", async () => {
+    let streamClaimed = true;
+    let runCompleted = false;
+    const completionFailure = new Error("completion write failed");
+    const tx = {
+      $executeRaw: vi.fn().mockResolvedValue(1),
+      checkpointStream: {
+        updateMany: vi.fn().mockImplementation(async () => {
+          streamClaimed = false;
+          return { count: 1 };
+        }),
+      },
+      ingestionRun: {
+        update: vi.fn().mockImplementation(async () => {
+          runCompleted = true;
+          throw completionFailure;
+        }),
+      },
+    };
+    const transaction = vi.fn(async (callback: (value: typeof tx) => Promise<void>) => {
+      const originalStreamClaim = streamClaimed;
+      const originalRunStatus = runCompleted;
+      try {
+        await callback(tx);
+      } catch (error) {
+        streamClaimed = originalStreamClaim;
+        runCompleted = originalRunStatus;
+        throw error;
+      }
+    });
+
+    await expect(
+      completeRun(
+        {
+          prisma: { $transaction: transaction },
+          rpc: { attempts: 7, remainingRuntimeMs: () => SUCCESSFUL_COMPLETION_RESERVE_MS },
+        } as never,
+        "stream-id",
+        "run-id",
+      ),
+    ).rejects.toBe(completionFailure);
+    expect(streamClaimed).toBe(true);
+    expect(runCompleted).toBe(false);
   });
 
   it("shares one persistence window between pool acquisition and transaction execution", () => {

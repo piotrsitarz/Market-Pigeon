@@ -1519,7 +1519,6 @@ export async function completeRun(
       data: { writerRunId: null, leaseExpiresAt: null },
     });
     if (released.count !== 1) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_release");
-    completionPersistenceTimeoutMs(deps.rpc);
     await tx.ingestionRun.update({
       where: { id: runId },
       data: {
@@ -1685,11 +1684,7 @@ function deterministicWrappedFailure(error: unknown): BackfillFailure | undefine
       /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(value.name)
     )
       abiDecodeFailed = true;
-    if (
-      value.name === "ContractFunctionRevertedError" ||
-      value.name === "ContractFunctionZeroDataError"
-    )
-      contractStateFailed = true;
+    if (value.name === "ContractFunctionRevertedError") contractStateFailed = true;
   }
   if (rateLimited) return new BackfillFailure("RPC_RATE_LIMITED", "rpc", true);
   if (timedOut) return new BackfillFailure("RPC_TIMEOUT", "rpc", true);

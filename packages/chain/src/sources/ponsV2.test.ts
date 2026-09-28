@@ -416,6 +416,34 @@ describe("Pons V2 verification", () => {
     );
   });
 
+  it.each([
+    ["factory", "getLaunchedToken", "ContractFunctionZeroDataError"],
+    ["curve", "token", "AbiDecodingDataSizeTooSmallError"],
+  ] as const)(
+    "treats malformed successful %s eth_call return data as provider failure",
+    async (_read, failedFunction, decodeErrorName) => {
+      const { mock, client } = mockClient();
+      const malformedResult = Object.assign(new Error("provider details"), {
+        name: "ContractFunctionExecutionError",
+        cause: Object.assign(new Error("provider details"), { name: decodeErrorName }),
+      });
+      mock.readContract.mockImplementation(({ functionName }: { functionName: string }) => {
+        if (functionName === failedFunction) return Promise.reject(malformedResult);
+        if (functionName === "getLaunchedToken") return factoryState;
+        if (functionName === "token") return factoryState.token;
+        if (functionName === "pairToken") return zeroAddress;
+        return [1n, 2n];
+      });
+
+      await expect(
+        verifyPonsV2Launch(client, eventLog, eventLog.blockNumber),
+      ).rejects.toMatchObject({
+        name: "MalformedProviderResultFailure",
+        method: "eth_call",
+      });
+    },
+  );
+
   it("converts a launch-local wrapped curve revert into quarantinable proof failure", async () => {
     const { mock, client } = mockClient();
     const reverted = Object.assign(new Error("provider details"), {

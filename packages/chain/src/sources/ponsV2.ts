@@ -216,15 +216,35 @@ function deterministicLaunchReadFailure(
     if (typeof current !== "object" || seen.has(current)) break;
     seen.add(current);
     const name = (current as { name?: unknown }).name;
-    if (typeof name === "string" && /^(AbiDecoding|DecodeEventLog|DecodeLog)/.test(name)) {
-      return new ProofFailure("ABI_DECODE_FAILED", stage, context);
-    }
-    if (name === "ContractFunctionRevertedError" || name === "ContractFunctionZeroDataError") {
+    if (name === "ContractFunctionRevertedError") {
       return new ProofFailure("CONTRACT_STATE_MISMATCH", stage, context);
     }
     current = (current as { cause?: unknown }).cause;
   }
   return undefined;
+}
+
+/**
+ * This wrapper is used only around successful `readContract` result decoding.
+ * Therefore viem's zero-data and ABI-decoding failures describe malformed
+ * provider return bytes, not a locally decoded event or deterministic state.
+ */
+function malformedLaunchReadResult(error: unknown): boolean {
+  const seen = new Set<object>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 8 && current; depth += 1) {
+    if (current instanceof DeterministicContractCallFailure) return false;
+    if (typeof current !== "object" || seen.has(current)) break;
+    seen.add(current);
+    const name = (current as { name?: unknown }).name;
+    if (
+      name === "ContractFunctionZeroDataError" ||
+      (typeof name === "string" && /^(AbiDecoding|Decode)/.test(name))
+    )
+      return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }
 
 async function readLaunchState<T>(
@@ -237,6 +257,7 @@ async function readLaunchState<T>(
   } catch (error) {
     const failure = deterministicLaunchReadFailure(error, stage, context);
     if (failure) throw failure;
+    if (malformedLaunchReadResult(error)) throw new MalformedProviderResultFailure("eth_call");
     throw error;
   }
 }
