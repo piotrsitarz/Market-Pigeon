@@ -30,6 +30,7 @@ import {
   assertImmutableAbiFragmentSet,
   assertImmutableSourceDeployment,
   assertReviewedAnchor,
+  reviewedArchiveAnchor,
   blockStream,
   claimStream,
   classifyDatabaseImportFailure,
@@ -574,16 +575,88 @@ describe("MP-003A runtime persistence contracts", () => {
 
   it("rejects a reviewed anchor whose log hash differs from reviewed canonical evidence", () => {
     const reviewedHash = ponsV2Deployment.knownLaunch.blockHash;
+    const knownAnchor = {
+      ...eventLog,
+      blockNumber: ponsV2Deployment.knownLaunch.blockNumber,
+      blockHash: reviewedHash,
+      transactionHash: ponsV2Deployment.knownLaunch.transactionHash,
+      logIndex: ponsV2Deployment.knownLaunch.logIndex,
+    };
     expect(() =>
       assertReviewedAnchor(
-        { ...eventLog, blockHash: `0x${"d".repeat(64)}` as `0x${string}` },
+        reviewedArchiveAnchor(
+          [{ ...knownAnchor, blockHash: `0x${"d".repeat(64)}` as `0x${string}` }],
+          ponsV2Deployment.knownLaunch,
+        ),
         reviewedHash,
         reviewedHash,
       ),
     ).toThrow("CANONICALITY_MISMATCH");
     expect(() =>
-      assertReviewedAnchor({ ...eventLog, blockHash: reviewedHash }, reviewedHash, reviewedHash),
+      assertReviewedAnchor(
+        reviewedArchiveAnchor([knownAnchor], ponsV2Deployment.knownLaunch),
+        reviewedHash,
+        reviewedHash,
+      ),
     ).not.toThrow();
+  });
+
+  it("retries a missing reviewed archive anchor before accepting the exact response", async () => {
+    const anchor = {
+      ...eventLog,
+      blockNumber: ponsV2Deployment.knownLaunch.blockNumber,
+      blockHash: ponsV2Deployment.knownLaunch.blockHash,
+      transactionHash: ponsV2Deployment.knownLaunch.transactionHash,
+      logIndex: ponsV2Deployment.knownLaunch.logIndex,
+    };
+    const { rpc, request } = provenanceRpc([[], [rawLog(anchor)]]);
+
+    await expect(
+      fetchValidatedLogs(rpc, anchor.blockNumber, anchor.blockNumber, (candidate) => {
+        reviewedArchiveAnchor(candidate, ponsV2Deployment.knownLaunch);
+      }),
+    ).resolves.toEqual([anchor]);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("exhausts a missing reviewed archive anchor as provenance without persistence", async () => {
+    const blockNumber = ponsV2Deployment.knownLaunch.blockNumber;
+    const nonAnchorLogs = [
+      {
+        ...eventLog,
+        blockNumber,
+        blockHash: ponsV2Deployment.knownLaunch.blockHash,
+        transactionHash: `0x${"e".repeat(64)}` as `0x${string}`,
+        logIndex: ponsV2Deployment.knownLaunch.logIndex,
+      },
+      {
+        ...eventLog,
+        blockNumber,
+        blockHash: ponsV2Deployment.knownLaunch.blockHash,
+        transactionHash: ponsV2Deployment.knownLaunch.transactionHash,
+        logIndex: ponsV2Deployment.knownLaunch.logIndex + 1,
+      },
+    ];
+    const { rpc, request } = provenanceRpc([
+      nonAnchorLogs.map((log) => rawLog(log)),
+      nonAnchorLogs.map((log) => rawLog(log)),
+    ]);
+    const persist = vi.fn();
+
+    await expect(
+      (async () => {
+        const logs = await fetchValidatedLogs(rpc, blockNumber, blockNumber, (candidate) => {
+          reviewedArchiveAnchor(candidate, ponsV2Deployment.knownLaunch);
+        });
+        await persist(logs);
+      })(),
+    ).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "archive_anchor",
+      retryable: false,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(persist).not.toHaveBeenCalled();
   });
 
   it("rejects immutable deployment descriptor conflicts and accepts exact replay", async () => {

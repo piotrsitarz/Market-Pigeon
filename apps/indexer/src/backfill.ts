@@ -841,11 +841,10 @@ export async function canonicalHeadersForLogs(
 }
 
 export function assertReviewedAnchor(
-  anchor: CompleteLog | undefined,
+  anchor: CompleteLog,
   reviewedBlockHash: string,
   canonicalBlockHash: string,
-): asserts anchor is CompleteLog {
-  if (!anchor) throw new BackfillFailure("DEPLOYMENT_CODE_MISMATCH", "archive_preflight");
+): void {
   if (
     !canonicalBlockHashPattern.test(reviewedBlockHash) ||
     !canonicalBlockHashPattern.test(canonicalBlockHash)
@@ -855,6 +854,20 @@ export function assertReviewedAnchor(
   const canonical = canonicalBlockHash.toLowerCase();
   if (anchor.blockHash !== reviewed || anchor.blockHash !== canonical)
     throw new BackfillFailure("CANONICALITY_MISMATCH", "archive_preflight");
+}
+
+export function reviewedArchiveAnchor(
+  logs: CompleteLog[],
+  knownLaunch: typeof ponsV2Deployment.knownLaunch,
+): CompleteLog {
+  const anchor = logs.find(
+    (log) =>
+      log.blockNumber === knownLaunch.blockNumber &&
+      log.transactionHash === knownLaunch.transactionHash &&
+      log.logIndex === knownLaunch.logIndex,
+  );
+  if (!anchor) throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "archive_anchor", true);
+  return anchor;
 }
 
 function isQuarantinable(error: unknown): boolean {
@@ -1995,11 +2008,10 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
   assertPonsV2FactoryRuntime(code, ponsV2Deployment.runtimeVerifiedBlock);
   // Reuse the adapter's normal launch verification by checking the reviewed
   // known launch; it proves archive log, code, state, and curve reads together.
-  const checked = await fetchValidatedLogs(rpc, knownLaunch.blockNumber, knownLaunch.blockNumber);
-  const anchor = checked.find(
-    (log) =>
-      log.transactionHash === knownLaunch.transactionHash && log.logIndex === knownLaunch.logIndex,
-  );
+  let anchor!: CompleteLog;
+  await fetchValidatedLogs(rpc, knownLaunch.blockNumber, knownLaunch.blockNumber, (candidate) => {
+    anchor = reviewedArchiveAnchor(candidate, knownLaunch);
+  });
   assertReviewedAnchor(anchor, knownLaunch.blockHash, canonicalKnownBlockHash);
   await verifyPonsV2Launch(client, anchor, knownLaunch.blockNumber);
 }
