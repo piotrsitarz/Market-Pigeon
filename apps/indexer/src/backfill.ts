@@ -51,12 +51,25 @@ export const FINAL_BATCH_COMMIT_RESERVE_MS = 1_000;
 export const SUCCESSFUL_COMPLETION_RESERVE_MS = 5_000;
 export const TERMINAL_PERSISTENCE_RESERVE_MS = 5_000;
 const RPC_ATTEMPTS_PER_OPERATION = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
+const MALFORMED_CALL_LOGICAL_ATTEMPTS = MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation + 1;
 const RPC_OPERATIONS_PER_LAUNCH_VERIFICATION = 6;
+const LAUNCH_VERIFICATION_ATTEMPT_COST =
+  RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
+  MALFORMED_CALL_LOGICAL_ATTEMPTS *
+  RPC_ATTEMPTS_PER_OPERATION;
+const FULL_OPERATION_RETRY_DELAYS =
+  RPC_ATTEMPTS_PER_OPERATION * MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation +
+  MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation;
+const LAUNCH_VERIFICATION_RETRY_DELAYS =
+  MALFORMED_CALL_LOGICAL_ATTEMPTS *
+    RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
+    MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation +
+  MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation;
 const PROVENANCE_FETCH_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
 // A raw canonical header is independently retryable for malformed provenance;
 // each nested IdentityRpc request remains independently bounded.
 const CANONICAL_HEADER_ATTEMPT_COST = RPC_ATTEMPTS_PER_OPERATION ** 2;
-const CANONICAL_HEADER_RETRY_DELAYS = 3;
+const CANONICAL_HEADER_RETRY_DELAYS = FULL_OPERATION_RETRY_DELAYS;
 // Chain ID, confirmed head, and archive factory code. The archive canonical
 // header uses CANONICAL_HEADER_ATTEMPT_COST separately.
 const PREFLIGHT_DIRECT_RPC_OPERATIONS = 3;
@@ -64,17 +77,15 @@ const PREFLIGHT_ATTEMPT_COST =
   PREFLIGHT_DIRECT_RPC_OPERATIONS * RPC_ATTEMPTS_PER_OPERATION +
   CANONICAL_HEADER_ATTEMPT_COST +
   PROVENANCE_FETCH_ATTEMPT_COST +
-  RPC_OPERATIONS_PER_LAUNCH_VERIFICATION * RPC_ATTEMPTS_PER_OPERATION;
+  LAUNCH_VERIFICATION_ATTEMPT_COST;
 const RESUME_ATTEMPT_COST = CANONICAL_HEADER_ATTEMPT_COST;
 export const MAX_BATCH_ATTEMPT_COST =
   2 * CANONICAL_HEADER_ATTEMPT_COST +
   PROVENANCE_FETCH_ATTEMPT_COST +
-  MP003A_LIMIT_DEFAULTS.maxLogsPerCommit *
-    RPC_OPERATIONS_PER_LAUNCH_VERIFICATION *
-    RPC_ATTEMPTS_PER_OPERATION;
+  MP003A_LIMIT_DEFAULTS.maxLogsPerCommit * LAUNCH_VERIFICATION_ATTEMPT_COST;
 const MAX_BATCH_RETRY_DELAYS =
-  3 +
-  MP003A_LIMIT_DEFAULTS.maxLogsPerCommit * RPC_OPERATIONS_PER_LAUNCH_VERIFICATION +
+  FULL_OPERATION_RETRY_DELAYS +
+  MP003A_LIMIT_DEFAULTS.maxLogsPerCommit * LAUNCH_VERIFICATION_RETRY_DELAYS +
   2 * CANONICAL_HEADER_RETRY_DELAYS;
 export const MAX_BATCH_RUNTIME_MS =
   MAX_BATCH_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
@@ -85,10 +96,10 @@ export const MAX_ADMITTED_RUN_ATTEMPT_COST =
   PREFLIGHT_ATTEMPT_COST + RESUME_ATTEMPT_COST + MAX_BATCH_ATTEMPT_COST;
 const PREFLIGHT_RUNTIME_MS =
   PREFLIGHT_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
-  (PREFLIGHT_DIRECT_RPC_OPERATIONS +
+  (PREFLIGHT_DIRECT_RPC_OPERATIONS * MP003A_LIMIT_DEFAULTS.maxRetriesPerOperation +
     CANONICAL_HEADER_RETRY_DELAYS +
-    3 +
-    RPC_OPERATIONS_PER_LAUNCH_VERIFICATION) *
+    FULL_OPERATION_RETRY_DELAYS +
+    LAUNCH_VERIFICATION_RETRY_DELAYS) *
     MAX_RETRY_AFTER_MS;
 const RESUME_RUNTIME_MS =
   RESUME_ATTEMPT_COST * MP003A_LIMIT_DEFAULTS.requestTimeoutMs +
@@ -1881,7 +1892,14 @@ export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promis
       });
       const canonicalHeaders = await canonicalHeadersForLogs(deps.rpc, logs, end, initialEndHash);
       const work = selectBlockWork(logs, checkpoint.inProgressLogIndex);
-      const dispositions = await processLogs(deps.client, work.logs);
+      const dispositions = await processLogs(
+        deps.client,
+        work.logs,
+        (client, log, stateBlockNumber) =>
+          deps.rpc.retryMalformedProviderResultOperation(() =>
+            verifyPonsV2Launch(client, log, stateBlockNumber),
+          ),
+      );
       const canonicalBlocks = new Map<bigint, string>([[end, initialEndHash]]);
       for (const log of work.logs) {
         const canonicalHash = canonicalHeaders.get(log.blockNumber);
@@ -2008,7 +2026,9 @@ async function verifyArchivePreflight(deps: RuntimeDeps): Promise<void> {
     anchor = reviewedArchiveAnchor(candidate, knownLaunch);
   });
   assertReviewedAnchor(anchor, knownLaunch.blockHash, canonicalKnownBlockHash);
-  await verifyPonsV2Launch(client, anchor, knownLaunch.blockNumber);
+  await rpc.retryMalformedProviderResultOperation(() =>
+    verifyPonsV2Launch(client, anchor, knownLaunch.blockNumber),
+  );
 }
 
 export async function main(): Promise<void> {

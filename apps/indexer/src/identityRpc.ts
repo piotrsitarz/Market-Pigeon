@@ -1,4 +1,7 @@
-import { DeterministicContractCallFailure } from "@market-pigeon/chain";
+import {
+  DeterministicContractCallFailure,
+  MalformedProviderResultFailure,
+} from "@market-pigeon/chain";
 
 import { BackfillFailure } from "./backfillCore.js";
 
@@ -110,6 +113,29 @@ export class IdentityRpc {
         }
         if (retries >= this.limits.maxRetriesPerOperation)
           throw new BackfillFailure(error.code, error.stage, false);
+        const delay = Math.min(250 * 2 ** retries, MAX_RETRY_AFTER_MS);
+        if (this.now() + delay + this.limits.requestTimeoutMs > this.workDeadline)
+          throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");
+        retries += 1;
+        await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  /**
+   * Retries a complete contract-read operation only when viem rejected a
+   * successful but malformed eth_call result after IdentityRpc accepted it.
+   */
+  async retryMalformedProviderResultOperation<T>(operation: () => Promise<T>): Promise<T> {
+    let retries = 0;
+    for (;;) {
+      try {
+        return await operation();
+      } catch (error) {
+        if (!(error instanceof MalformedProviderResultFailure) || error.method !== "eth_call")
+          throw error;
+        if (retries >= this.limits.maxRetriesPerOperation)
+          throw new BackfillFailure("RPC_REQUEST_FAILED", "rpc", false);
         const delay = Math.min(250 * 2 ** retries, MAX_RETRY_AFTER_MS);
         if (this.now() + delay + this.limits.requestTimeoutMs > this.workDeadline)
           throw new BackfillFailure("RUN_DEADLINE_EXCEEDED", "rpc_deadline");

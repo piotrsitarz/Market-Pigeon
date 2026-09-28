@@ -9,7 +9,7 @@ export const MP003A_LIMIT_DEFAULTS = {
   // its identity-encoded JSON-RPC representation exceeds 512 bytes. This cap is
   // therefore implied by the 2 MiB response bound, not an arbitrary block cap.
   maxLogs: 4_096,
-  maxLogsPerCommit: 2,
+  maxLogsPerCommit: 1,
   // TokenLaunched has exactly four indexed topics and 96 bytes of data. Keep a
   // little decoding headroom while never allowing response-sized raw evidence.
   maxRawLogTopics: 4,

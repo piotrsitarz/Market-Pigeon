@@ -99,6 +99,8 @@ const liveDeadline = {
     throw new Error(`unexpected RPC method: ${method}`);
   },
   retryProvenanceOperation: async <T>(operation: () => Promise<T>): Promise<T> => operation(),
+  retryMalformedProviderResultOperation: async <T>(operation: () => Promise<T>): Promise<T> =>
+    operation(),
 };
 
 function confirmedRangeRpc(head = "0x64") {
@@ -2731,6 +2733,33 @@ describe("MP-003A runtime persistence contracts", () => {
     });
   });
 
+  it("retries a malformed provider launch verification before producing a disposition", async () => {
+    const malformedProviderFailure = new MalformedProviderResultFailure("eth_call");
+    const verify = vi
+      .fn()
+      .mockRejectedValueOnce(malformedProviderFailure)
+      .mockResolvedValueOnce({ stateBlockNumber: eventLog.blockNumber });
+    const retryMalformedProviderResultOperation = vi.fn();
+    const retryMalformed = async <T>(operation: () => Promise<T>): Promise<T> => {
+      retryMalformedProviderResultOperation();
+      try {
+        return await operation();
+      } catch (error) {
+        if (!(error instanceof MalformedProviderResultFailure) || error.method !== "eth_call")
+          throw error;
+        return operation();
+      }
+    };
+
+    await expect(
+      processLogs({} as never, [eventLog], (client, log, stateBlockNumber) =>
+        retryMalformed(() => verify(client, log, stateBlockNumber)),
+      ),
+    ).resolves.toEqual([expect.objectContaining({ kind: "verified" })]);
+    expect(retryMalformedProviderResultOperation).toHaveBeenCalledTimes(1);
+    expect(verify).toHaveBeenCalledTimes(2);
+  });
+
   it("quarantines bounded malformed raw content and continues with valid launches", async () => {
     const [tooManyTopics] = validateLogProvenance(
       [
@@ -3062,10 +3091,11 @@ describe("MP-003A runtime persistence contracts", () => {
   });
 
   it("admits only a largest batch with a complete attempt and runtime budget", () => {
-    expect(MAX_BATCH_ATTEMPT_COST).toBeLessThan(80);
-    expect(MAX_BATCH_RUNTIME_MS).toBeLessThan(5 * 60_000);
-    expect(MAX_ADMITTED_RUN_ATTEMPT_COST).toBeLessThanOrEqual(80);
-    expect(MAX_ADMITTED_RUN_RUNTIME_MS).toBeLessThanOrEqual(5 * 60_000);
+    expect(MP003A_LIMIT_DEFAULTS.maxLogsPerCommit).toBe(1);
+    expect(MAX_BATCH_ATTEMPT_COST).toBe(36);
+    expect(MAX_BATCH_RUNTIME_MS).toBe(136_000);
+    expect(MAX_ADMITTED_RUN_ATTEMPT_COST).toBe(78);
+    expect(MAX_ADMITTED_RUN_RUNTIME_MS).toBe(293_000);
     expect(MAX_ADMITTED_RUN_RUNTIME_MS + TERMINAL_PERSISTENCE_RESERVE_MS).toBeLessThanOrEqual(
       5 * 60_000,
     );
@@ -3370,13 +3400,18 @@ describe("MP-003A runtime persistence contracts", () => {
     ];
 
     const first = selectBlockWork(logs, null);
-    expect(first).toMatchObject({ complete: false, nextCursor: 2 });
-    expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
+    expect(first).toMatchObject({ complete: false, nextCursor: 1 });
+    expect(first.logs.map((log) => log.logIndex)).toEqual([1]);
 
     const second = selectBlockWork(logs, first.nextCursor);
-    expect(second).toMatchObject({ complete: true, nextCursor: 3 });
-    expect(second.logs.map((log) => log.logIndex)).toEqual([3]);
-    expect([...first.logs, ...second.logs].map((log) => log.logIndex)).toEqual([1, 2, 3]);
+    expect(second).toMatchObject({ complete: false, nextCursor: 2 });
+    expect(second.logs.map((log) => log.logIndex)).toEqual([2]);
+    const third = selectBlockWork(logs, second.nextCursor);
+    expect(third).toMatchObject({ complete: true, nextCursor: 3 });
+    expect(third.logs.map((log) => log.logIndex)).toEqual([3]);
+    expect([...first.logs, ...second.logs, ...third.logs].map((log) => log.logIndex)).toEqual([
+      1, 2, 3,
+    ]);
   });
 
   it("uses canonical log-index ordering for persisted and replayed partial-block remainder", () => {
@@ -3394,8 +3429,8 @@ describe("MP-003A runtime persistence contracts", () => {
     };
     const contract = parseObservedRemainder(observedRemainder(first.logs.at(-1)!, first.remainder));
 
-    expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
-    expect(contract?.remainder.map((entry) => entry.logIndex)).toEqual([3, 4]);
+    expect(first.logs.map((log) => log.logIndex)).toEqual([1]);
+    expect(contract?.remainder.map((entry) => entry.logIndex)).toEqual([2, 3, 4]);
     expect(() => validateObservedRemainder(outOfOrder, checkpoint, contract)).not.toThrow();
     expect(() =>
       validateObservedRemainder(
@@ -3422,8 +3457,14 @@ describe("MP-003A runtime persistence contracts", () => {
       [ordered[2]!, ordered[3]!, ordered[1]!, ordered[0]!],
       first.nextCursor,
     );
-    expect(second).toMatchObject({ complete: true, nextCursor: 4 });
-    expect(second.logs.map((log) => log.logIndex)).toEqual([3, 4]);
+    expect(second).toMatchObject({ complete: false, nextCursor: 2 });
+    expect(second.logs.map((log) => log.logIndex)).toEqual([2]);
+    const third = selectBlockWork(ordered, second.nextCursor);
+    expect(third).toMatchObject({ complete: false, nextCursor: 3 });
+    expect(third.logs.map((log) => log.logIndex)).toEqual([3]);
+    const final = selectBlockWork(ordered, third.nextCursor);
+    expect(final).toMatchObject({ complete: true, nextCursor: 4 });
+    expect(final.logs.map((log) => log.logIndex)).toEqual([4]);
   });
 
   it("rejects a newly returned pre-cursor log before suffix processing or checkpoint advance", () => {
@@ -3565,8 +3606,8 @@ describe("MP-003A runtime persistence contracts", () => {
     const persistedRemainder = observedRemainder(first.logs.at(-1)!, first.remainder);
     const contract = parseObservedRemainder(persistedRemainder);
 
-    expect(first.logs.map((log) => log.logIndex)).toEqual([1, 2]);
-    expect(first.remainder.map((log) => log.logIndex)).toEqual([3, 4]);
+    expect(first.logs.map((log) => log.logIndex)).toEqual([1]);
+    expect(first.remainder.map((log) => log.logIndex)).toEqual([2, 3, 4]);
     expect(() => validateObservedRemainder(logs, checkpoint, contract)).not.toThrow();
     const appendedRemainder = parseObservedRemainder(
       observedRemainder(first.logs.at(-1)!, [logs[2]!]),
@@ -3587,22 +3628,24 @@ describe("MP-003A runtime persistence contracts", () => {
       "RPC_LOG_PROVENANCE_INCOMPLETE",
     );
     for (const changed of [
-      { ...logs[2], transactionHash: `0x${"d".repeat(64)}` as `0x${string}` },
-      { ...logs[2], address: "0x2222222222222222222222222222222222222222" as `0x${string}` },
-      { ...logs[2], topics: [`0x${"e".repeat(64)}`] as `0x${string}`[] },
-      { ...logs[2], data: "0x34" as `0x${string}` },
+      { ...logs[1], transactionHash: `0x${"d".repeat(64)}` as `0x${string}` },
+      { ...logs[1], address: "0x2222222222222222222222222222222222222222" as `0x${string}` },
+      { ...logs[1], topics: [`0x${"e".repeat(64)}`] as `0x${string}`[] },
+      { ...logs[1], data: "0x34" as `0x${string}` },
     ]) {
       expect(() =>
-        validateObservedRemainder([...logs.slice(0, 2), changed, logs[3]!], checkpoint, contract),
+        validateObservedRemainder([logs[0]!, changed, logs[2]!, logs[3]!], checkpoint, contract),
       ).toThrow("RPC_LOG_PROVENANCE_INCOMPLETE");
     }
     expect(() =>
       validateObservedRemainder([logs[0], logs[1], logs[3], logs[2]], checkpoint, contract),
     ).not.toThrow();
 
-    const final = selectBlockWork(logs, first.nextCursor);
+    const second = selectBlockWork(logs, first.nextCursor);
+    const third = selectBlockWork(logs, second.nextCursor);
+    const final = selectBlockWork(logs, third.nextCursor);
     expect(final).toMatchObject({ complete: true, nextCursor: 4 });
-    expect(final.logs.map((log) => log.logIndex)).toEqual([3, 4]);
+    expect(final.logs.map((log) => log.logIndex)).toEqual([4]);
   });
 
   it("rejects a conflicting persisted cursor before processing its unchanged suffix", () => {
