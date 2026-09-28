@@ -109,26 +109,32 @@ describe("identity-only bounded RPC", () => {
     ["string code", { code: "3", message: "execution reverted" }],
     ["null error", null],
     ["array error", []],
-  ])("rejects a structurally malformed %s JSON-RPC error before eth_call interpretation", async (_label, error) => {
-    const rpc = new IdentityRpc(
-      "https://provider.example",
-      {
-        maxAttempts: 2,
-        maxRetriesPerOperation: 0,
-        maxRuntimeMs: 1_000,
-        requestTimeoutMs: 500,
-        maxResponseBytes: 1_000,
-      },
-      vi.fn().mockResolvedValue(response(JSON.stringify({ jsonrpc: "2.0", id: 1, error }))),
-    );
+  ])(
+    "rejects a structurally malformed %s JSON-RPC error before eth_call interpretation",
+    async (_label, error) => {
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 0,
+          maxRuntimeMs: 1_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        vi.fn().mockResolvedValue(response(JSON.stringify({ jsonrpc: "2.0", id: 1, error }))),
+      );
 
-    const failure = await rpc.request("eth_call").catch((caught: unknown) => caught);
-    expect(failure).toMatchObject({ code: "RPC_REQUEST_FAILED", stage: "rpc" });
-    expect(failure).not.toMatchObject({ name: "DeterministicContractCallFailure" });
-  });
+      const failure = await rpc.request("eth_call").catch((caught: unknown) => caught);
+      expect(failure).toMatchObject({ code: "RPC_REQUEST_FAILED", stage: "rpc" });
+      expect(failure).not.toMatchObject({ name: "DeterministicContractCallFailure" });
+    },
+  );
 
   it.each([
-    ["both result and error", { jsonrpc: "2.0", id: 1, result: "0x1", error: { code: 3, message: "reverted" } }],
+    [
+      "both result and error",
+      { jsonrpc: "2.0", id: 1, result: "0x1", error: { code: 3, message: "reverted" } },
+    ],
     ["neither result nor error", { jsonrpc: "2.0", id: 1 }],
   ])("rejects an envelope with %s", async (_label, envelope) => {
     const rpc = new IdentityRpc(

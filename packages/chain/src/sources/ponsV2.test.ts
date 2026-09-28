@@ -102,16 +102,19 @@ describe("Pons V2 verification", () => {
   it.each([
     ["0x6001", "DEPLOYMENT_CODE_MISMATCH"],
     ["0x", "CONTRACT_CODE_MISSING"],
-  ] as const)("preserves semantic factory-code failures for valid byte strings %s", async (code, expectedCode) => {
-    const { mock, client } = mockClient();
-    mock.getCode.mockResolvedValue(code);
+  ] as const)(
+    "preserves semantic factory-code failures for valid byte strings %s",
+    async (code, expectedCode) => {
+      const { mock, client } = mockClient();
+      mock.getCode.mockResolvedValue(code);
 
-    await expect(verifyPonsV2SourceDeployment(client, eventLog)).rejects.toMatchObject({
-      code: expectedCode,
-      stage: "factory_code",
-      context: { blockNumber: eventLog.blockNumber },
-    });
-  });
+      await expect(verifyPonsV2SourceDeployment(client, eventLog)).rejects.toMatchObject({
+        code: expectedCode,
+        stage: "factory_code",
+        context: { blockNumber: eventLog.blockNumber },
+      });
+    },
+  );
 
   it.each(["0x0", "0xgg", "6000", null])(
     "rejects malformed factory eth_getCode result %s as provider data",
