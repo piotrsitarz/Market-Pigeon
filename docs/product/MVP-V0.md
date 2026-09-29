@@ -1,113 +1,159 @@
 # MVP v0 — Pigeon Passport Foundation
 
 Status: APPROVED
-Updated: 2026-09-19
+Updated: 2026-09-29
 
 ## Product goal
 
 The first MVP is not a Pons screener.
 
-It is the first implementation of **Pigeon Passport**, using Pons V2 as the
-initial data source and Pons V1 as a later historical compatibility source.
+It is the first implementation path toward Pigeon Passport and Pigeon X-Ray,
+using Pons V2 as the initial verified data source and Pons V1 as a later
+historical compatibility source.
+
+The MVP is delivered through small product slices rather than attempting the
+entire Passport surface at once.
 
 ## Delivery sequence
 
-1. MP-002A: read-only Pons V2 connectivity and provenance proof.
-2. MP-002B: separately evaluated Pons V1 historical adapter.
-3. Minimal persistent lifecycle indexer.
-4. Token directory, Passport page, and creator history.
+1. MP-002A — completed Pons V2 connectivity and provenance proof.
+2. MP-003A — completed finite persistent Pons V2 backfill.
+3. MP-004 — first browser-visible X-Ray/read slice from persisted data.
+4. Later slices — directory/discovery, lifecycle projection, creator history,
+   Pons V1, metadata, and richer intelligence when separately reviewed.
 
-The connectivity proof deliberately does not add persistence, metadata
-fetching, or UI.
+MP-003B live ingestion and MP-003C production ingestion hardening remain
+separate and are not prerequisites for MP-004.
 
-## First product vertical slice
+## First product vertical slice — MP-004
 
 ```text
-Pons V2 events/state -> source adapter -> indexer -> PostgreSQL -> Passport UI
+Pons V2 verified facts/evidence
+-> PostgreSQL
+-> server-only query/service layer
+-> explicit DTO
+-> server-rendered token page
 ```
 
-## Pages
+MP-004 must end with a real historical Pons V2 token being visible in the web
+application from Market Pigeon's own persisted data.
+
+### `/tokens/[chainId]/[address]`
+
+The first Pigeon X-Ray page exposes only reviewed persisted facts that already
+exist after MP-003A.
+
+Initial fields may include:
+
+- canonical `(chainId, tokenAddress)` identity;
+- source protocol and generation;
+- factory deployment address;
+- deployer;
+- curve;
+- typed quote asset;
+- processing disposition;
+- canonical-at-verification status;
+- block/transaction/log evidence;
+- adapter, ABI, derivation, and finality-policy provenance.
+
+The page must clearly distinguish identity, source, normalized facts, processing
+status, and immutable evidence.
+
+`canonical_at_verification` must not be presented as a claim of continuously
+verified current canonicality.
+
+## Server-rendering and data access
+
+The MP-004 token page is a Next.js Server Component by default.
+
+The browser does not need an anonymous public JSON endpoint to obtain token data.
+Database/query code and credentials remain server-only.
+
+Client Components are reserved for genuine interaction and must not import the
+persistence/query layer or contain privileged credentials.
+
+A future developer/data API is a separate product and security boundary.
+
+## Data extraction boundary
+
+The MVP does not attempt to make publicly rendered information impossible to
+copy. Public chain facts can also be obtained independently from Robinhood Chain.
+
+Instead, MP-004 minimizes unnecessary machine-readable extraction surfaces:
+
+- no public bulk token endpoint;
+- no directory/export API;
+- no raw Prisma/persistence responses;
+- no unnecessary hydration of hidden data;
+- only fields needed by the page are rendered;
+- future structured API access requires separate authentication/rate-limit/
+  monitoring decisions.
+
+Bot controls and throttling may later reduce scraping, but they are not treated
+as a confidentiality guarantee.
+
+## Metadata boundary
+
+Arbitrary token metadata is not part of MP-004.
+
+This includes non-identity descriptive/presentation content such as:
+
+- token name and symbol;
+- description;
+- logo/image;
+- website;
+- X/Twitter, Telegram, Discord, or other social links;
+- arbitrary metadata URI/JSON.
+
+Those values may later improve discovery and UX, but they are untrusted and URL
+fetching introduces additional SSRF/content-safety concerns. Metadata therefore
+requires a separate reviewed slice.
+
+## Later MVP surfaces
 
 ### `/tokens`
 
-Initial discovery surface for indexed Pons assets:
+A later discovery slice may add:
 
-- pagination
-- search by canonical address and safely processed name/symbol
-- launch phase
-- quote asset
-- newest/oldest
-- creator/deployer
-- source-verification status
+- bounded pagination;
+- address search;
+- reviewed filters/sorting;
+- source/lifecycle information that is actually persisted or derived under a
+  reviewed projection.
 
-### `/token/[address]`
+Names/symbols must not be used as identity and require the metadata security
+boundary before use.
 
-First Pigeon Passport.
+### Creator/deployer history
 
-Clearly label fields as:
-
-- ON-CHAIN FACT
-- DERIVED BY MARKET PIGEON
-- EXTERNAL DATA (when later introduced)
-- UNKNOWN OR UNVERIFIED
-
-Initial facts may include:
-
-- canonical `(chainId, tokenAddress)` identity
-- source protocol and generation
-- factory deployment and evidence
-- deployer
-- launch time
-- curve or pool
-- quote asset
-- creator tax and fee-policy provenance
-- buyback configuration
-- lifecycle phase and graduation progress
-- creator's other launches
-
-Metadata and social links are added only after bounded retrieval and rendering
-rules are implemented. They are never treated as identity.
-
-### `/creator/[address]`
-
-Factual history only:
-
-- all indexed launches
-- protocol generation and phase counts
-- launch dates
-- evidence-backed roles exposed by each protocol
-
-No subjective creator score in v0. Wallet relationships are signals, not proof
-of common ownership or wrongdoing.
+A later factual history slice may show indexed launches and evidence-backed
+roles without introducing a subjective creator score.
 
 ### `/methodology`
 
-Explain data provenance, source verification, derivation, uncertainty, and
-limitations.
+A later methodology surface should explain provenance, source verification,
+derivation, uncertainty, and limitations.
 
 ## Architecture and security requirements
 
-The Pons-specific implementation must be behind an adapter/source boundary so
-future sources do not require rewriting core Passport/domain code.
-
-```text
-PonsV2Source ─┐
-PonsV1Source ─┼─> Normalized Passport Domain -> DB/UI
-FutureSource ─┘
-```
+The Pons-specific source implementation remains behind the adapter/source
+boundary so future sources do not require rewriting core product code.
 
 All chain and metadata values are untrusted input. Follow ADR-003, preserve
 provenance, fail closed on source-verification mismatches, and keep lifecycle,
 source verification, and risk as independent classifications.
 
+The product read path must not expose Prisma models directly or introduce a live
+RPC dependency merely to render already-persisted facts.
+
 ## Out of scope
 
-- reviews
-- wallet graph attribution
-- full Pigeon X-Ray
-- full market charts
-- Pigeon Score
-- Proof of Pigeon
-- `$PIGEON` utility
-- custom Market Pigeon contracts
-- signing, transaction submission, or trading
+- reviews;
+- wallet graph attribution;
+- full rich X-Ray analytics;
+- full market charts;
+- Pigeon Score;
+- Proof of Pigeon;
+- `$PIGEON` utility;
+- custom Market Pigeon contracts;
+- signing, transaction submission, or trading.
