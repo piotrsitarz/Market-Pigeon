@@ -4,7 +4,8 @@
     "noEmit": true,
     "paths": {
       "@market-pigeon/chain": ["../../packages/chain/src/index.ts"],
-      "@market-pigeon/config": ["../../packages/config/src/index.ts"]
+      "@market-pigeon/config": ["../../packages/config/src/index.ts"],
+      "@market-pigeon/db": ["../../packages/db/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

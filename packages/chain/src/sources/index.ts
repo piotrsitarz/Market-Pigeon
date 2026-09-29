@@ -1,9 +1,17 @@
 export {
   provePonsV2,
+  canonicalAbiFragmentPayload,
   ponsV2Deployment,
+  ponsV2AbiFragmentPayload,
   ponsV2Event,
   requiredAddress,
   assertSameAddress,
+  assertPonsV2LogEmitter,
+  assertPonsV2FactoryRuntime,
+  verifyPonsV2SourceDeployment,
+  verifyPonsV2Launch,
   ProofFailure,
   type PonsV2Proof,
+  type PonsV2LaunchLog,
+  type VerifiedPonsV2Launch,
 } from "./ponsV2.js";

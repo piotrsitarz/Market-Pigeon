@@ -24,11 +24,11 @@ Chain ingestion is delivered in explicit maturity stages. Universal safety
 invariants apply immediately; stage-specific controls become mandatory only
 when the corresponding capability is enabled.
 
-| Stage | Capability | Required boundary |
-| --- | --- | --- |
-| MP-003A | Manually started, finite Pons V2 backfill | One worker, one provider, hard per-run limits, durable checkpoint, no automatic reorg repair |
-| MP-003B | Single-worker live ingestion | Separate live cursor, persistent daily cap, scheduling/circuit breaking, automatic bounded reorg reconciliation |
-| MP-003C | Production scale | Concurrent workers, provider fallback, shared multi-scope budgets, compression, and version handover |
+| Stage   | Capability                                | Required boundary                                                                                               |
+| ------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| MP-003A | Manually started, finite Pons V2 backfill | One worker, one provider, hard per-run limits, durable checkpoint, no automatic reorg repair                    |
+| MP-003B | Single-worker live ingestion              | Separate live cursor, persistent daily cap, scheduling/circuit breaking, automatic bounded reorg reconciliation |
+| MP-003C | Production scale                          | Concurrent workers, provider fallback, shared multi-scope budgets, compression, and version handover            |
 
 A task must identify its stage. Implementations must not enable a later-stage
 capability merely because this ADR describes its future safety contract.

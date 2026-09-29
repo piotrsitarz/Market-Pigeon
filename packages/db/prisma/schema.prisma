@@ -6,3 +6,223 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum IngestionMode {
+  backfill
+}
+
+enum IngestionRunStatus {
+  running
+  completed
+  failed
+}
+
+enum CheckpointStreamStatus {
+  active
+  completed
+  blocked
+}
+
+enum CanonicalStatus {
+  canonical_at_verification
+  orphaned
+}
+
+enum ProcessingDisposition {
+  verified
+  quarantined
+}
+
+enum QuoteAssetKind {
+  native
+  erc20
+}
+
+model SourceDeployment {
+  id                     String               @id @default(cuid())
+  chainId                Int
+  protocol               String
+  generation             String
+  factoryAddress         String
+  descriptorVersion      String
+  runtimeHash            String
+  runtimeHashAlgorithm   String
+  runtimeVerifiedBlock   BigInt
+  runtimeVerifiedHash    String
+  proxyImplementation    String?
+  proxyImplementationHash String?
+  deploymentProvenance   String
+  deploymentSourceCommit String
+  deploymentReviewedAt   DateTime
+  createdAt              DateTime             @default(now())
+  processingIdentities   ProcessingIdentity[]
+  abiFragmentSets        AbiFragmentSet[]
+  launchFacts            PonsV2LaunchFact[]
+  checkpointStreams      CheckpointStream[]
+
+  @@unique([chainId, factoryAddress, descriptorVersion])
+}
+
+model AbiFragmentSet {
+  id                 String             @id @default(cuid())
+  sourceDeploymentId String
+  version            String
+  signatures         String
+  sourceReference    String
+  verifiedAt         DateTime
+  liveVerified       Boolean
+  sourceDeployment   SourceDeployment   @relation(fields: [sourceDeploymentId], references: [id])
+  processingIdentities ProcessingIdentity[]
+
+  @@unique([sourceDeploymentId, version])
+}
+
+model ProcessingIdentity {
+  id                    String             @id @default(cuid())
+  fingerprint           String             @unique
+  sourceDeploymentId    String
+  abiFragmentSetId      String
+  adapterVersion        String
+  verificationPolicy    String
+  finalityPolicy        String
+  normalizationVersion  String
+  derivationSchema      String
+  createdAt             DateTime           @default(now())
+  sourceDeployment      SourceDeployment   @relation(fields: [sourceDeploymentId], references: [id])
+  abiFragmentSet        AbiFragmentSet     @relation(fields: [abiFragmentSetId], references: [id])
+  checkpointStreams     CheckpointStream[]
+  outcomes              ProcessingOutcome[]
+}
+
+model IngestionRun {
+  id               String             @id
+  mode             IngestionMode
+  fromBlock        BigInt
+  toBlock          BigInt
+  status           IngestionRunStatus
+  providerAlias    String
+  limitsJson       String
+  countersJson     String
+  terminalCode     String?
+  summaryJson      String?
+  startedAt        DateTime           @default(now())
+  finishedAt       DateTime?
+  checkpointStreams CheckpointStream[] @relation("WriterRun")
+  quarantines       IngestionRunQuarantine[]
+}
+
+model CheckpointStream {
+  id                     String                 @id @default(cuid())
+  streamKey              String                 @unique
+  sourceDeploymentId     String
+  processingIdentityId   String
+  mode                   IngestionMode
+  fromBlock              BigInt
+  toBlock                BigInt
+  highestCommittedBlock  BigInt?
+  highestCommittedHash   String?
+  inProgressBlockNumber  BigInt?
+  inProgressBlockHash    String?
+  inProgressLogIndex     Int?
+  inProgressRemainderJson String?
+  status                 CheckpointStreamStatus @default(active)
+  writerRunId            String?
+  leaseExpiresAt         DateTime?
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+  processingIdentity     ProcessingIdentity     @relation(fields: [processingIdentityId], references: [id])
+  sourceDeployment       SourceDeployment       @relation(fields: [sourceDeploymentId], references: [id])
+  writerRun              IngestionRun?          @relation("WriterRun", fields: [writerRunId], references: [id])
+
+  @@unique([sourceDeploymentId, processingIdentityId, mode, fromBlock, toBlock])
+}
+
+model CanonicalBlockEvidence {
+  id          String   @id @default(cuid())
+  chainId     Int
+  blockNumber BigInt
+  blockHash   String
+  observedAt  DateTime @default(now())
+
+  @@unique([chainId, blockNumber, blockHash])
+}
+
+model RawLogEvidence {
+  id                 String          @id @default(cuid())
+  chainId            Int
+  blockNumber        BigInt
+  blockHash          String
+  transactionHash    String
+  logIndex           Int
+  emitterAddress     String
+  topicsJson         String
+  data               String
+  contentHash        String
+  canonicalStatus    CanonicalStatus
+  createdAt          DateTime        @default(now())
+  outcomes           ProcessingOutcome[]
+
+  @@unique([chainId, blockHash, transactionHash, logIndex])
+}
+
+model ProcessingOutcome {
+  id                   String                @id @default(cuid())
+  rawLogEvidenceId     String
+  processingIdentityId String
+  disposition          ProcessingDisposition
+  quarantineCode       String?
+  quarantineJson       String?
+  createdAt            DateTime              @default(now())
+  rawLogEvidence       RawLogEvidence        @relation(fields: [rawLogEvidenceId], references: [id])
+  processingIdentity   ProcessingIdentity    @relation(fields: [processingIdentityId], references: [id])
+  runQuarantines       IngestionRunQuarantine[]
+  launchFact           PonsV2LaunchFact?
+
+  @@unique([rawLogEvidenceId, processingIdentityId])
+}
+
+model IngestionRunQuarantine {
+  id                  String            @id @default(cuid())
+  ingestionRunId      String
+  processingOutcomeId String
+  quarantineBytes     Int
+  createdAt           DateTime          @default(now())
+  ingestionRun        IngestionRun      @relation(fields: [ingestionRunId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  processingOutcome   ProcessingOutcome @relation(fields: [processingOutcomeId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([ingestionRunId, processingOutcomeId])
+}
+
+model Asset {
+  id           String   @id @default(cuid())
+  chainId      Int
+  tokenAddress String
+  createdAt    DateTime @default(now())
+  launchFacts  PonsV2LaunchFact[] @relation("LaunchToken")
+  quoteFacts   PonsV2LaunchFact[] @relation("LaunchQuoteAsset")
+
+  @@unique([chainId, tokenAddress])
+}
+
+model PonsV2LaunchFact {
+  id                   String          @id @default(cuid())
+  processingOutcomeId  String          @unique
+  sourceDeploymentId   String
+  tokenAssetId         String
+  curveAddress         String
+  deployerAddress      String
+  rawPairToken         String
+  quoteKind            QuoteAssetKind
+  quoteAssetId         String?
+  launchConfigId       String
+  graduationThreshold  String
+  finalityPolicy       String
+  adapterVersion       String
+  abiVersion           String
+  derivationVersion    String
+  createdAt            DateTime        @default(now())
+  processingOutcome    ProcessingOutcome @relation(fields: [processingOutcomeId], references: [id])
+  sourceDeployment     SourceDeployment @relation(fields: [sourceDeploymentId], references: [id])
+  tokenAsset           Asset           @relation("LaunchToken", fields: [tokenAssetId], references: [id])
+  quoteAsset           Asset?          @relation("LaunchQuoteAsset", fields: [quoteAssetId], references: [id])
+}

@@ -15,10 +15,10 @@ Concept:
 
 ```ts
 interface TokenSourceAdapter {
-  source: string
+  source: string;
 
-  discoverTokens(cursor?: unknown): Promise<DiscoveredToken[]>
-  getTokenFacts(address: `0x${string}`): Promise<SourceTokenFacts>
+  discoverTokens(cursor?: unknown): Promise<DiscoveredToken[]>;
+  getTokenFacts(address: `0x${string}`): Promise<SourceTokenFacts>;
 }
 ```
 
@@ -29,6 +29,7 @@ Exact interface is intentionally deferred until MP-002 so it follows actual Pons
 `PonsV2SourceAdapter`
 
 Uses:
+
 - Robinhood Chain JSON-RPC
 - viem
 - Pons V2 factory/events/contracts
@@ -36,6 +37,7 @@ Uses:
 ## Domain output
 
 Protocol-specific data is normalized into Market Pigeon concepts such as:
+
 - TokenIdentity
 - LaunchOrigin
 - CreatorIdentity
@@ -54,6 +56,7 @@ Protocol-specific facts may coexist alongside normalized common facts.
 Add only when product value justifies them.
 
 Possible categories:
+
 - another launchpad
 - Uniswap
 - official Robinhood asset registry

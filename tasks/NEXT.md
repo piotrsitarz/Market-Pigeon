@@ -4,16 +4,11 @@ Updated: 2026-09-20
 
 ## Now
 
-1. Review and merge the MP-002A completion and MP-003 staging documentation PR.
-2. Create a new implementation branch and a fresh Codex context for MP-003A.
-3. Implement only the finite, single-worker Pons V2 backfill defined in
-   `tasks/MP-003.md`.
-4. Add the minimum persistence model, versioned stream claim/checkpoint,
-   source-ingress provenance gate, hard per-run limits, and detection-only
-   canonicality checks.
-5. Verify with offline tests, an opt-in PostgreSQL integration test, and one
-   opt-in archive-RPC smoke run over a small explicit range.
-6. Review the implementation PR before planning any live polling.
+1. MP-003A implementation is complete and verified; review and merge only its
+   implementation and documentation closure.
+2. Next separate task: `MP-DEV-001`, a persistent local PostgreSQL Docker Compose
+   development environment. It is not part of MP-003A, this branch, or its PR.
+3. MP-003B remains deferred pending separate design and review.
 
 ## After MP-003A
 
