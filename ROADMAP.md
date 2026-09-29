@@ -55,7 +55,12 @@ Status: COMPLETE — merged in PR #2 on 2026-09-20
 - deterministic, redacted PASS/FAIL output.
 
 MP-002A is chain-first and read-only. It excludes persistence, UI, metadata URL
-fetching, snipe-tax or launch quoting, signing, trading, and transactions.
+fetching, snipe-tax or launch quoting, signing, trading, and transactions. The
+known upstream source/documentation drift does not authorize guessing an ABI.
+
+The completed proof uses a pinned historical launch, verifies canonical event
+and state block hashes, preserves adapter provenance, and fails closed. Its
+default anchored mode requires an archive-capable Robinhood Chain RPC.
 
 ### MP-003 — Staged persistent Pons V2 indexing
 
@@ -134,6 +139,7 @@ Not in P1:
 - Pigeon Score;
 - custom contracts;
 - `$PIGEON` utility;
+- full charts/trade history;
 - transaction submission or trading.
 
 ## P2 — Multi-source Passport
