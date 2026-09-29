@@ -67,7 +67,7 @@ Status: MP-003A COMPLETE; MP-003B/MP-003C DEFERRED
 - live polling, provider fallback, and automatic reorg repair remain deferred;
 - all stages follow ADR-003 and the staged gates in ADR-004.
 
-### MP-004 — First X-Ray & read model
+### MP-004 — First X-Ray & read path
 
 Status: NEXT PRODUCT SLICE
 
