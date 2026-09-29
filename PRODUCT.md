@@ -1,9 +1,9 @@
 # Market Pigeon — Product
 
 Status: ACTIVE
-Updated: 2026-09-20
+Updated: 2026-09-29
 Primary network: Robinhood Chain
-Current delivery stage: MP-002A and MP-003A complete; live indexing remains deferred
+Current delivery stage: MP-002A and MP-003A complete; MP-004 first X-Ray/read slice next; live indexing remains deferred
 
 ## Vision
 
@@ -118,6 +118,82 @@ correctable.
 The initial product reads and explains public data. Wallet signing, trading,
 copy trading, token creation, and transaction submission are outside the first
 MVP and require separate product, legal, and security decisions.
+
+## Product intelligence pipeline
+
+Market Pigeon's long-term product-intelligence flow is:
+
+```text
+raw chain data
+-> normalized facts/events
+-> X-Ray / Discovery
+-> Trust Graph
+-> Passport / Reputation
+-> Smart Money / Alerts
+```
+
+This is a product-intelligence maturity pipeline, not a requirement that every
+screen or implementation task must contain every stage before it can ship.
+
+A useful evidence-first X-Ray or Passport surface may initially expose only
+canonical identity, source, normalized facts, and provenance. Later layers add
+relationships, reputation, expensive enrichment, and continuously evaluated
+signals without invalidating the earlier factual layers.
+
+The boundaries remain explicit:
+
+- raw evidence is not a public product model;
+- normalized facts are not automatically risk judgments;
+- graph proximity is not proof of ownership or wrongdoing;
+- reputation requires evidence and versioned methodology;
+- alerts must be reproducible from their underlying facts and definitions.
+
+## Progressive enrichment strategy
+
+Market Pigeon must not run the same expensive analysis for every discovered
+token merely because the token exists.
+
+The intended enrichment model is:
+
+### L0 — canonical ingestion
+
+Cheap, deterministic facts for all supported tokens within reviewed source and
+cost boundaries.
+
+Examples include canonical identity, source deployment, immutable launch
+evidence, and normalized protocol facts.
+
+### L1 — cheap signals
+
+Low-cost lifecycle, activity, deployer, and protocol signals that can be applied
+to a broad supported set.
+
+These signals help decide which assets deserve deeper analysis; they are not by
+themselves reputation verdicts.
+
+### L2 — X-Ray enrichment
+
+Deeper analysis is performed only for a selected subset, for example based on:
+
+- evidence-backed signals;
+- meaningful activity;
+- user/watchlist interest;
+- community requests;
+- operator/research prioritization.
+
+### L3 — continuous intelligence
+
+The most expensive relationship analysis, Trust Graph updates, Smart Money
+analysis, continuous enrichment, and alerts are limited to the active or
+valuable subset where recurring analysis provides product value.
+
+Community demand may raise enrichment priority, but community popularity or a
+request must never directly determine reputation, verification, or risk status.
+Those outputs must continue to come from evidence and versioned methodology.
+
+Progressive enrichment is both a product-quality and cost-control principle: it
+allows broad canonical coverage without requiring expensive continuous analysis
+for the full token universe.
 
 ## Product pillars
 
@@ -264,14 +340,18 @@ reproduce PONS after its success is already known.
 
 The initial MVP is a read-only Robinhood Chain product.
 
-### MVP v0.1 — Pons V2 directory foundation
+### MVP v0.1 — Pons V2 evidence-first foundation
 
-- discover verified Pons V2 launches;
+- discover and persist verified Pons V2 launches;
 - show canonical token and curve addresses;
-- show launch provenance and lifecycle state;
-- expose deployer and available creator-related addresses;
+- show launch provenance and available persisted lifecycle/source evidence;
+- expose deployer and available creator-related addresses when actually present;
 - present transparent on-chain evidence;
-- display bounded, safely rendered, clearly unverified metadata where enabled.
+- introduce metadata only in a separately reviewed bounded slice.
+
+MP-004 is the first visible subset of this MVP: one server-rendered token X-Ray
+from persisted canonical facts. It deliberately does not require a directory,
+public data API, live RPC, metadata, creator history, Trust Graph, or Smart Money.
 
 ### MVP v0.2 — Pons V1 compatibility
 
@@ -303,11 +383,13 @@ Market Pigeon expands through independent, versioned source adapters.
 Planned order:
 
 1. Pons V2 connectivity and source verification;
-2. Pons V1 compatibility and historical coverage;
-3. normalized launch lifecycle;
-4. relevant Robinhood Chain DEX and launchpad adapters;
-5. generic ERC-20 and pool discovery;
-6. derived token, actor, and protocol intelligence.
+2. durable Pons V2 canonical persistence;
+3. first evidence-first Pons V2 product read slice;
+4. Pons V1 compatibility and historical coverage;
+5. normalized launch lifecycle and additional reviewed enrichments;
+6. relevant Robinhood Chain DEX and launchpad adapters;
+7. generic ERC-20 and pool discovery;
+8. derived token, actor, and protocol intelligence.
 
 A discovered contract is not automatically a verified protocol integration.
 New sources require documented factory addresses, deployment provenance,
@@ -328,6 +410,10 @@ A later public developer area may expose:
 
 It must not expose private RPC URLs, credentials, internal security controls, or
 unverified contract addresses presented as trusted integrations.
+
+Public structured access is not an implicit consequence of rendering a product
+page. Bulk/export/developer APIs require separate authentication, rate-limit,
+monitoring, abuse, and product decisions.
 
 ## Safety and integrity
 
@@ -373,9 +459,11 @@ method version, confidence, and correction or dispute history.
 
 - users can verify a token by chain and address;
 - Pons launches are discovered reliably without relying on Pons frontend APIs;
-- V1 and V2 provenance and lifecycle differences are represented correctly;
+- V1 and V2 provenance and lifecycle differences are represented correctly when
+  both generations are supported;
 - unsafe or malformed metadata cannot compromise the application;
-- creator history and supporting evidence are understandable to non-experts;
+- creator history and supporting evidence become understandable when those
+  later slices are introduced;
 - the product remains useful as a read-only tool.
 
 ### Later intelligence success
