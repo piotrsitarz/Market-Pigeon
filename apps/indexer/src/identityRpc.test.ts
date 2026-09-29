@@ -33,7 +33,7 @@ describe("identity-only bounded RPC", () => {
       const fetchFn = vi
         .fn()
         .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":1,"result":"0x"}'))
-        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x1"}'));
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x00"}'));
       const rpc = new IdentityRpc(
         "https://provider.example",
         {
@@ -56,7 +56,7 @@ describe("identity-only bounded RPC", () => {
       expect(fetchFn).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(250);
 
-      await expect(result).resolves.toBe("0x1");
+      await expect(result).resolves.toBe("0x00");
       expect(fetchFn).toHaveBeenCalledTimes(2);
       expect(rpc.attempts).toBe(2);
     } finally {
@@ -291,6 +291,119 @@ describe("identity-only bounded RPC", () => {
       code: "RPC_REQUEST_FAILED",
       stage: "rpc",
     });
+  });
+
+  it.each([
+    ["null", null],
+    ["number", 1],
+    ["object", {}],
+    ["array", []],
+    ["missing prefix", "1234"],
+    ["odd-length hex", "0x0"],
+    ["non-hex bytes", "0xgg"],
+  ])("rejects a malformed successful eth_call result (%s) before viem", async (_label, result) => {
+    const rpc = new IdentityRpc(
+      "https://provider.example",
+      {
+        maxAttempts: 2,
+        maxRetriesPerOperation: 0,
+        maxRuntimeMs: 1_000,
+        requestTimeoutMs: 500,
+        maxResponseBytes: 1_000,
+      },
+      vi.fn().mockResolvedValue(response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }))),
+    );
+
+    await expect(rpc.request("eth_call")).rejects.toMatchObject({
+      name: "MalformedProviderResultFailure",
+      method: "eth_call",
+    });
+  });
+
+  it.each(["0x", "0x00", "0x1234", "0xAbCd"])(
+    "accepts a structurally valid successful eth_call result (%s) at the raw boundary",
+    async (result) => {
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 0,
+          maxRuntimeMs: 1_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        vi.fn().mockResolvedValue(response(JSON.stringify({ jsonrpc: "2.0", id: 1, result }))),
+      );
+
+      await expect(rpc.request("eth_call")).resolves.toBe(result);
+    },
+  );
+
+  it("reuses the bounded logical retry for a malformed raw successful eth_call result", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":1,"result":"0x0"}'))
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0x00"}'));
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        fetchFn,
+      );
+      const result = rpc.retryMalformedProviderResultOperation(() => rpc.request("eth_call"));
+
+      await Promise.resolve();
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(250);
+
+      await expect(result).resolves.toBe("0x00");
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(rpc.attempts).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("exhausts persistent malformed raw successful eth_call results through the existing retry", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":1,"result":null}'))
+        .mockResolvedValueOnce(response('{"jsonrpc":"2.0","id":2,"result":"0xgg"}'));
+      const rpc = new IdentityRpc(
+        "https://provider.example",
+        {
+          maxAttempts: 2,
+          maxRetriesPerOperation: 1,
+          maxRuntimeMs: 5_000,
+          requestTimeoutMs: 500,
+          maxResponseBytes: 1_000,
+        },
+        fetchFn,
+      );
+      const result = rpc.retryMalformedProviderResultOperation(() => rpc.request("eth_call"));
+
+      const assertion = expect(result).rejects.toMatchObject({
+        code: "RPC_REQUEST_FAILED",
+        stage: "rpc",
+        retryable: false,
+      });
+      await vi.advanceTimersByTimeAsync(250);
+
+      await assertion;
+      expect(fetchFn).toHaveBeenCalledTimes(2);
+      expect(rpc.attempts).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("rejects compressed and oversized responses without retaining their bodies", async () => {

@@ -30,6 +30,7 @@ type JsonRpcError = {
 // Only this numeric provider code is treated as transient. Generic server errors
 // can represent deterministic contract or archive-state failures and must not retry.
 const transientJsonRpcCodes = new Set([-32005]);
+const hexBytesPattern = /^0x(?:[0-9a-fA-F]{2})*$/;
 export const MAX_RETRY_AFTER_MS = 1_000;
 
 export class IdentityRpc {
@@ -187,12 +188,14 @@ export class IdentityRpc {
       }
       const envelope = validateJsonRpcEnvelope<T>(parsed, requestId);
       if (envelope.error !== undefined) throw classifyJsonRpcError(method, envelope.error);
+      validateSuccessfulResult(method, envelope.result);
       return envelope.result as T;
     } catch (error) {
       if (
         error instanceof BackfillFailure ||
         error instanceof RpcTransportFailure ||
-        error instanceof DeterministicContractCallFailure
+        error instanceof DeterministicContractCallFailure ||
+        error instanceof MalformedProviderResultFailure
       )
         throw error;
       if (controller.signal.aborted) {
@@ -242,6 +245,11 @@ function validateJsonRpcError(value: unknown): JsonRpcError {
     throw new RpcTransportFailure("RPC_REQUEST_FAILED", true);
   }
   return value as JsonRpcError;
+}
+
+function validateSuccessfulResult(method: string, result: unknown): void {
+  if (method === "eth_call" && (typeof result !== "string" || !hexBytesPattern.test(result)))
+    throw new MalformedProviderResultFailure("eth_call");
 }
 
 function classifyJsonRpcError(
