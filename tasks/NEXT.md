@@ -1,38 +1,68 @@
 # Next actions
 
-Updated: 2026-09-20
+Updated: 2026-09-29
 
 ## Now
 
-1. MP-003A implementation is complete and verified; review and merge only its
-   implementation and documentation closure.
-2. Next separate task: `MP-DEV-001`, a persistent local PostgreSQL Docker Compose
-   development environment. It is not part of MP-003A, this branch, or its PR.
-3. MP-003B remains deferred pending separate design and review.
+1. MP-004: deliver the first evidence-first Pigeon X-Ray from persisted MP-003A
+   data through a server-only query layer into one real token page.
+2. Keep the first slice deliberately narrow: no directory, no new read-model
+   table, no live RPC dependency, no arbitrary metadata, no Trust Graph, no
+   wallet integration, and no trading.
+3. Keep MP-003B and MP-003C deferred while the first visible product slice is
+   completed.
+4. Keep `MP-DEV-001` as an optional local-development convenience rather than a
+   blocker for MP-004.
 
-## After MP-003A
+## MP-004 delivery boundary
 
-1. MP-003B: design and review a single-worker live indexer with an isolated live
-   cursor, persistent daily cap/alerts, circuit breaking, and bounded automatic
-   reorg reconciliation.
-2. MP-003C: only when measured load requires it, design concurrent workers,
-   provider fallback, response compression, and shared multi-scope budgets.
-3. Expose a minimal token directory and Passport data path after persisted
-   canonical data is reliable.
-4. Evaluate Pons V1 historical coverage as a separate adapter.
-5. Perform `MP-R-001` source discovery without blocking the V2 product slice.
-6. Add metadata only after a dedicated SSRF/content-safety design and review.
+The target flow is:
+
+```text
+persisted MP-003A canonical facts
+-> server-only query/service layer
+-> explicit application DTO
+-> server-rendered token page
+```
+
+The first token page is identified by `(chainId, tokenAddress)` and exposes only
+reviewed persisted identity, source, launch-fact, processing, and evidence
+fields.
+
+Normal page rendering must not require Robinhood RPC access. Persistence models
+must not be exposed directly to the browser, and the browser must not require a
+public data API to render the page.
+
+A public developer/data API is a later product decision. If an HTTP API is kept
+for internal integration or testing during MP-004, it must be treated as
+non-public and protected independently from the page-rendering path.
+
+## After MP-004
+
+1. Decide whether a minimal token directory/discovery surface is the next
+   product slice.
+2. Evaluate Pons V1 historical coverage as a separate adapter.
+3. Perform `MP-R-001` source discovery without blocking the Pons V2 product
+   slice.
+4. Add metadata only after a dedicated SSRF/content-safety design and review.
+5. Design MP-003B separately when continuous ingestion is product-necessary.
+6. Design MP-003C only when measured production load requires concurrency,
+   provider fallback, compression, or shared budgets.
+7. Introduce a persistent read projection only when multiple consumers,
+   measured query complexity, aggregation, or version-selection requirements
+   justify it.
 
 ## Do not do yet
 
 - run a scheduler or unattended continuous indexer;
-- implement MP-003B/MP-003C behavior inside MP-003A;
-- contact Pons for a launch whitelist without a concrete launch/demo need;
-- decide `$PIGEON` utility or deploy a token;
+- implement MP-003B/MP-003C inside MP-004;
+- create a public bulk data API;
+- expose Prisma models or raw evidence payloads as a browser contract;
 - fetch arbitrary token metadata URLs;
-- implement signing, trading, or transaction submission;
-- build reviews or Proof of Pigeon;
-- pay for production hosting before measured usage justifies it.
+- implement Trust Graph, Smart Money, AI verdicts, or community reputation;
+- implement signing, trading, wallet integration, or transaction submission;
+- decide `$PIGEON` utility or deploy a token;
+- pay for production infrastructure before measured usage requires it.
 
 ## Contact-Pons trigger
 
