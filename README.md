@@ -7,7 +7,7 @@ read path. MP-003A is complete and provides finite, restart-safe PostgreSQL/Pris
 persistence for verified Pons V2 launches, provenance, evidence, outcomes, and
 checkpoints.
 
-The current delivery target is **MP-004 — First X-Ray & Read Model**: the first
+The current delivery target is **MP-004 — First X-Ray & Read Path**: the first
 browser-visible product slice backed by Market Pigeon's own persisted data.
 
 ## Current product flow
@@ -93,6 +93,11 @@ then run:
 pnpm --filter @market-pigeon/indexer connectivity
 ```
 
+The default command verifies a pinned historical launch at its event block and
+therefore requires historical state access. It is read-only, prints
+deterministic redacted `PASS`/`FAIL` output, and never requires
+`DATABASE_URL`.
+
 ## MP-003A finite backfill
 
 MP-003A is a manually started finite persistent backfill. It is not an
@@ -122,7 +127,7 @@ pnpm build
 - [`docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`](docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md) — staged ingestion safeguards
 - [`docs/product/MVP-V0.md`](docs/product/MVP-V0.md) — MVP product boundary
 - [`tasks/MP-003.md`](tasks/MP-003.md) — completed MP-003A and deferred MP-003B/C
-- [`tasks/MP-004.md`](tasks/MP-004.md) — current first X-Ray/read-model slice
+- [`tasks/MP-004.md`](tasks/MP-004.md) — current first X-Ray/read-path slice
 - [`tasks/NEXT.md`](tasks/NEXT.md) — immediate execution order
 
 All on-chain and external data is treated as untrusted application input. See
