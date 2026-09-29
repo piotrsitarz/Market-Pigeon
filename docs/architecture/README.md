@@ -26,8 +26,8 @@ Robinhood Chain is not equivalent to Pons. Pons V2, Pons V1, DEX protocols,
 other launchpads, and generic ERC-20 discovery are independent sources.
 
 Each protocol deployment is represented by a versioned descriptor containing
-chain ID, protocol, generation, factory address, deployment provenance,
-verification evidence, and adapter version.
+chain ID, protocol, generation, factory address, deployment block, provenance,
+verification status, verification date, and adapter version.
 
 Discovery answers, "this contract or pool exists." Protocol verification
 answers, "this asset was created by this verified source deployment." These
@@ -73,6 +73,10 @@ MP-003A is one worker and one provider with hard per-run limits. It detects a
 canonicality mismatch and stops; it does not run continuously or repair reorgs.
 MP-003B and MP-003C remain separate deferred stages.
 
+Operational logs and aggregate metrics diagnose runs; PostgreSQL stores durable
+facts, checkpoints, run summaries, and bounded quarantine evidence. It does not
+duplicate every log line or RPC response.
+
 ## Current boundary — MP-004
 
 MP-004 is the first product read boundary:
@@ -99,6 +103,9 @@ The query/service layer owns:
 - version ambiguity detection;
 - JSON-safe/domain mapping;
 - explicit allow-listing of fields exposed to presentation.
+
+For MP-004, lookup must resolve to exactly one eligible launch fact. Zero
+eligible facts means not found; more than one eligible fact fails closed.
 
 ## Server/client boundary
 
@@ -140,6 +147,9 @@ URIs, websites, and social links remains outside MP-004.
 
 A URL found on-chain is data, not permission to fetch it. Future metadata
 retrieval must follow ADR-003 and receive a dedicated SSRF/content-safety review.
+
+Metadata fetching, signing, quoting, and trading remain separate later
+boundaries with their own acceptance and security requirements.
 
 ## Deferred ingestion boundaries
 
