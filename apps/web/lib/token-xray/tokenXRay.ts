@@ -1,3 +1,4 @@
+import { ponsV2Deployment } from "@market-pigeon/chain";
 import { getAddress, isAddress, zeroAddress } from "viem";
 
 export const TOKEN_XRAY_CHAIN_ID = 4663;
@@ -68,6 +69,7 @@ export type EligiblePonsV2LaunchFact = {
   processingOutcome: {
     disposition: string;
     rawLogEvidence: {
+      chainId: number;
       canonicalStatus: string;
       blockNumber: bigint;
       blockHash: string;
@@ -95,6 +97,8 @@ type EligibleLaunchFactQuery = {
     sourceDeployment: {
       is: {
         chainId: number;
+        factoryAddress: string;
+        generation: typeof ponsV2Deployment.generation;
       };
     };
     processingOutcome: {
@@ -102,13 +106,19 @@ type EligibleLaunchFactQuery = {
         disposition: "verified";
         rawLogEvidence: {
           is: {
+            chainId: number;
             canonicalStatus: "canonical_at_verification";
           };
         };
       };
     };
     OR: (
-      | { quoteKind: "native" }
+      | {
+          quoteKind: "native";
+          quoteAsset: {
+            is: null;
+          };
+        }
       | {
           quoteKind: "erc20";
           quoteAsset: {
@@ -164,6 +174,7 @@ export const eligibleLaunchFactSelect = {
       disposition: true,
       rawLogEvidence: {
         select: {
+          chainId: true,
           canonicalStatus: true,
           blockNumber: true,
           blockHash: true,
@@ -213,6 +224,8 @@ function eligibleLaunchFactWhere(identity: NormalizedIdentity): EligibleLaunchFa
     sourceDeployment: {
       is: {
         chainId: identity.chainId,
+        factoryAddress: ponsV2Deployment.factory,
+        generation: ponsV2Deployment.generation,
       },
     },
     processingOutcome: {
@@ -220,13 +233,19 @@ function eligibleLaunchFactWhere(identity: NormalizedIdentity): EligibleLaunchFa
         disposition: "verified",
         rawLogEvidence: {
           is: {
+            chainId: identity.chainId,
             canonicalStatus: "canonical_at_verification",
           },
         },
       },
     },
     OR: [
-      { quoteKind: "native" },
+      {
+        quoteKind: "native",
+        quoteAsset: {
+          is: null,
+        },
+      },
       {
         quoteKind: "erc20",
         quoteAsset: {
@@ -242,8 +261,12 @@ function eligibleLaunchFactWhere(identity: NormalizedIdentity): EligibleLaunchFa
 function isEligibleLaunchFact(fact: EligiblePonsV2LaunchFact): boolean {
   return (
     fact.processingOutcome.disposition === "verified" &&
+    fact.processingOutcome.rawLogEvidence.chainId === fact.tokenAsset.chainId &&
     fact.processingOutcome.rawLogEvidence.canonicalStatus === "canonical_at_verification" &&
-    (fact.quoteKind === "native" || (fact.quoteKind === "erc20" && fact.quoteAsset !== null))
+    ((fact.quoteKind === "native" && fact.quoteAsset === null) ||
+      (fact.quoteKind === "erc20" &&
+        fact.quoteAsset !== null &&
+        fact.quoteAsset.chainId === fact.tokenAsset.chainId))
   );
 }
 

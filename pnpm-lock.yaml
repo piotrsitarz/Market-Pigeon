@@ -53,6 +53,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@market-pigeon/chain':
+        specifier: workspace:*
+        version: link:../../packages/chain
       '@market-pigeon/db':
         specifier: workspace:*
         version: link:../../packages/db

@@ -18,6 +18,7 @@ const factoryAddress = "0xcccccccccccccccccccccccccccccccccccccccc";
 const curveAddress = "0xdddddddddddddddddddddddddddddddddddddddd";
 const deployerAddress = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 const emitterAddress = "0xffffffffffffffffffffffffffffffffffffffff";
+const ponsV2FactoryAddress = "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e";
 
 function launchFact(
   overrides: Partial<EligiblePonsV2LaunchFact> = {},
@@ -43,6 +44,7 @@ function launchFact(
     processingOutcome: {
       disposition: "verified",
       rawLogEvidence: {
+        chainId: 4663,
         canonicalStatus: "canonical_at_verification",
         blockNumber: 67_363_698n,
         blockHash: "0x1111111111111111111111111111111111111111111111111111111111111111",
@@ -65,7 +67,10 @@ function launchFact(
 
 function queryClient(records: EligiblePonsV2LaunchFact[]) {
   const findMany = vi.fn(
-    async (_args: Parameters<TokenXRayQueryClient["ponsV2LaunchFact"]["findMany"]>[0]) => records,
+    async (args: Parameters<TokenXRayQueryClient["ponsV2LaunchFact"]["findMany"]>[0]) => {
+      void args;
+      return records;
+    },
   );
   return {
     client: {
@@ -93,10 +98,19 @@ describe("MP-004 token X-Ray query", () => {
     expect(findMany.mock.calls[0]?.[0]).toMatchObject({
       take: 2,
       where: {
+        sourceDeployment: {
+          is: {
+            chainId: 4663,
+            factoryAddress: ponsV2FactoryAddress,
+            generation: "pons-v2",
+          },
+        },
         processingOutcome: {
           is: {
             disposition: "verified",
-            rawLogEvidence: { is: { canonicalStatus: "canonical_at_verification" } },
+            rawLogEvidence: {
+              is: { chainId: 4663, canonicalStatus: "canonical_at_verification" },
+            },
           },
         },
       },
@@ -173,8 +187,28 @@ describe("MP-004 token X-Ray query", () => {
     });
   });
 
+  it("does not accept evidence from another chain", async () => {
+    const fact = launchFact();
+    fact.processingOutcome.rawLogEvidence.chainId = 1;
+    const { client } = queryClient([fact]);
+
+    await expect(findTokenXRay(client, { chainId: 4663, tokenAddress })).resolves.toEqual({
+      kind: "not_found",
+    });
+  });
+
   it("maps the reviewed native quote-asset sentinel as native", () => {
     expect(mapTokenXRayDto(launchFact()).launch.quoteAsset).toEqual({ kind: "native" });
+  });
+
+  it("rejects a native quote kind with an ERC-20 quote asset relation", async () => {
+    const fact = launchFact({ quoteAsset: { chainId: 4663, tokenAddress: quoteAddress } });
+    const { client } = queryClient([fact]);
+
+    expect(() => mapTokenXRayDto(fact)).toThrow("Cannot map an ineligible launch fact");
+    await expect(findTokenXRay(client, { chainId: 4663, tokenAddress })).resolves.toEqual({
+      kind: "not_found",
+    });
   });
 
   it("maps an ERC-20 quote asset by canonical chain and address", () => {
@@ -187,6 +221,19 @@ describe("MP-004 token X-Ray query", () => {
       kind: "erc20",
       chainId: 4663,
       address: getAddress(quoteAddress),
+    });
+  });
+
+  it("rejects an ERC-20 quote asset from another chain", async () => {
+    const fact = launchFact({
+      quoteKind: "erc20",
+      quoteAsset: { chainId: 1, tokenAddress: quoteAddress },
+    });
+    const { client } = queryClient([fact]);
+
+    expect(() => mapTokenXRayDto(fact)).toThrow("Cannot map an ineligible launch fact");
+    await expect(findTokenXRay(client, { chainId: 4663, tokenAddress })).resolves.toEqual({
+      kind: "not_found",
     });
   });
 
