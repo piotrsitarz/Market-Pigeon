@@ -17,16 +17,17 @@ JSON-RPC provider
   -> Chain Client
   -> Versioned Source Adapter
   -> Normalized Domain Facts
-  -> Persistence and Derived Analytics
-  -> API and UI
+  -> Persistence
+  -> Server-only Query/DTO Boundary
+  -> Server-rendered Product UI
 ```
 
 Robinhood Chain is not equivalent to Pons. Pons V2, Pons V1, DEX protocols,
 other launchpads, and generic ERC-20 discovery are independent sources.
 
 Each protocol deployment is represented by a versioned descriptor containing
-chain ID, protocol, generation, factory address, deployment block, provenance,
-verification status, verification date, and adapter version.
+chain ID, protocol, generation, factory address, deployment provenance,
+verification evidence, and adapter version.
 
 Discovery answers, "this contract or pool exists." Protocol verification
 answers, "this asset was created by this verified source deployment." These
@@ -50,28 +51,101 @@ Unresolved required mismatches fail closed. See ADR-003.
 
 These dimensions must not be implemented as one mutually exclusive status.
 
-## Current implementation boundary
+## Completed implementation boundaries
 
-MP-002A implements the verified read path:
+MP-002A implemented the verified Pons V2 read proof:
 
 ```text
 Robinhood RPC -> Pons V2 deployment verification -> event/state cross-check -> PASS/FAIL
 ```
 
-The next boundary is MP-003A:
+MP-003A implemented the first durable ingestion boundary:
 
 ```text
-finite manual backfill -> verified adapter facts -> atomic persistence -> checkpoint
+finite manual backfill
+-> verified adapter facts
+-> immutable evidence/outcomes
+-> atomic PostgreSQL persistence
+-> restart-safe checkpoint
 ```
 
 MP-003A is one worker and one provider with hard per-run limits. It detects a
 canonicality mismatch and stops; it does not run continuously or repair reorgs.
-MP-003B adds reviewed single-worker live ingestion and bounded reorg recovery.
-MP-003C adds production concurrency, fallback, compression, and shared budgets.
+MP-003B and MP-003C remain separate deferred stages.
 
-Operational logs and aggregate metrics diagnose runs; PostgreSQL stores durable
-facts, checkpoints, run summaries, and bounded quarantine evidence. It does not
-duplicate every log line or RPC response.
+## Current boundary — MP-004
 
-Metadata fetching, UI, signing, quoting, and trading remain separate later
-boundaries with their own acceptance and security requirements.
+MP-004 is the first product read boundary:
+
+```text
+existing MP-003A persistence
+-> server-only query/service layer
+-> explicit application DTO
+-> Next.js Server Component
+-> Pigeon X-Ray token page
+```
+
+The first slice deliberately queries the existing normalized persistence model.
+It does not introduce a persistent denormalized projection unless a later
+measured requirement justifies one.
+
+Prisma models are persistence implementation details. They must not become UI,
+browser, or external API contracts.
+
+The query/service layer owns:
+
+- canonical `(chainId, tokenAddress)` lookup;
+- eligible verified/canonical-at-verification record selection;
+- version ambiguity detection;
+- JSON-safe/domain mapping;
+- explicit allow-listing of fields exposed to presentation.
+
+## Server/client boundary
+
+The first token page is server-rendered by default.
+
+Database clients, persistence queries, connection strings, and privileged data
+logic stay server-only. Client Components may be added for genuine interaction,
+but they must consume already-safe presentation data and must not import the
+persistence/query layer.
+
+Normal MP-004 page rendering does not depend on an anonymous public data API or
+on a Robinhood RPC call.
+
+A future machine-readable API is a separate boundary with its own access,
+authentication, rate-limiting, monitoring, and product decisions.
+
+## Data exposure and extraction
+
+The system cannot guarantee that data intentionally rendered to a user's browser
+cannot be copied. Public chain facts are also independently available on-chain.
+
+Architecture therefore protects the higher-value normalized/enriched dataset by
+minimizing unnecessary extraction surfaces:
+
+- no public bulk/list/export API in MP-004;
+- no direct browser-to-database access;
+- no unnecessary raw persistence serialization;
+- no secrets or privileged client-side access tokens;
+- render only fields needed by the product page;
+- treat future API access as an explicit product/security boundary.
+
+Rate limiting and bot controls can reduce automated extraction but are not a
+confidentiality guarantee.
+
+## Metadata boundary
+
+Token metadata such as names, symbols, descriptions, logos, arbitrary metadata
+URIs, websites, and social links remains outside MP-004.
+
+A URL found on-chain is data, not permission to fetch it. Future metadata
+retrieval must follow ADR-003 and receive a dedicated SSRF/content-safety review.
+
+## Deferred ingestion boundaries
+
+MP-003B may add reviewed single-worker live ingestion and bounded reorg recovery.
+MP-003C may add production concurrency, provider fallback, compression, and
+shared budgets.
+
+Those stages are not prerequisites for MP-004's first persisted-data product
+slice.
