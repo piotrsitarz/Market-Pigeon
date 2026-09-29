@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { createPublicClient, custom, getEventSelector, toHex, type PublicClient } from "viem";
+import {
+  createPublicClient,
+  custom,
+  getEventSelector,
+  isAddress,
+  toHex,
+  type PublicClient,
+} from "viem";
 
 import {
   ponsV2Deployment,
@@ -514,17 +521,49 @@ export async function claimStream(
     )
       throw new BackfillFailure("CHECKPOINT_STREAM_MISMATCH", "stream_identity");
     const claimed = await prisma.$queryRaw<ClaimedStream[]>`
-    UPDATE "CheckpointStream"
-    SET "writerRunId" = ${runId},
-        "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
-    WHERE id = ${stream.id} AND status = 'active'
-      AND (
-        "writerRunId" IS NULL
-        OR ("writerRunId" = ${runId} AND "leaseExpiresAt" > clock_timestamp())
-        OR ("writerRunId" <> ${runId} AND "leaseExpiresAt" <= clock_timestamp())
+      WITH candidate AS (
+        SELECT id, "writerRunId", "leaseExpiresAt"
+        FROM "CheckpointStream"
+        WHERE id = ${stream.id} AND status = 'active'
+        FOR UPDATE
+      ), displaced AS (
+        SELECT "writerRunId" AS "runId"
+        FROM candidate
+        WHERE "writerRunId" IS NOT NULL
+          AND "writerRunId" <> ${runId}
+          AND "leaseExpiresAt" <= clock_timestamp()
+      ), terminalized AS (
+        UPDATE "IngestionRun" AS run
+        SET status = 'failed', "terminalCode" = 'CHECKPOINT_CLAIM_LOST',
+            "finishedAt" = clock_timestamp()
+        FROM displaced
+        WHERE run.id = displaced."runId" AND run.status = 'running'
+        RETURNING run.id
       )
-    RETURNING id, "fromBlock", "toBlock", "highestCommittedBlock", "highestCommittedHash",
-      "inProgressBlockNumber", "inProgressBlockHash", "inProgressLogIndex", "inProgressRemainderJson"
+      UPDATE "CheckpointStream" AS checkpoint
+      SET "writerRunId" = ${runId},
+          "leaseExpiresAt" = clock_timestamp() + ${leaseDurationMs()} * INTERVAL '1 millisecond'
+      FROM candidate
+      WHERE checkpoint.id = candidate.id
+        AND checkpoint.status = 'active'
+        AND checkpoint."writerRunId" IS NOT DISTINCT FROM candidate."writerRunId"
+        AND checkpoint."leaseExpiresAt" IS NOT DISTINCT FROM candidate."leaseExpiresAt"
+        AND (
+          candidate."writerRunId" IS NULL
+          OR (candidate."writerRunId" = ${runId} AND candidate."leaseExpiresAt" > clock_timestamp())
+          OR (
+            candidate."writerRunId" <> ${runId}
+            AND candidate."leaseExpiresAt" <= clock_timestamp()
+            AND EXISTS (
+              SELECT 1 FROM "IngestionRun" AS displaced_run
+              WHERE displaced_run.id = candidate."writerRunId"
+            )
+          )
+        )
+      RETURNING checkpoint.id, checkpoint."fromBlock", checkpoint."toBlock",
+        checkpoint."highestCommittedBlock", checkpoint."highestCommittedHash",
+        checkpoint."inProgressBlockNumber", checkpoint."inProgressBlockHash",
+        checkpoint."inProgressLogIndex", checkpoint."inProgressRemainderJson"
       `;
     const current = claimed[0];
     if (!current) throw new BackfillFailure("CHECKPOINT_CLAIM_LOST", "stream_claim");
@@ -1751,7 +1790,6 @@ export async function fetchValidatedLogs(
       },
     ]);
     const validated = normalizeRawLogProvenance(providerLogs, fromBlock, toBlock);
-    validatePonsV2LogFilter(validated);
     await validateObserved?.(validated);
     return validated;
   });
@@ -1793,24 +1831,25 @@ function normalizeRawLogProvenance(
     ) {
       throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_provenance", true);
     }
+    validatePonsV2LogFilter(raw);
     return { ...raw, blockNumber, logIndex: Number(logIndex) } as CompleteLog;
   });
   return validateLogProvenance(logs, fromBlock, toBlock);
 }
 
-function validatePonsV2LogFilter(logs: CompleteLog[]): void {
+function validatePonsV2LogFilter(log: Record<string, unknown>): void {
   const factory = ponsV2Deployment.factory.toLowerCase();
   const selector = getEventSelector(ponsV2Event).toLowerCase();
-  for (const log of logs) {
-    if (log.address.toLowerCase() !== factory)
-      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_filter", true);
-    const topic0 = log.topics[0];
-    // A malformed topic remains subject to the existing bounded raw-content
-    // policy. A complete, valid but different selector contradicts the exact
-    // provider filter and therefore cannot be event-local poison evidence.
-    if (topic0 === undefined || (canonicalBlockHashPattern.test(topic0) && topic0 !== selector))
-      throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_filter", true);
-  }
+  const topic0 = Array.isArray(log.topics) ? log.topics[0] : undefined;
+  if (
+    typeof log.address !== "string" ||
+    !isAddress(log.address) ||
+    log.address.toLowerCase() !== factory ||
+    typeof topic0 !== "string" ||
+    !canonicalBlockHashPattern.test(topic0) ||
+    topic0.toLowerCase() !== selector
+  )
+    throw new BackfillFailure("RPC_LOG_PROVENANCE_INCOMPLETE", "log_filter", true);
 }
 
 export async function runBackfill(args: BackfillArgs, deps: RuntimeDeps): Promise<void> {

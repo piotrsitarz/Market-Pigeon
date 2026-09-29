@@ -2619,6 +2619,55 @@ describe("MP-003A runtime persistence contracts", () => {
     ).resolves.toEqual(current);
   });
 
+  it("atomically terminalizes only a displaced running writer during expired-lease takeover", async () => {
+    const snapshot = {
+      id: "stream-id",
+      streamKey: streamKey({
+        sourceDeploymentId: "deployment-id",
+        processingIdentityId: "identity-id",
+        fromBlock: 10n,
+        toBlock: 10n,
+      }),
+      sourceDeploymentId: "deployment-id",
+      processingIdentityId: "identity-id",
+      mode: "backfill",
+      fromBlock: 10n,
+      toBlock: 10n,
+      writerRunId: "displaced-run-id",
+      leaseExpiresAt: new Date(0),
+    };
+    const current = { ...snapshot, writerRunId: "successor-run-id" };
+    const query = vi.fn().mockResolvedValue([current]);
+
+    await expect(
+      claimStream(
+        {
+          prisma: transactionPrisma({
+            checkpointStream: { upsert: vi.fn().mockResolvedValue(snapshot) },
+            $queryRaw: query,
+          }),
+          rpc: liveDeadline,
+        } as never,
+        parseBackfillArgs(["--from-block", "10", "--to-block", "10"]),
+        {
+          sourceDeployment: { id: "deployment-id" },
+          processingIdentity: { id: "identity-id" },
+        } as never,
+        "successor-run-id",
+      ),
+    ).resolves.toEqual(current);
+
+    const sql = query.mock.calls[0]?.[0]?.join("?") as string;
+    expect(sql).toContain('FROM "CheckpointStream"');
+    expect(sql).toContain("FOR UPDATE");
+    expect(sql).toContain('UPDATE "IngestionRun" AS run');
+    expect(sql).toContain("run.status = 'running'");
+    expect(sql).toContain("'CHECKPOINT_CLAIM_LOST'");
+    expect(sql).toContain('UPDATE "CheckpointStream" AS checkpoint');
+    expect(sql).toContain('"leaseExpiresAt" <= clock_timestamp()');
+    expect(sql).toContain('"writerRunId" IS NOT DISTINCT FROM candidate."writerRunId"');
+  });
+
   it("does not start setup, claim, or release persistence after the run deadline margin", async () => {
     const transaction = vi.fn();
     const expired = {
@@ -3767,6 +3816,49 @@ describe("MP-003A runtime persistence contracts", () => {
 
     await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([eventLog]);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it("accepts TokenLaunched topic0 with representation-only hexadecimal casing", async () => {
+    const selector = eventLog.topics[0]!;
+    const { rpc } = provenanceRpc([
+      [rawLog(eventLog, { topics: [`0x${selector.slice(2).toUpperCase()}`] })],
+    ]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([eventLog]);
+  });
+
+  it.each([
+    ["missing", []],
+    ["31-byte", [`0x${"a".repeat(62)}`]],
+    ["odd-length", ["0x0"]],
+    ["non-hex", [`0x${"g".repeat(64)}`]],
+  ])("retries malformed %s topic0 only through the provenance boundary", async (_kind, topics) => {
+    const malformed = rawLog(eventLog, { topics });
+    const { rpc, request } = provenanceRpc([[malformed], [malformed]]);
+    const adapter = vi.fn();
+
+    await expect(
+      (async () => {
+        const logs = await fetchValidatedLogs(rpc, 10n, 10n);
+        await processLogs({} as never, logs, adapter as never);
+      })(),
+    ).rejects.toMatchObject({
+      code: "RPC_LOG_PROVENANCE_INCOMPLETE",
+      stage: "log_filter",
+      retryable: false,
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it("retains the raw-content policy for an exact selector with an oversized secondary topic", async () => {
+    const { rpc } = provenanceRpc([
+      [rawLog(eventLog, { topics: [eventLog.topics[0], `0x${"a".repeat(66)}`] })],
+    ]);
+
+    await expect(fetchValidatedLogs(rpc, 10n, 10n)).resolves.toEqual([
+      expect.objectContaining({ rawContentViolation: "topic_size" }),
+    ]);
   });
 
   it("exhausts a valid but wrong TokenLaunched selector as retryable provenance", async () => {
