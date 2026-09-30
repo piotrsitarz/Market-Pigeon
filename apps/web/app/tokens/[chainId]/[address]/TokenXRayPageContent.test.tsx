@@ -59,7 +59,7 @@ describe("TokenXRayPageContent", () => {
     expect(html).toContain("Verification");
     expect(html).toContain("Canonical at verification");
     expect(html).toContain("it is not a claim of current canonicality");
-    expect(html).toContain("Immutable chain evidence");
+    expect(html).toContain("Chain evidence");
     expect(html).toContain("123456");
     expect(html).toContain("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
   });

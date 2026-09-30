@@ -131,7 +131,7 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
           </section>
 
           <section className="xray-card xray-card-evidence" aria-labelledby="evidence-title">
-            <h2 id="evidence-title">Immutable chain evidence</h2>
+            <h2 id="evidence-title">Chain evidence</h2>
             <dl>
               <Field label="Block number">{token.evidence.blockNumber}</Field>
               <Field label="Block hash">
