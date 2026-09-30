@@ -47,22 +47,24 @@ pnpm install
 Docker is required for this repository's supplied local PostgreSQL workflow. It
 is opt-in; the application does not otherwise require Docker.
 
-Start the persistent local PostgreSQL 16 container:
+Start the persistent local PostgreSQL 16 container and wait until its healthcheck
+passes:
 
 ```bash
 pnpm db:up
 ```
 
-The service listens only on `127.0.0.1:5432`. `pnpm db:down` stops and removes
-the container and network but keeps its named volume; ordinary container
-restarts also preserve the database. Use `pnpm db:logs` to follow PostgreSQL
-logs.
+`db:up` has a bounded 60-second wait, so commands such as `pnpm db:migrate` can
+run immediately after it returns successfully. The service listens only on
+`127.0.0.1:5432`. `pnpm db:down` stops and removes the container and network but
+keeps its named volume; ordinary container restarts also preserve the database.
+Use `pnpm db:logs` to follow PostgreSQL logs.
 
 Copy `.env.example` to the root `.env` and set:
 
 ```dotenv
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/market_pigeon
-ROBINHOOD_RPC_URL=https://your-archive-capable-robinhood-chain-rpc.example/v2/REPLACE_WITH_YOUR_PRIVATE_API_KEY
+ROBINHOOD_RPC_URL=https://robinhood-mainnet.g.alchemy.com/v2/REPLACE_WITH_YOUR_PRIVATE_API_KEY
 NODE_ENV=development
 ```
 
