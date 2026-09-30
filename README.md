@@ -27,6 +27,7 @@ arbitrary metadata fetching, Trust Graph, wallet integration, or trading.
 
 - Node.js 24 LTS (`>=24 <25`; see `.nvmrc`)
 - pnpm 11.27.0 (pinned by `packageManager`)
+- Docker Desktop (or Docker Engine) with Docker Compose v2 for the supplied local PostgreSQL setup
 
 Enable the pinned pnpm version with Corepack:
 
@@ -41,39 +42,70 @@ corepack install
 pnpm install
 ```
 
-## Environment
+## Local development
 
-1. Copy `.env.example` to `.env`.
-2. Set real values for:
-   - `DATABASE_URL`
-   - `ROBINHOOD_RPC_URL`
-   - `NODE_ENV` (optional; defaults to `development`)
+Docker is required for this repository's supplied local PostgreSQL workflow. It
+is opt-in; the application does not otherwise require Docker.
 
-Never commit `.env` or print the private RPC URL.
+Start the persistent local PostgreSQL 16 container:
 
-For MP-004, the normal token-page request path reads persisted PostgreSQL data
-and must not require `ROBINHOOD_RPC_URL`.
+```bash
+pnpm db:up
+```
 
-## Run Web App
+The service listens only on `127.0.0.1:5432`. `pnpm db:down` stops and removes
+the container and network but keeps its named volume; ordinary container
+restarts also preserve the database. Use `pnpm db:logs` to follow PostgreSQL
+logs.
+
+Copy `.env.example` to the root `.env` and set:
+
+```dotenv
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/market_pigeon
+ROBINHOOD_RPC_URL=https://your-archive-capable-robinhood-chain-rpc.example/v2/REPLACE_WITH_YOUR_PRIVATE_API_KEY
+NODE_ENV=development
+```
+
+`ROBINHOOD_RPC_URL` must be an archive-capable Robinhood Chain endpoint for the
+connectivity proof and historical backfill. Never commit or print its private
+secret/key.
+
+Apply the checked-in Prisma migrations, then generate the Prisma client:
+
+```bash
+pnpm db:migrate
+pnpm db:generate
+```
+
+`db:migrate` uses the existing database workspace Prisma configuration, which
+loads the root `.env`. Migrations are needed for a new database or after pulling
+new migrations, not on every computer restart. Prisma generation is likewise
+needed after Prisma/schema/dependency changes, not on every restart.
+
+The indexer reads the root `.env`. For local Next.js development, create
+`apps/web/.env.local` containing only the required server-side database URL:
+
+```dotenv
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/market_pigeon
+```
+
+Run the web app:
 
 ```bash
 pnpm dev:web
 ```
 
-Current baseline routes before MP-004 implementation:
+After initial setup, normal daily development is essentially:
 
-- `/`
-- `/health`
-
-MP-004 will add the first token route:
-
-```text
-/tokens/[chainId]/[address]
+```bash
+pnpm db:up
+pnpm dev:web
 ```
 
-The first page is server-rendered by default. Database/query code remains
-server-only and the browser does not require an anonymous public JSON endpoint
-to render token data.
+## Environment
+
+For MP-004, the normal token-page request path reads persisted PostgreSQL data
+and must not require `ROBINHOOD_RPC_URL`.
 
 ## Run Indexer Skeleton
 
@@ -101,7 +133,23 @@ deterministic redacted `PASS`/`FAIL` output, and never requires
 ## MP-003A finite backfill
 
 MP-003A is a manually started finite persistent backfill. It is not an
-unattended live crawler. See `tasks/MP-003.md` for the reviewed boundaries.
+unattended live crawler. With PostgreSQL migrated and an archive-capable
+`ROBINHOOD_RPC_URL` in the root `.env`, the smallest reviewed real-data example
+is the single known launch block:
+
+```bash
+pnpm --filter @market-pigeon/indexer backfill -- --from-block 67363698 --to-block 67363698
+```
+
+After it completes, open the reviewed persisted X-Ray example at:
+
+```text
+/tokens/4663/0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B
+```
+
+The page is server-rendered from persisted data; its normal request path does
+not require a live RPC request. See `tasks/MP-003.md` for the reviewed
+backfill boundaries.
 
 ## All Apps (Turbo)
 
