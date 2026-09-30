@@ -1,6 +1,8 @@
 import { getTokenXRay } from "../../../../lib/token-xray/tokenXRay.server";
 import { TokenXRayPageContent } from "./TokenXRayPageContent";
 
+export const dynamic = "force-dynamic";
+
 type TokenXRayPageProps = {
   params: Promise<{ chainId: string; address: string }>;
 };

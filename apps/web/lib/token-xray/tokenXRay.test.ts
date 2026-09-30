@@ -275,13 +275,14 @@ describe("MP-004 token X-Ray query", () => {
     );
   });
 
-  it("marks the Prisma entry point as server-only", () => {
+  it("keeps the Prisma entry point server-only and defers its database import", () => {
     const serverModule = readFileSync(
       fileURLToPath(new URL("./tokenXRay.server.ts", import.meta.url)),
       "utf8",
     );
 
     expect(serverModule).toContain('import "server-only"');
-    expect(serverModule).toContain('import { prisma } from "@market-pigeon/db"');
+    expect(serverModule).not.toContain('import { prisma } from "@market-pigeon/db"');
+    expect(serverModule).toContain('await import("@market-pigeon/db")');
   });
 });
