@@ -17,6 +17,10 @@
     "test": "turbo run test",
     "format": "prettier --check . --ignore-unknown",
     "format:write": "prettier --write . --ignore-unknown",
+    "db:up": "docker compose up -d --wait --wait-timeout 60",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "pnpm --filter @market-pigeon/db exec prisma migrate deploy",
     "db:generate": "pnpm --filter @market-pigeon/db db:generate",
     "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format"
   },
