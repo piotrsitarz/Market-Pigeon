@@ -1,18 +1,19 @@
 # Next actions
 
-Updated: 2026-09-29
+Updated: 2026-10-01
 
 ## Now
 
-1. MP-004: deliver the first evidence-first Pigeon X-Ray from persisted MP-003A
-   data through a server-only query layer into one real token page.
-2. Keep the first slice deliberately narrow: no directory, no new read-model
-   table, no live RPC dependency, no arbitrary metadata, no Trust Graph, no
-   wallet integration, and no trading.
-3. Keep MP-003B and MP-003C deferred while the first visible product slice is
-   completed.
+1. Use MP-005's visual-only Discovery foundation to define a separate, reviewed
+   Discovery data/read boundary. It must not infer a market or intelligence
+   contract from placeholder rows.
+2. Keep the first product slices deliberately narrow: no new read-model table,
+   live RPC dependency, arbitrary metadata, Trust Graph, wallet integration, or
+   trading.
+3. Keep MP-003B and MP-003C deferred while persisted-data product reads are
+   completed and evaluated.
 4. Keep `MP-DEV-001` as an optional local-development convenience rather than a
-   blocker for MP-004.
+   blocker for product read work.
 
 ## MP-004 delivery boundary
 
@@ -37,10 +38,11 @@ A public developer/data API is a later product decision. If an HTTP API is kept
 for internal integration or testing during MP-004, it must be treated as
 non-public and protected independently from the page-rendering path.
 
-## After MP-004
+## After MP-005
 
-1. Decide whether a minimal token directory/discovery surface is the next
-   product slice.
+1. Implement the reviewed Discovery read contract and first real persisted rows
+   without treating visual placeholders as a data model or adding unsupported
+   market/intelligence fields.
 2. Evaluate Pons V1 historical coverage as a separate adapter.
 3. Perform `MP-R-001` source discovery without blocking the Pons V2 product
    slice.

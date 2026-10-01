@@ -1,4 +1,5 @@
 import { getTokenXRay } from "../../../../lib/token-xray/tokenXRay.server";
+import { PigeonShell } from "../../../components/PigeonShell";
 import { TokenXRayPageContent } from "./TokenXRayPageContent";
 
 export const dynamic = "force-dynamic";
@@ -21,5 +22,9 @@ export default async function TokenXRayPage({ params }: TokenXRayPageProps) {
     tokenAddress: address,
   });
 
-  return <TokenXRayPageContent result={result} />;
+  return (
+    <PigeonShell activeItem="xray">
+      <TokenXRayPageContent result={result} />
+    </PigeonShell>
+  );
 }

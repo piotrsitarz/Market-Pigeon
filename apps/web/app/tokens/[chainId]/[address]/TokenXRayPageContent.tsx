@@ -6,9 +6,17 @@ type TokenXRayPageContentProps = {
   result: TokenXRayLookupResult;
 };
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  children,
+  technical = false,
+}: {
+  label: string;
+  children: React.ReactNode;
+  technical?: boolean;
+}) {
   return (
-    <div className="xray-field">
+    <div className={`xray-field${technical ? " xray-field-technical" : ""}`}>
       <dt>{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -16,7 +24,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 function Address({ value }: { value: string }) {
-  return <code className="xray-address">{value}</code>;
+  return (
+    <code className="xray-address" title={value}>
+      {value}
+    </code>
+  );
 }
 
 function QuoteAsset({ quoteAsset }: { quoteAsset: TokenXRayDto["launch"]["quoteAsset"] }) {
@@ -33,7 +45,7 @@ function QuoteAsset({ quoteAsset }: { quoteAsset: TokenXRayDto["launch"]["quoteA
 
 function PageState({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <main className="xray-page">
+    <section className="xray-page">
       <div className="xray-shell">
         <p className="xray-eyebrow">Market Pigeon</p>
         <section className="xray-state" aria-labelledby="xray-state-title">
@@ -42,7 +54,7 @@ function PageState({ title, children }: { title: string; children: React.ReactNo
           <p>{children}</p>
         </section>
       </div>
-    </main>
+    </section>
   );
 }
 
@@ -63,7 +75,7 @@ function InvalidInput({
 
 function FoundToken({ token }: { token: TokenXRayDto }) {
   return (
-    <main className="xray-page">
+    <section className="xray-page">
       <div className="xray-shell">
         <header className="xray-header">
           <p className="xray-eyebrow">Market Pigeon</p>
@@ -112,7 +124,10 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
             </dl>
           </section>
 
-          <section className="xray-card" aria-labelledby="verification-title">
+          <section
+            className="xray-card xray-card-verification"
+            aria-labelledby="verification-title"
+          >
             <h2 id="verification-title">Verification</h2>
             <dl>
               <Field label="Disposition">{token.verification.disposition}</Field>
@@ -134,10 +149,10 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
             <h2 id="evidence-title">Chain evidence</h2>
             <dl>
               <Field label="Block number">{token.evidence.blockNumber}</Field>
-              <Field label="Block hash">
+              <Field label="Block hash" technical>
                 <Address value={token.evidence.blockHash} />
               </Field>
-              <Field label="Transaction hash">
+              <Field label="Transaction hash" technical>
                 <Address value={token.evidence.transactionHash} />
               </Field>
               <Field label="Log index">{token.evidence.logIndex}</Field>
@@ -148,7 +163,7 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
           </section>
         </div>
       </div>
-    </main>
+    </section>
   );
 }
 
