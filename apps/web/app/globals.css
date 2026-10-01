@@ -160,7 +160,7 @@ a {
   text-transform: uppercase;
 }
 .sidebar-system-label span:last-child {
-  color: #4a6469;
+  color: var(--mp-text-muted);
 }
 .product-nav ul {
   display: grid;
@@ -366,7 +366,7 @@ a {
 .sidebar-brand-panel small {
   padding-top: 7px;
   border-top: 1px solid var(--mp-border);
-  color: #526a6e;
+  color: var(--mp-text-muted);
 }
 .brand-panel-radar {
   position: relative;
@@ -451,13 +451,6 @@ a {
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
-.topbar-search:focus-within {
-  border-color: rgba(38, 223, 178, 0.6);
-  box-shadow: var(--mp-focus);
-}
-.topbar-search:hover {
-  border-color: var(--mp-border-strong);
-}
 .search-glyph {
   width: 13px;
   height: 13px;
@@ -474,25 +467,21 @@ a {
   content: "";
   transform: rotate(45deg);
 }
-.topbar-search input {
+.topbar-search-copy {
   width: 100%;
   min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--mp-text-secondary);
+  color: var(--mp-text-muted);
   font-size: 0.84rem;
 }
-.topbar-search input::placeholder {
-  color: var(--mp-text-muted);
-}
-kbd {
-  padding: 2px 5px;
+.topbar-search-state {
+  padding: 3px 6px;
   border: 1px solid var(--mp-border);
-  border-radius: 4px;
+  border-radius: 999px;
   color: var(--mp-text-muted);
   font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
-  font-size: 0.66rem;
+  font-size: 0.57rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .topbar-context,
 .topbar-profile,

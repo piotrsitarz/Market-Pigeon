@@ -92,14 +92,10 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
 
       <div className="pigeon-workspace">
         <header className="pigeon-topbar">
-          <div className="topbar-search" role="search">
+          <div className="topbar-search">
             <span className="search-glyph" aria-hidden="true" />
-            <input
-              aria-label="Search token, wallet, or deployer"
-              placeholder="Search token / wallet / deployer"
-              readOnly
-            />
-            <kbd aria-hidden="true">/</kbd>
+            <span className="topbar-search-copy">Search token / wallet / deployer</span>
+            <span className="topbar-search-state">Unavailable</span>
           </div>
 
           <div className="topbar-context">
