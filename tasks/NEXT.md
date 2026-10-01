@@ -4,15 +4,16 @@ Updated: 2026-09-29
 
 ## Now
 
-1. MP-004: deliver the first evidence-first Pigeon X-Ray from persisted MP-003A
-   data through a server-only query layer into one real token page.
-2. Keep the first slice deliberately narrow: no directory, no new read-model
-   table, no live RPC dependency, no arbitrary metadata, no Trust Graph, no
-   wallet integration, and no trading.
-3. Keep MP-003B and MP-003C deferred while the first visible product slice is
-   completed.
+1. Use MP-005's visual-only Discovery foundation to define a separate, reviewed
+   Discovery data/read boundary. It must not infer a market or intelligence
+   contract from placeholder rows.
+2. Keep the first product slices deliberately narrow: no new read-model table,
+   live RPC dependency, arbitrary metadata, Trust Graph, wallet integration, or
+   trading.
+3. Keep MP-003B and MP-003C deferred while persisted-data product reads are
+   completed and evaluated.
 4. Keep `MP-DEV-001` as an optional local-development convenience rather than a
-   blocker for MP-004.
+   blocker for product read work.
 
 ## MP-004 delivery boundary
 

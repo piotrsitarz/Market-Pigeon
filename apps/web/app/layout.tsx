@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Market Pigeon",
-  description: "Market Pigeon bootstrap placeholder",
+  description: "Evidence-first intelligence for Robinhood Chain.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
