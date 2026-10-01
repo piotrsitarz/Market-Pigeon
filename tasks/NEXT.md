@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-09-29
+Updated: 2026-10-01
 
 ## Now
 
@@ -38,10 +38,11 @@ A public developer/data API is a later product decision. If an HTTP API is kept
 for internal integration or testing during MP-004, it must be treated as
 non-public and protected independently from the page-rendering path.
 
-## After MP-004
+## After MP-005
 
-1. Decide whether a minimal token directory/discovery surface is the next
-   product slice.
+1. Implement the reviewed Discovery read contract and first real persisted rows
+   without treating visual placeholders as a data model or adding unsupported
+   market/intelligence fields.
 2. Evaluate Pons V1 historical coverage as a separate adapter.
 3. Perform `MP-R-001` source discovery without blocking the Pons V2 product
    slice.
