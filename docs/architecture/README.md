@@ -77,9 +77,7 @@ Operational logs and aggregate metrics diagnose runs; PostgreSQL stores durable
 facts, checkpoints, run summaries, and bounded quarantine evidence. It does not
 duplicate every log line or RPC response.
 
-## Current boundary — MP-004
-
-MP-004 is the first product read boundary:
+MP-004 implemented the first product read boundary:
 
 ```text
 existing MP-003A persistence
@@ -104,20 +102,97 @@ The query/service layer owns:
 - JSON-safe/domain mapping;
 - explicit allow-listing of fields exposed to presentation.
 
-For MP-004, lookup must resolve to exactly one eligible launch fact. Zero
-eligible facts means not found; more than one eligible fact fails closed.
+For MP-004, lookup resolves to exactly one eligible launch fact. Zero eligible
+facts means not found; more than one eligible fact fails closed.
+
+MP-005 implemented the shared Pigeon OS shell and a visual-only Discovery
+foundation. It did not add a persistence/query contract for Discovery.
+
+## Hosted staging architecture
+
+The current hosted Market Pigeon environment is staging:
+
+```text
+Robinhood Chain
+  -> archive-capable JSON-RPC provider
+  -> operator-invoked MP-003A finite backfill
+  -> Neon `market-pigeon-staging` PostgreSQL
+  -> Prisma server-only read boundary
+  -> Next.js `apps/web`
+  -> Netlify
+  -> https://marketpigeon.netlify.app
+```
+
+Although Netlify labels the `main` deploy context as `production`, the current
+Market Pigeon environment is not product production. The provider label does not
+change the project's stage gates.
+
+### Database connection boundary
+
+The same Neon staging database is reached through two connection paths:
+
+- **direct connection** for deliberate operator work such as migrations,
+  bounded MP-003A backfills, and Prisma Studio;
+- **pooled connection** for the Netlify serverless runtime.
+
+The direct hostname does not contain `-pooler`; the pooled hostname does.
+Credentials remain environment-only secrets.
+
+The current implementation reads `DATABASE_URL` for both paths, so the active
+runtime/operator environment determines which connection is selected. The
+connection role distinction is operational, not a second database.
+
+See `docs/operations/STAGING.md` for the exact runbook.
+
+### Staging ingestion boundary
+
+Staging currently contains persisted data only because an operator explicitly
+ran MP-003A. No scheduler, polling loop, or unattended live ingestion process is
+running.
+
+Continuous indexing belongs to MP-003B. It must not be smuggled into the hosted
+staging environment without the MP-003B single-writer, isolated live cursor,
+persistent daily cost cap/alerts, circuit-breaking, and reviewed bounded reorg
+requirements.
+
+## Current boundary — Discovery data/read slice
+
+The next product boundary is to connect the existing MP-005 Discovery visual
+foundation to reviewed persisted data.
+
+The new boundary should remain:
+
+```text
+existing reviewed persistence
+-> explicit server-only Discovery query contract
+-> explicit list/row DTO
+-> server-rendered Discovery view
+-> link to existing X-Ray route
+```
+
+The Discovery contract must define eligibility, canonical row identity,
+provenance, deterministic ordering, pagination/cursor semantics, and error/empty
+behavior before implementation.
+
+Visual placeholders do not authorize or define price, market cap, liquidity,
+volume, holder concentration, Smart Money, risk, metadata, or ranking fields.
+Those require their own reviewed data sources and semantics.
+
+A persistent read projection remains optional and must be justified by measured
+query complexity, aggregation needs, multiple consumers, or version-resolution
+requirements rather than created preemptively.
 
 ## Server/client boundary
 
-The first token page is server-rendered by default.
+Product data pages are server-rendered by default.
 
 Database clients, persistence queries, connection strings, and privileged data
 logic stay server-only. Client Components may be added for genuine interaction,
 but they must consume already-safe presentation data and must not import the
 persistence/query layer.
 
-Normal MP-004 page rendering does not depend on an anonymous public data API or
-on a Robinhood RPC call.
+Normal X-Ray rendering does not depend on an anonymous public data API or on a
+Robinhood RPC call.
 
 A future machine-readable API is a separate boundary with its own access,
 authentication, rate-limiting, monitoring, and product decisions.
@@ -130,7 +205,7 @@ cannot be copied. Public chain facts are also independently available on-chain.
 Architecture therefore protects the higher-value normalized/enriched dataset by
 minimizing unnecessary extraction surfaces:
 
-- no public bulk/list/export API in MP-004;
+- no public bulk/list/export API in the first slices;
 - no direct browser-to-database access;
 - no unnecessary raw persistence serialization;
 - no secrets or privileged client-side access tokens;
@@ -143,7 +218,7 @@ confidentiality guarantee.
 ## Metadata boundary
 
 Token metadata such as names, symbols, descriptions, logos, arbitrary metadata
-URIs, websites, and social links remains outside MP-004.
+URIs, websites, and social links remains outside the current read slices.
 
 A URL found on-chain is data, not permission to fetch it. Future metadata
 retrieval must follow ADR-003 and receive a dedicated SSRF/content-safety review.
@@ -157,5 +232,4 @@ MP-003B may add reviewed single-worker live ingestion and bounded reorg recovery
 MP-003C may add production concurrency, provider fallback, compression, and
 shared budgets.
 
-Those stages are not prerequisites for MP-004's first persisted-data product
-slice.
+Those stages are not prerequisites for the next persisted-data Discovery slice.
