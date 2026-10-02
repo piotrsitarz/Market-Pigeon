@@ -568,14 +568,17 @@ describe("Discovery access boundary", () => {
     expect(contract).not.toContain("@market-pigeon/db");
     expect(server + contract).not.toMatch(/ROBINHOOD_RPC_URL|createPublicClient|fetch\(|getLogs\(/);
     const app = fileURLToPath(new URL("../../app/", import.meta.url));
-    for (const file of readdirSync(app, { recursive: true }).filter((file) =>
-      /\.[jt]sx?$/.test(String(file)),
+    for (const file of readdirSync(app, { recursive: true }).filter(
+      (file) => /\.[jt]sx?$/.test(String(file)) && !/\.(test|spec)\.[jt]sx?$/.test(String(file)),
     )) {
       const source = readFileSync(`${app}/${file}`, "utf8");
       if (/['"]use client['"]/.test(source)) {
         expect(source).not.toMatch(/@market-pigeon\/db|discovery\.server/);
       }
-      expect(source).not.toMatch(/discovery\.server/); // MP-006A adds no route wiring.
+      // MP-006B authorizes only the Discovery Server Component to call the entry point.
+      if (String(file).replaceAll("\\", "/") !== "discovery/page.tsx") {
+        expect(source).not.toMatch(/discovery\.server/);
+      }
     }
   });
 });
