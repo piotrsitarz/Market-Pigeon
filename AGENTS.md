@@ -43,6 +43,37 @@ boundary.
   requirement justifies them.
 - Do not add token utility merely to manufacture demand for `$PIGEON`.
 
+## Hosted staging
+
+The current hosted Market Pigeon environment is staging:
+
+- web: Netlify, `https://marketpigeon.netlify.app`;
+- database: Neon project `market-pigeon-staging`;
+- Netlify runtime uses the Neon **pooled** `DATABASE_URL`;
+- operator-controlled migrations, Prisma Studio, and MP-003A staging backfills
+  use the Neon **direct** connection locally;
+- staging does not run unattended continuous indexing.
+
+Netlify may label the `main` deploy context as `production`; do not interpret
+that provider label as authorization to treat the environment as Market Pigeon
+product production.
+
+Before any database-affecting operator command, verify which `DATABASE_URL` is
+active. Starting Docker does not override a root `.env` that points at remote
+Neon staging.
+
+Follow `docs/operations/STAGING.md` for the current staging runbook.
+
+Never:
+
+- commit direct or pooled database credentials;
+- expose database or RPC credentials to browser code;
+- run an open-ended or unattended backfill against staging;
+- silently switch a Netlify pooled runtime connection to a direct database
+  connection;
+- treat Prisma Studio as a read-only tool: edits there mutate the selected
+  database.
+
 ## Untrusted on-chain data
 
 All on-chain data and externally retrieved token data is untrusted application

@@ -1,7 +1,7 @@
 # Market Pigeon — Roadmap
 
 Status: APPROVED FOR FIRST PRODUCT SLICE
-Updated: 2026-09-29
+Updated: 2026-10-02
 
 Two tracks run in parallel but at different speeds.
 
@@ -28,15 +28,16 @@ Decisions:
 
 Status: IN PROGRESS
 
-Current target flow:
+Current delivered flow:
 
 ```text
 Pons V2
 -> bounded verified ingestion
--> PostgreSQL canonical facts/evidence
+-> Neon/PostgreSQL canonical facts/evidence
 -> server-only read/query layer
 -> explicit application DTO
 -> Pigeon X-Ray token page
+-> hosted Netlify staging
 ```
 
 Goal: prove that Market Pigeon can transform verified Robinhood Chain protocol
@@ -72,13 +73,15 @@ Status: MP-003A COMPLETE; MP-003B/MP-003C DEFERRED
 - live polling, provider fallback, and automatic reorg repair remain deferred;
 - all stages follow ADR-003 and the staged gates in ADR-004.
 
+The current hosted staging environment still uses MP-003A manually. It does not
+run an unattended live indexer. Continuous ingestion remains an explicit future
+MP-003B task with cost/reorg/single-writer gates.
+
 ### MP-004 — First X-Ray & read path
 
-Status: NEXT PRODUCT SLICE
+Status: COMPLETE — verified end-to-end on hosted staging 2026-10-01
 
-MP-004 is the first visible product slice built from MP-003A persistence.
-
-Target:
+Delivered flow:
 
 ```text
 persisted verified Pons V2 facts
@@ -87,8 +90,15 @@ persisted verified Pons V2 facts
 -> server-rendered token page
 ```
 
-MP-004 must end with one real historical Pons V2 token being viewable in the
-browser from Market Pigeon's own persisted data.
+Closure proof:
+
+- reviewed Pons V2 launch at block `67363698` persisted through MP-003A;
+- hosted Neon staging database migrated successfully;
+- Netlify server runtime reads Neon through the pooled connection;
+- `/tokens/4663/0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B`
+  renders the persisted reviewed launch at `https://marketpigeon.netlify.app`;
+- normal X-Ray rendering requires no live Robinhood RPC request;
+- Prisma Studio was used successfully to inspect the same remote staging data.
 
 The slice includes:
 
@@ -101,37 +111,51 @@ The slice includes:
 - a minimal Next.js token page rendered server-side;
 - no live RPC call in the normal page request path.
 
-The slice intentionally excludes:
+The slice intentionally excludes token directory/search, a public bulk data API,
+market data, arbitrary metadata, creator history, Pons V1, Trust Graph,
+reputation, Smart Money, alerts, wallet integration, signing, and trading.
 
-- token directory/search;
-- a new persistent read-model/projection table;
-- public bulk data API;
-- price, market cap, volume, holders, or charts;
-- arbitrary token metadata or social URLs;
-- lifecycle/graduation projections not already persisted as reviewed facts;
-- creator history;
-- Pons V1;
-- Trust Graph, reputation, Smart Money, alerts, or AI verdicts;
-- wallet integration, signing, or trading.
+### MP-005 — Pigeon OS Shell and Discovery Foundation
 
-A public developer/data API is a separate later product decision. If MP-004
-keeps an HTTP endpoint for internal integration/testing, it must not be required
-by the browser rendering path and must be protected as non-public access.
+Status: IMPLEMENTED — visual foundation only
+
+MP-005 introduced the reusable Pigeon OS shell and a visual-only `/discovery`
+foundation. Placeholder rows deliberately do not imply a reviewed persistence or
+query contract.
+
+### Next P1 slice — Discovery data/read boundary
+
+Status: NEXT PRODUCT SLICE
+
+The next task should turn the existing Discovery foundation into a real
+persisted-data product view.
+
+It must define explicitly:
+
+- server-only eligibility/query rules;
+- canonical identity and source/provenance fields;
+- pagination/order semantics;
+- which persisted MP-003A facts may be shown;
+- how rows link to X-Ray;
+- deterministic empty/error states.
+
+It must not infer unsupported price, market-cap, liquidity, Smart Money, risk,
+or metadata fields from the visual placeholders.
 
 ### MP-002B — Pons V1 historical adapter
 
 Pons V1 remains a separate later compatibility task. V1 coverage is valuable for
-origin and deployer history, but it must not delay MP-004.
+origin and deployer history, but it must not block the next Discovery slice.
 
 ### Later P1 slices
 
-Potential slices after MP-004 include:
+Potential slices after the first real Discovery data view include:
 
-- minimal token directory/discovery;
 - lifecycle projection from persisted verified facts;
 - creator/deployer history;
 - safely bounded metadata only after a dedicated security review;
-- richer X-Ray enrichment.
+- richer X-Ray enrichment;
+- MP-003B continuous ingestion when product usage justifies automatic freshness.
 
 Not in P1:
 
@@ -202,7 +226,12 @@ Status: NOW, LOW INTENSITY
 
 ## L1 — Brand / Launch package
 
-Start when the MVP has visible direction:
+A working hosted X-Ray now exists, so lightweight public project communication
+is technically supportable. It should describe the working evidence-first
+product and roadmap without promising unavailable features, token performance,
+or launch dates.
+
+Possible next actions:
 
 - identity;
 - domain;
@@ -210,23 +239,16 @@ Start when the MVP has visible direction:
 - landing/launch page;
 - canonical messaging.
 
-A working MP-004 browser-visible X-Ray is the earliest sensible trigger for
-starting public project communication. Public communication should describe the
-working evidence-first product and roadmap without promising unavailable
-features, token performance, or launch dates.
-
 ## L2 — Contact Pons
 
-Trigger:
-
-- Market Pigeon has a working demonstrable Passport/X-Ray slice;
-- product direction is unlikely to change materially;
-- a real product link or demo can be shared;
-- launch access or collaboration has a concrete purpose.
+Trigger is now technically satisfiable because Market Pigeon has a working
+hosted X-Ray slice. Contact should still have a concrete integration,
+collaboration, ABI, ecosystem, or `$PIGEON` purpose rather than being outreach
+for its own sake.
 
 Then contact Pons about integration, `$PIGEON`, V2 access if still required,
-and relevant ecosystem collaboration. Earlier contact is limited to confirming
-a deployed ABI or obtaining testnet access.
+and relevant ecosystem collaboration. Earlier contact remains appropriate for a
+specific technical dependency such as deployed ABI confirmation.
 
 ## L3 — Tokenomics / utility
 
