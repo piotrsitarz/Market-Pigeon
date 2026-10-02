@@ -47,6 +47,8 @@ export async function findDiscovery(
         JOIN "ProcessingOutcome" outcome ON outcome.id = fact."processingOutcomeId"
         JOIN "ProcessingIdentity" processing ON processing.id = outcome."processingIdentityId"
           AND processing."sourceDeploymentId" = source.id
+        JOIN "AbiFragmentSet" abi ON abi.id = processing."abiFragmentSetId"
+          AND abi."sourceDeploymentId" = source.id
         JOIN "RawLogEvidence" evidence ON evidence.id = outcome."rawLogEvidenceId"
         WHERE token."chainId" = ${ponsV2Deployment.chainId}
           AND source."chainId" = token."chainId"
@@ -60,6 +62,11 @@ export async function findDiscovery(
           AND source."runtimeVerifiedHash" = ${ponsV2Deployment.knownLaunch.blockHash}
           AND source."proxyImplementation" IS NULL
           AND source."proxyImplementationHash" IS NULL
+          AND abi."liveVerified" = true
+          AND fact."adapterVersion" = source."descriptorVersion"
+          AND fact."abiVersion" = abi.version
+          AND fact."finalityPolicy" = processing."finalityPolicy"
+          AND fact."derivationVersion" = processing."derivationSchema"
           AND outcome.disposition = 'verified'
           AND evidence."chainId" = token."chainId"
           AND evidence."canonicalStatus" = 'canonical_at_verification'

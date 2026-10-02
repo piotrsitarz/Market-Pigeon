@@ -279,7 +279,7 @@ describe("Discovery query over the actual MP-003A PostgreSQL schema", () => {
       "finalityPolicy", "adapterVersion", "abiVersion", "derivationVersion"
     ) VALUES (
       ${`fact-${index}`}, ${`outcome-${index}`}, 'source', ${tokenId}, ${fact.deployerAddress}, ${fact.curveAddress},
-      ${fact.rawPairToken}, ${fact.quoteKind}, ${quoteId}, '1', '1000', 'finality-1', 'adapter-1', 'abi-1', 'derivation-1'
+      ${fact.rawPairToken}, ${fact.quoteKind}, ${quoteId}, '1', '1000', 'finality-1', ${ponsV2Deployment.adapterVersion}, 'abi-1', 'derivation-1'
     )`;
   }
 
@@ -291,6 +291,76 @@ describe("Discovery query over the actual MP-003A PostgreSQL schema", () => {
     expect(strings.join("?")).toContain("LIMIT ?");
     expect(values.at(-1)).toBe(DISCOVERY_PAGE_SIZE + 1);
     expect(values).toContain(ponsV2Deployment.runtimeCodeHash);
+  });
+
+  it("keeps a consistent launch eligible with distinct source and pipeline adapter versions", async () => {
+    await seed(1);
+    const versions = await db.query<{ sourceAdapter: string; pipelineAdapter: string }>(`
+      SELECT fact."adapterVersion" AS "sourceAdapter", processing."adapterVersion" AS "pipelineAdapter"
+      FROM "PonsV2LaunchFact" fact
+      JOIN "ProcessingOutcome" outcome ON outcome.id = fact."processingOutcomeId"
+      JOIN "ProcessingIdentity" processing ON processing.id = outcome."processingIdentityId"
+    `);
+    expect(versions.rows[0].sourceAdapter).toBe(ponsV2Deployment.adapterVersion);
+    expect(versions.rows[0].sourceAdapter).not.toBe(versions.rows[0].pipelineAdapter);
+    expect(page(await findDiscovery(client)).tokens).toEqual([mapDiscoveryTokenDto(candidate())]);
+  });
+
+  it("excludes a processing identity linked to an ABI set from another deployment", async () => {
+    await seed(1);
+    await db.exec(`
+      INSERT INTO "SourceDeployment" (
+        id, "chainId", protocol, generation, "factoryAddress", "descriptorVersion",
+        "runtimeHash", "runtimeHashAlgorithm", "runtimeVerifiedBlock", "runtimeVerifiedHash",
+        "deploymentProvenance", "deploymentSourceCommit", "deploymentReviewedAt"
+      ) SELECT
+        'other-source', "chainId", protocol, generation, "factoryAddress", 'other-descriptor',
+        "runtimeHash", "runtimeHashAlgorithm", "runtimeVerifiedBlock", "runtimeVerifiedHash",
+        "deploymentProvenance", "deploymentSourceCommit", "deploymentReviewedAt"
+      FROM "SourceDeployment" WHERE id = 'source';
+      INSERT INTO "AbiFragmentSet" VALUES ('other-abi', 'other-source', 'abi-1', 'reviewed', 'reviewed', NOW(), true);
+      UPDATE "ProcessingIdentity" SET "abiFragmentSetId" = 'other-abi' WHERE id = 'processing';
+    `);
+    expect(page(await findDiscovery(client)).tokens).toEqual([]);
+  });
+
+  it.each([
+    ['"adapterVersion"', "unrelated-source-adapter"],
+    ['"abiVersion"', "unrelated-abi"],
+    ['"finalityPolicy"', "unrelated-finality"],
+    ['"derivationVersion"', "unrelated-derivation"],
+  ])("excludes a launch with inconsistent fact provenance %s", async (column, value) => {
+    await seed(1);
+    // Fixed fixture columns; persisted values remain parameters.
+    await db.query(`UPDATE "PonsV2LaunchFact" SET ${column} = $1 WHERE id = 'fact-1'`, [value]);
+    expect(page(await findDiscovery(client)).tokens).toEqual([]);
+  });
+
+  it("excludes an ABI fragment set that is not live-verified", async () => {
+    await seed(1);
+    await db.exec('UPDATE "AbiFragmentSet" SET "liveVerified" = false WHERE id = \'abi\'');
+    expect(page(await findDiscovery(client)).tokens).toEqual([]);
+  });
+
+  it("rejects inconsistent provenance before global ambiguity resolution", async () => {
+    await seed(1);
+    await seed(2, { tokenAddress: address(1) }, { tokenId: "token-1" });
+    await db.exec(
+      "UPDATE \"PonsV2LaunchFact\" SET \"abiVersion\" = 'unrelated-abi' WHERE id = 'fact-2'",
+    );
+    expect(page(await findDiscovery(client)).tokens).toEqual([mapDiscoveryTokenDto(candidate())]);
+  });
+
+  it("rejects inconsistent provenance before the candidate page limit", async () => {
+    for (let i = 1; i <= 21; i++) await seed(i);
+    await db.exec(
+      "UPDATE \"PonsV2LaunchFact\" SET \"finalityPolicy\" = 'unrelated-finality' WHERE id = 'fact-1'",
+    );
+    const result = page(await findDiscovery(client));
+    expect(result.tokens.map((token) => token.identity.address)).toEqual(
+      Array.from({ length: 20 }, (_, i) => address(i + 2)),
+    );
+    expect(result.pageInfo).toEqual({ hasNextPage: false, nextCursor: null });
   });
 
   it.each([
