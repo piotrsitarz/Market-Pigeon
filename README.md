@@ -5,10 +5,13 @@ Market Pigeon is a trust and intelligence layer for Robinhood Chain.
 MP-001 established the monorepo foundation. MP-002A proved the reviewed Pons V2
 read path. MP-003A is complete and provides finite, restart-safe PostgreSQL/Prisma
 persistence for verified Pons V2 launches, provenance, evidence, outcomes, and
-checkpoints.
+checkpoints. MP-004 is complete and provides the first browser-visible X-Ray
+read from persisted Market Pigeon data. MP-005 established the visual-only
+Pigeon OS shell and Discovery foundation.
 
-The current delivery target is **MP-004 — First X-Ray & Read Path**: the first
-browser-visible product slice backed by Market Pigeon's own persisted data.
+The current delivery target is the **reviewed Discovery data/read boundary**:
+turn the existing visual-only Discovery foundation into a persisted-data product
+slice without inventing unsupported market or intelligence fields.
 
 ## Current product flow
 
@@ -20,8 +23,41 @@ Pons V2
 -> server-rendered Pigeon X-Ray token page
 ```
 
-MP-004 intentionally does not add live indexing, a public bulk data API,
-arbitrary metadata fetching, Trust Graph, wallet integration, or trading.
+The completed MP-004 path intentionally does not add live indexing, a public
+bulk data API, arbitrary metadata fetching, Trust Graph, wallet integration, or
+trading.
+
+## Hosted staging
+
+The current hosted staging application is:
+
+```text
+https://marketpigeon.netlify.app
+```
+
+It is deployed from `main` by Netlify and reads the remote Neon
+`market-pigeon-staging` PostgreSQL database. Netlify calls this its production
+context, but for Market Pigeon it is the **staging environment**, not a product
+production environment.
+
+The current staging data flow is:
+
+```text
+Robinhood Chain
+-> operator-invoked MP-003A bounded backfill
+-> Neon staging PostgreSQL
+-> Prisma server-only read boundary
+-> Next.js on Netlify
+-> marketpigeon.netlify.app
+```
+
+There is no unattended continuous indexer in staging. MP-003A is still a
+manually started finite backfill. Continuous ingestion remains the separate
+MP-003B design boundary.
+
+See [`docs/operations/STAGING.md`](docs/operations/STAGING.md) for the staging
+runbook, direct-vs-pooled database connection rules, migrations, Prisma Studio,
+and the verified smoke-test route.
 
 ## Requirements
 
@@ -97,17 +133,32 @@ Run the web app:
 pnpm dev:web
 ```
 
-After initial setup, normal daily development is essentially:
+After initial setup, normal daily development with the supplied local database
+is essentially:
 
 ```bash
 pnpm db:up
 pnpm dev:web
 ```
 
+If the root `.env` is deliberately pointed at remote Neon staging instead, do
+not start Docker merely to use that remote database. The selected
+`DATABASE_URL` determines which PostgreSQL instance Prisma, migrations, Studio,
+and MP-003A target.
+
 ## Environment
 
-For MP-004, the normal token-page request path reads persisted PostgreSQL data
-and must not require `ROBINHOOD_RPC_URL`.
+For the normal token-page request path, persisted PostgreSQL data is sufficient;
+`ROBINHOOD_RPC_URL` is not required by the web request.
+
+Staging uses two connection paths to the same Neon database:
+
+- **direct connection** (host without `-pooler`) for operator-controlled local
+  migrations, bounded backfills, and Prisma Studio;
+- **pooled connection** (host with `-pooler`) for the Netlify serverless runtime.
+
+Both are credentials and must stay in local/hosted environment configuration,
+never in committed files, logs, screenshots, or browser code.
 
 ## Run Indexer Skeleton
 
@@ -116,7 +167,7 @@ pnpm dev:indexer
 ```
 
 The indexer validates env, logs startup, handles `SIGINT`/`SIGTERM`, and exits
-cleanly.
+cleanly. This skeleton is not the future live indexing loop.
 
 ## Pons V2 Connectivity Proof
 
@@ -140,7 +191,7 @@ unattended live crawler. With PostgreSQL migrated and an archive-capable
 is the single known launch block:
 
 ```bash
-pnpm --filter @market-pigeon/indexer backfill -- --from-block 67363698 --to-block 67363698
+pnpm --filter @market-pigeon/indexer backfill -- --from-block 67363698 --to-block 67363698 --provider-alias alchemy
 ```
 
 After it completes, open the reviewed persisted X-Ray example at:
@@ -149,9 +200,27 @@ After it completes, open the reviewed persisted X-Ray example at:
 /tokens/4663/0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B
 ```
 
+The hosted staging form is:
+
+```text
+https://marketpigeon.netlify.app/tokens/4663/0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B
+```
+
 The page is server-rendered from persisted data; its normal request path does
 not require a live RPC request. See `tasks/MP-003.md` for the reviewed
 backfill boundaries.
+
+## Inspect the selected database
+
+Prisma Studio uses the `DATABASE_URL` selected by the repository's Prisma
+configuration. To inspect the current database through a local browser UI:
+
+```bash
+pnpm --filter @market-pigeon/db exec prisma studio
+```
+
+When the root `.env` points to the direct Neon staging connection, Studio is
+local but the data being viewed and edited is remote staging data.
 
 ## All Apps (Turbo)
 
@@ -173,11 +242,13 @@ pnpm build
 - [`PRODUCT.md`](PRODUCT.md) — product definition and intelligence strategy
 - [`ROADMAP.md`](ROADMAP.md) — delivery sequence
 - [`docs/architecture/README.md`](docs/architecture/README.md) — architecture map
+- [`docs/operations/STAGING.md`](docs/operations/STAGING.md) — Netlify/Neon staging runbook
 - [`docs/architecture/ADR-003-UNTRUSTED-ONCHAIN-DATA.md`](docs/architecture/ADR-003-UNTRUSTED-ONCHAIN-DATA.md) — trust boundary and data safety
 - [`docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`](docs/architecture/ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md) — staged ingestion safeguards
 - [`docs/product/MVP-V0.md`](docs/product/MVP-V0.md) — MVP product boundary
 - [`tasks/MP-003.md`](tasks/MP-003.md) — completed MP-003A and deferred MP-003B/C
-- [`tasks/MP-004.md`](tasks/MP-004.md) — current first X-Ray/read-path slice
+- [`tasks/MP-004.md`](tasks/MP-004.md) — completed first X-Ray/read-path slice
+- [`tasks/MP-005.md`](tasks/MP-005.md) — implemented visual-only Pigeon OS/Discovery foundation
 - [`tasks/NEXT.md`](tasks/NEXT.md) — immediate execution order
 
 All on-chain and external data is treated as untrusted application input. See
