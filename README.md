@@ -6,24 +6,24 @@ MP-001 established the monorepo foundation. MP-002A proved the reviewed Pons V2
 read path. MP-003A is complete and provides finite, restart-safe PostgreSQL/Prisma
 persistence for verified Pons V2 launches, provenance, evidence, outcomes, and
 checkpoints. MP-004 is complete and provides the first browser-visible X-Ray
-read from persisted Market Pigeon data. MP-005 established the visual-only
-Pigeon OS shell and Discovery foundation.
-
-The current delivery target is the **reviewed Discovery data/read boundary**:
-turn the existing visual-only Discovery foundation into a persisted-data product
-slice without inventing unsupported market or intelligence fields.
+read from persisted Market Pigeon data. MP-005 established the Pigeon OS shell
+and visual Discovery foundation. MP-006 is complete: reviewed persisted
+Discovery, evidence-keyset pagination, and Discovery -> X-Ray navigation were
+validated on hosted staging with 25 eligible real tokens.
 
 ## Current product flow
 
 ```text
-Pons V2
--> MP-003A verified persistence
--> server-only query/service layer
--> explicit application DTO
--> server-rendered Pigeon X-Ray token page
+Robinhood Chain (Pons V2 first source adapter)
+-> bounded verified ingestion
+-> persisted normalized facts/evidence
+-> server-only Discovery/X-Ray read boundaries
+-> explicit application DTOs
+-> server-rendered persisted Discovery
+-> Pigeon X-Ray token page
 ```
 
-The completed MP-004 path intentionally does not add live indexing, a public
+The current product reads intentionally do not add live indexing, a public
 bulk data API, arbitrary metadata fetching, Trust Graph, wallet integration, or
 trading.
 
@@ -148,7 +148,7 @@ and MP-003A target.
 
 ## Environment
 
-For the normal token-page request path, persisted PostgreSQL data is sufficient;
+For normal Discovery and token-page reads, persisted PostgreSQL data is sufficient;
 `ROBINHOOD_RPC_URL` is not required by the web request.
 
 Staging uses two connection paths to the same Neon database:
@@ -249,6 +249,7 @@ pnpm build
 - [`tasks/MP-003.md`](tasks/MP-003.md) — completed MP-003A and deferred MP-003B/C
 - [`tasks/MP-004.md`](tasks/MP-004.md) — completed first X-Ray/read-path slice
 - [`tasks/MP-005.md`](tasks/MP-005.md) — implemented visual-only Pigeon OS/Discovery foundation
+- [`tasks/MP-006.md`](tasks/MP-006.md) — completed persisted Discovery and controlled staging validation
 - [`tasks/NEXT.md`](tasks/NEXT.md) — immediate execution order
 
 All on-chain and external data is treated as untrusted application input. See

@@ -108,6 +108,11 @@ facts means not found; more than one eligible fact fails closed.
 MP-005 implemented the shared Pigeon OS shell and a visual-only Discovery
 foundation. It did not add a persistence/query contract for Discovery.
 
+MP-006 implemented the server-only Discovery DTO/read boundary and connected it
+to `/discovery`. Controlled hosted validation closed on 2026-10-03 with 25
+eligible real tokens, 20/5 cursor pages, preserved ordering/boundary continuity,
+no duplicate canonical tokens, and five successful Discovery -> X-Ray links.
+
 ## Hosted staging architecture
 
 The current hosted Market Pigeon environment is staging:
@@ -155,32 +160,37 @@ staging environment without the MP-003B single-writer, isolated live cursor,
 persistent daily cost cap/alerts, circuit-breaking, and reviewed bounded reorg
 requirements.
 
-## Current boundary — Discovery data/read slice
-
-The next product boundary is to connect the existing MP-005 Discovery visual
-foundation to reviewed persisted data.
-
-The new boundary should remain:
+## Implemented Discovery read boundary — MP-006
 
 ```text
-existing reviewed persistence
--> explicit server-only Discovery query contract
--> explicit list/row DTO
+existing normalized MP-003A persistence
+-> server-only parameterized Discovery query
+-> eligibility and global canonical-token ambiguity resolution
+-> immutable evidence-keyset pagination
+-> explicit Discovery DTO
 -> server-rendered Discovery view
 -> link to existing X-Ray route
 ```
 
-The Discovery contract must define eligibility, canonical row identity,
-provenance, deterministic ordering, pagination/cursor semantics, and error/empty
-behavior before implementation.
+The implemented contract defines canonical `(chainId, tokenAddress)` identity,
+reviewed source/processing provenance, verified/canonical-at-verification
+eligibility, and fail-closed ambiguity resolution before cursor selection.
+Ordering is block descending, log descending, then lowercase token address
+ascending under PostgreSQL C collation. Opaque versioned cursors consume at most
+20 candidates with one unconsumed lookahead; mapping and empty/error behavior
+remain bounded. Normal reads perform no RPC and add no public data API.
 
 Visual placeholders do not authorize or define price, market cap, liquidity,
 volume, holder concentration, Smart Money, risk, metadata, or ranking fields.
 Those require their own reviewed data sources and semantics.
 
-A persistent read projection remains optional and must be justified by measured
-query complexity, aggregation needs, multiple consumers, or version-resolution
-requirements rather than created preemptively.
+Normalized persistence remains sufficient. The controlled read-only first-page
+`EXPLAIN (ANALYZE, BUFFERS)` measured 0.749 ms execution and 7.975 ms planning,
+21 returned candidates from 25 eligible records, and zero shared-buffer or
+temporary-block reads. No persistent read projection, migration, index or cache was required.
+This small warm sample does not establish larger-scale performance; future
+optimization still requires a measured requirement. Detailed hosted latency and
+query-plan evidence is recorded in `tasks/MP-006.md`.
 
 ## Server/client boundary
 
@@ -191,7 +201,7 @@ logic stay server-only. Client Components may be added for genuine interaction,
 but they must consume already-safe presentation data and must not import the
 persistence/query layer.
 
-Normal X-Ray rendering does not depend on an anonymous public data API or on a
+Normal Discovery/X-Ray rendering does not depend on an anonymous public data API or on a
 Robinhood RPC call.
 
 A future machine-readable API is a separate boundary with its own access,
@@ -232,4 +242,4 @@ MP-003B may add reviewed single-worker live ingestion and bounded reorg recovery
 MP-003C may add production concurrency, provider fallback, compression, and
 shared budgets.
 
-Those stages are not prerequisites for the next persisted-data Discovery slice.
+Those stages were not prerequisites for the completed persisted Discovery slice.

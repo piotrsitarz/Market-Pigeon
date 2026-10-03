@@ -1,7 +1,7 @@
 # Market Pigeon — Roadmap
 
 Status: APPROVED FOR FIRST PRODUCT SLICE
-Updated: 2026-10-02
+Updated: 2026-10-03
 
 Two tracks run in parallel but at different speeds.
 
@@ -34,8 +34,9 @@ Current delivered flow:
 Pons V2
 -> bounded verified ingestion
 -> Neon/PostgreSQL canonical facts/evidence
--> server-only read/query layer
--> explicit application DTO
+-> server-only Discovery/X-Ray read boundaries
+-> explicit application DTOs
+-> persisted Discovery with evidence-keyset pagination
 -> Pigeon X-Ray token page
 -> hosted Netlify staging
 ```
@@ -123,33 +124,34 @@ MP-005 introduced the reusable Pigeon OS shell and a visual-only `/discovery`
 foundation. Placeholder rows deliberately do not imply a reviewed persistence or
 query contract.
 
-### Next P1 slice — Discovery data/read boundary
+### MP-006 — Persisted Discovery
 
-Status: NEXT PRODUCT SLICE
+Status: COMPLETE — controlled hosted staging validation closed 2026-10-03
 
-The next task should turn the existing Discovery foundation into a real
-persisted-data product view.
+- reviewed server-only eligibility, canonical identity, ambiguity resolution,
+  provenance and explicit Discovery DTO;
+- immutable evidence ordering and bounded opaque keyset cursor pagination;
+- server-rendered `/discovery`, qualified verification language, recovery states
+  and links to persisted X-Ray;
+- 25 eligible real staging tokens, 20/5 hosted pages, verified ordering and
+  boundary continuity, no duplicates, and five successful X-Ray transitions;
+- bounded hosted latency and read-only PostgreSQL query-plan measurements.
 
-It must define explicitly:
+Existing normalized persistence remains sufficient; the measurements did not
+justify a new index, projection or cache. No continuous ingestion was introduced.
+See `tasks/MP-006.md` for the closure evidence.
 
-- server-only eligibility/query rules;
-- canonical identity and source/provenance fields;
-- pagination/order semantics;
-- which persisted MP-003A facts may be shown;
-- how rows link to X-Ray;
-- deterministic empty/error states.
-
-It must not infer unsupported price, market-cap, liquidity, Smart Money, risk,
-or metadata fields from the visual placeholders.
+The next P1 product slice remains a deliberate planning decision among approved
+roadmap candidates. No next major feature is selected by this closure.
 
 ### MP-002B — Pons V1 historical adapter
 
-Pons V1 remains a separate later compatibility task. V1 coverage is valuable for
-origin and deployer history, but it must not block the next Discovery slice.
+Pons V1 remains a separate later compatibility candidate. V1 coverage is valuable
+for origin and deployer history; it was not required for the completed Discovery slice.
 
 ### Later P1 slices
 
-Potential slices after the first real Discovery data view include:
+Candidates for a separately selected next P1 slice include:
 
 - lifecycle projection from persisted verified facts;
 - creator/deployer history;

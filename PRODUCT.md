@@ -1,9 +1,9 @@
 # Market Pigeon — Product
 
 Status: ACTIVE
-Updated: 2026-09-29
+Updated: 2026-10-03
 Primary network: Robinhood Chain
-Current delivery stage: MP-002A and MP-003A complete; MP-004 first X-Ray/read slice next; live indexing remains deferred
+Current delivery stage: MP-002A, MP-003A, MP-004 and MP-006 complete; Pigeon OS shell and persisted Discovery -> X-Ray validated on hosted staging; live indexing remains deferred
 
 ## Vision
 
@@ -349,9 +349,13 @@ The initial MVP is a read-only Robinhood Chain product.
 - present transparent on-chain evidence;
 - introduce metadata only in a separately reviewed bounded slice.
 
-MP-004 is the first visible subset of this MVP: one server-rendered token X-Ray
-from persisted canonical facts. It deliberately does not require a directory,
-public data API, live RPC, metadata, creator history, Trust Graph, or Smart Money.
+MP-004 delivered the first visible subset: a server-rendered token X-Ray from
+persisted canonical facts. MP-006 now adds address-first persisted Discovery,
+reviewed eligibility and ambiguity rules, evidence-keyset pagination, and links
+to that X-Ray. Controlled hosted staging validation used 25 eligible real tokens.
+The current pages read persisted data without live RPC and do not claim current
+or full-chain coverage. Metadata, market data, creator history, Trust Graph and
+Smart Money remain separately reviewed future capabilities.
 
 ### MVP v0.2 — Pons V1 compatibility
 
