@@ -1,31 +1,27 @@
 # Next actions
 
-Updated: 2026-10-02
+Updated: 2026-10-03
 
 ## Now
 
-1. Define the reviewed Discovery data/read boundary on top of MP-005's
-   visual-only foundation.
-2. Query only persisted, reviewed MP-003A facts; do not infer market,
-   intelligence, or metadata fields from placeholder columns.
-3. Keep the first Discovery slice server-side and narrow: explicit eligibility,
-   ordering/pagination, provenance, deterministic empty/error states, and links
-   into the existing X-Ray route.
-4. Keep MP-003B and MP-003C deferred while persisted-data product reads are
-   completed and evaluated.
-5. Use the hosted staging environment and `docs/operations/STAGING.md` for
-   end-to-end verification.
+1. Select the next P1 slice deliberately from the approved roadmap candidates.
+   MP-006 persisted Discovery is complete; this closure does not select or start
+   another product feature.
+2. Keep MP-003B and MP-003C deferred unless separately designed and approved.
+3. Keep new staging data operator-invoked and finite, following
+   `docs/operations/STAGING.md`; the 25-token validation sample is sufficient.
 
 ## Completed foundation
 
-MP-004 is complete and verified on hosted staging:
+MP-004 and MP-006 are complete and verified on hosted staging:
 
 ```text
 Robinhood Chain
 -> operator-invoked MP-003A bounded backfill
 -> Neon staging PostgreSQL
--> server-only query/service layer
--> explicit application DTO
+-> server-only Discovery/X-Ray read boundaries
+-> explicit application DTOs
+-> persisted Discovery with evidence-keyset pagination
 -> Next.js X-Ray on Netlify
 ```
 
@@ -36,31 +32,29 @@ staging and renders at:
 https://marketpigeon.netlify.app/tokens/4663/0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B
 ```
 
-Normal X-Ray rendering does not require Robinhood RPC access. Persistence models
+Normal Discovery/X-Ray rendering does not require Robinhood RPC access. Persistence models
 are not exposed directly to the browser, and the browser does not require a
 public data API to render the page.
 
-MP-005 is also implemented as a visual-only Pigeon OS shell and `/discovery`
-foundation. Its placeholder rows are not a data contract.
+MP-005 established the shared Pigeon OS shell and visual foundation. MP-006
+replaced the Discovery placeholders with reviewed persisted rows.
 
-## Next Discovery boundary
+## Completed Discovery — MP-006
 
-The next product task should explicitly decide:
+MP-006A/B delivered explicit eligibility and ambiguity rules, a server-only DTO,
+immutable ordering, bounded opaque cursor pagination, recovery states and X-Ray
+links. MP-006C closed the slice through 24 explicitly approved single-block
+MP-003A runs and read-only validation on hosted staging:
 
-- which persisted records are eligible for listing;
-- canonical row identity;
-- source/provenance fields shown in the list;
-- deterministic sort order;
-- pagination/cursor semantics;
-- how a row links to `/tokens/{chainId}/{address}`;
-- empty/not-found/error behavior;
-- whether the existing normalized tables remain sufficient or measured query
-  needs justify a read projection later.
+- 25 unique eligible real tokens, with 20/5 hosted pages;
+- ordering and lookahead boundary preserved, no duplicates, first-page reset;
+- five successful X-Ray link transitions, including two from page 2;
+- bounded hosted latency and real PostgreSQL query-plan measurement;
+- existing normalized persistence remains sufficient, with no justified new
+  projection/index/cache and no continuous indexer.
 
-Start with persisted fields that already exist and are reviewable. Do not add
-price, market cap, volume, liquidity, holder concentration, Smart Money, risk,
-or arbitrary metadata merely because the visual table currently has placeholder
-columns for future product direction.
+See `tasks/MP-006.md` for the measurements and exact staging sample strategy.
+Future market, intelligence and metadata fields require separate review.
 
 ## Staging operating rule
 
@@ -72,23 +66,16 @@ Neon connection.
 There is no unattended staging indexer. New chain data is added through bounded
 MP-003A operator runs until MP-003B is separately designed and approved.
 
-## After the first real Discovery slice
+## Planning candidates after Discovery
 
-1. Evaluate whether additional Pons V2 sample data is useful for Discovery UX
-   and pagination testing; add it through controlled bounded backfills rather
-   than an ad-hoc live crawler.
-2. Evaluate Pons V1 historical coverage as a separate adapter.
-3. Perform `MP-R-001` source discovery without blocking the Pons V2 product
-   slice.
-4. Add metadata only after a dedicated SSRF/content-safety design and review.
-5. Design MP-003B separately when continuous ingestion is product-necessary.
-6. Design MP-003C only when measured production load requires concurrency,
-   provider fallback, compression, or shared budgets.
-7. Introduce a persistent read projection only when multiple consumers,
-   measured query complexity, aggregation, or version-selection requirements
-   justify it.
-8. Return to X-Ray/Discovery UI polish after the real data contract is stable,
-   prioritizing interaction based on actual fields rather than placeholder UI.
+Choose the next P1 slice from `ROADMAP.md`, based on evidence and product value.
+Candidates include factual creator/deployer history, lifecycle enrichment,
+richer X-Ray and Pons V1 compatibility. Metadata requires its dedicated security
+review. These are candidates, not implementation instructions.
+
+MP-003B needs a separate approval when automatic freshness becomes necessary;
+MP-003C needs measured load and its coordination controls. A read projection
+likewise requires a measured query or consumer requirement.
 
 ## Do not do yet
 

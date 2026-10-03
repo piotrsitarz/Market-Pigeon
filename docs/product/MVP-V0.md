@@ -1,7 +1,7 @@
 # MVP v0 — Pigeon Passport Foundation
 
 Status: APPROVED
-Updated: 2026-09-29
+Updated: 2026-10-03
 
 ## Product goal
 
@@ -18,12 +18,15 @@ entire Passport surface at once.
 
 1. MP-002A — completed Pons V2 connectivity and provenance proof.
 2. MP-003A — completed finite persistent Pons V2 backfill.
-3. MP-004 — first browser-visible X-Ray/read slice from persisted data.
-4. Later slices — directory/discovery, lifecycle projection, creator history,
+3. MP-004 — completed first browser-visible X-Ray/read slice from persisted data.
+4. MP-005 — implemented Pigeon OS shell and visual Discovery foundation.
+5. MP-006 — completed persisted Discovery, evidence-keyset pagination and X-Ray
+   navigation; controlled hosted validation with 25 eligible real tokens.
+6. Later slices — lifecycle projection, creator history,
    Pons V1, metadata, and richer intelligence when separately reviewed.
 
 MP-003B live ingestion and MP-003C production ingestion hardening remain
-separate and are not prerequisites for MP-004.
+separate; neither was required for the completed Discovery/X-Ray slices.
 
 ## First product vertical slice — MP-004
 
@@ -35,8 +38,8 @@ Pons V2 verified facts/evidence
 -> server-rendered token page
 ```
 
-MP-004 must end with a real historical Pons V2 token being visible in the web
-application from Market Pigeon's own persisted data.
+MP-004 delivered a real historical Pons V2 token visible in the web application
+from Market Pigeon's own persisted data.
 
 ### `/tokens/[chainId]/[address]`
 
@@ -109,17 +112,24 @@ Those values may later improve discovery and UX, but they are untrusted and URL
 fetching introduces additional SSRF/content-safety concerns. Metadata therefore
 requires a separate reviewed slice.
 
-## Later MVP surfaces
+## Discovery and later MVP surfaces
 
-### `/tokens`
+### Implemented `/discovery` — MP-006
 
-A later discovery slice may add:
+The server-rendered directory exposes only reviewed persisted identities,
+source, deployer, curve, typed quote, immutable evidence coordinates and qualified
+verification. A server-only DTO/query boundary resolves ambiguity before bounded
+evidence-keyset pagination and links each row to `/tokens/{chainId}/{address}`.
 
-- bounded pagination;
-- address search;
-- reviewed filters/sorting;
-- source/lifecycle information that is actually persisted or derived under a
-  reviewed projection.
+The hosted 25-token sample exercised 20/5 pages, ordering, boundary continuity
+and several X-Ray links. Normal reads require no live RPC. Existing normalized
+persistence was sufficient; measured query behavior did not justify a persistent
+projection or new index. Ingestion remains finite and operator-invoked.
+
+### Future directory capabilities
+
+Address search, filters, sorting controls and lifecycle enrichment require
+separate reviewed slices. No next capability is selected by MP-006 closure.
 
 Names/symbols must not be used as identity and require the metadata security
 boundary before use.
