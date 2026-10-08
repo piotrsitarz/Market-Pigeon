@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import React, { type ReactNode } from "react";
 
 type PigeonShellProps = {
@@ -58,12 +59,8 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
   return (
     <div className="pigeon-app-shell">
       <aside className="pigeon-sidebar">
-        <Link className="pigeon-wordmark" href="/discovery" aria-label="Market Pigeon Discovery">
-          <span className="pigeon-brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
+        <Link className="pigeon-wordmark" href="/" aria-label="Market Pigeon home">
+          <Image src="/brand/market-pigeon-mark.svg" alt="" width={36} height={31} />
           <span>
             Market <strong>Pigeon</strong>
           </span>
@@ -77,11 +74,7 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
         <ProductNavigation activeItem={activeItem} />
 
         <div className="sidebar-brand-panel" aria-label="Market Pigeon product principle">
-          <div className="brand-panel-radar" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
+          <div className="sidebar-evidence-path" aria-hidden="true" />
           <div>
             <p>Evidence first</p>
             <span>Observe / verify / contextualize</span>

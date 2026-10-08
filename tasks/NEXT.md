@@ -1,6 +1,23 @@
 # Next actions
 
-Updated: 2026-10-03
+Updated: 2026-10-08
+
+## Public Preview homepage
+
+The public `/` page now presents the working read-only Discovery and X-Ray
+product, with reviewed historical sample previews and explicit limited-coverage
+language. It is static, sits outside PigeonShell, and performs no database, RPC
+or external data reads. The application wordmark links back to `/`.
+
+This presentation slice falls under the existing `ROADMAP.md` L1 Brand / Launch
+package; it does not select MP-007 or add a data capability. The approved Evidence
+Cut + G2 Gold Structure identity is integrated into the homepage and application
+shell, with brand gold kept separate from semantic verified/success green.
+Canonical production SVGs live in `apps/web/public/brand/`; App Router icons live
+at `apps/web/app/icon.svg`, `apps/web/app/apple-icon.png` and
+`apps/web/app/favicon.ico`. SVG geometry is unchanged. The temporary asset intake
+and unused review/marketing exports are removed. The X account link remains
+pending; no OG artwork, PWA or animated Observer is introduced.
 
 ## Now
 
