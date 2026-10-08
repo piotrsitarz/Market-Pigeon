@@ -2,6 +2,7 @@ import Link from "next/link";
 import React, { type ReactNode } from "react";
 
 import type { DiscoveryResult, DiscoveryTokenDto } from "../../lib/discovery/discovery";
+import { sourceGenerationLabel, sourceProtocolLabel } from "../../lib/presentation/sourceLabels";
 
 const columns = ["Token", "Source", "Deployer", "Curve", "Quote", "Block", "Verification", "X-Ray"];
 
@@ -25,10 +26,8 @@ function TokenRow({ token }: { token: DiscoveryTokenDto }) {
         <small className="discovery-cell-detail">Chain {identity.chainId}</small>
       </td>
       <td>
-        {source.protocol === "pons" ? "Pons" : source.protocol}
-        <small className="discovery-cell-detail">
-          {source.generation === "pons-v2" ? "V2" : source.generation}
-        </small>
+        {sourceProtocolLabel(source.protocol)}
+        <small className="discovery-cell-detail">{sourceGenerationLabel(source.generation)}</small>
       </td>
       <td>
         <Address value={launch.deployerAddress} />

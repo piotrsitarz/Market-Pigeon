@@ -919,6 +919,23 @@ a {
 .discovery-table tbody tr:last-child td {
   border-bottom: 0;
 }
+.discovery-table th:last-child,
+.discovery-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  width: 108px;
+  background: var(--mp-bg-raised);
+  box-shadow: -1px 0 0 var(--mp-border-strong);
+}
+.discovery-table th:last-child {
+  z-index: 2;
+}
+.discovery-table td:last-child a {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+}
 .discovery-record-row {
   transition:
     background-color var(--mp-transition-micro),
@@ -1036,6 +1053,96 @@ a {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+  align-items: start;
+}
+.xray-breadcrumb {
+  margin-bottom: 22px;
+  color: var(--mp-text-secondary);
+  font-size: 0.8rem;
+}
+.xray-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.xray-breadcrumb li + li::before {
+  margin-right: 10px;
+  color: var(--mp-text-muted);
+  content: "→";
+}
+.xray-breadcrumb a {
+  text-underline-offset: 4px;
+}
+.xray-card-launch,
+.xray-card-verification {
+  grid-column: 1 / -1;
+}
+.xray-card-launch dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.xray-card-verification > dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+.xray-technical-details {
+  margin-top: 20px;
+  border-top: 1px solid var(--mp-border);
+}
+.xray-technical-details summary {
+  padding: 14px 0;
+  color: var(--mp-text-secondary);
+  cursor: pointer;
+  font-size: 0.86rem;
+}
+.xray-technical-details dl {
+  padding-top: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.xray-evidence-value {
+  position: relative;
+  min-width: 0;
+}
+.xray-evidence-value .xray-address {
+  display: block;
+}
+.xray-value-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+.xray-copy {
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--mp-border-strong);
+  border-radius: 5px;
+  background: var(--mp-bg-raised);
+  color: var(--mp-text-secondary);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+.xray-copy:hover {
+  border-color: var(--mp-text-muted);
+}
+.xray-copy:disabled {
+  cursor: wait;
+}
+.xray-copy[data-state="copied"] {
+  color: var(--mp-positive);
+}
+.xray-value-actions a {
+  color: var(--mp-text-secondary);
+  font-size: 0.75rem;
+  text-underline-offset: 3px;
+}
+.xray-copy-help {
+  flex-basis: 100%;
+  color: var(--mp-text-secondary);
+  font-size: 0.75rem;
 }
 .xray-card {
   min-width: 0;
@@ -1153,9 +1260,6 @@ a {
 .xray-card-evidence dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 28px;
-}
-.xray-card-evidence .xray-field-technical {
-  grid-column: 1 / -1;
 }
 .xray-card-evidence .xray-field-technical .xray-address {
   display: block;
@@ -1296,6 +1400,9 @@ a {
     grid-column: auto;
   }
   .xray-card-evidence dl {
+    grid-template-columns: 1fr;
+  }
+  .xray-card-verification > dl {
     grid-template-columns: 1fr;
   }
 }

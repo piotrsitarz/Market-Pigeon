@@ -10,46 +10,42 @@ type PigeonShellProps = {
 const navigationItems = [
   { id: "discovery", label: "Discovery", href: "/discovery" },
   { id: "xray", label: "X-Ray" },
-  { id: "deployers", label: "Deployers" },
-  { id: "protocols", label: "Protocols" },
-  { id: "watchlist", label: "Watchlist" },
-  { id: "alerts", label: "Alerts" },
-  { id: "settings", label: "Settings" },
 ];
 
 function ProductNavigation({ activeItem }: Pick<PigeonShellProps, "activeItem">) {
   return (
     <nav className="product-nav" aria-label="Product navigation">
       <ul>
-        {navigationItems.map((item) => (
-          <li key={item.label}>
-            {item.href ? (
-              <Link
-                className="product-nav-link"
-                href={item.href}
-                aria-current={activeItem === item.id ? "page" : undefined}
-              >
+        {navigationItems
+          .filter((item) => item.href || activeItem === item.id)
+          .map((item) => (
+            <li key={item.label}>
+              {item.href ? (
+                <Link
+                  className="product-nav-link"
+                  href={item.href}
+                  aria-current={activeItem === item.id ? "page" : undefined}
+                >
+                  <span
+                    className={`product-nav-icon product-nav-icon-${item.id}`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              ) : (
                 <span
-                  className={`product-nav-icon product-nav-icon-${item.id}`}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-              </Link>
-            ) : (
-              <span
-                className="product-nav-link product-nav-link-static"
-                aria-current={activeItem === item.id ? "page" : undefined}
-              >
-                <span
-                  className={`product-nav-icon product-nav-icon-${item.id}`}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-                <span className="sr-only">Planned product area</span>
-              </span>
-            )}
-          </li>
-        ))}
+                  className="product-nav-link product-nav-link-static"
+                  aria-current={activeItem === item.id ? "page" : undefined}
+                >
+                  <span
+                    className={`product-nav-icon product-nav-icon-${item.id}`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </span>
+              )}
+            </li>
+          ))}
       </ul>
     </nav>
   );
@@ -66,9 +62,8 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
           </span>
         </Link>
 
-        <div className="sidebar-system-label" aria-label="Pigeon OS version 0.1">
-          <span>Pigeon OS</span>
-          <span>v0.1</span>
+        <div className="sidebar-system-label">
+          <span>Early Preview</span>
         </div>
 
         <ProductNavigation activeItem={activeItem} />
