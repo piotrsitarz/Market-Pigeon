@@ -141,6 +141,9 @@ export default function HomePage() {
               <li>Read-only</li>
               <li>Early Preview</li>
             </ul>
+            <p className={styles.heroScope}>
+              Limited historical coverage · Pons V2 first reviewed source
+            </p>
           </div>
           <HeroPreview />
         </section>
@@ -390,23 +393,19 @@ export default function HomePage() {
         >
           <p className={styles.eyebrow}>Built around your research</p>
           <h2 id="feedback-title" className={styles.sectionTitle}>
-            Help shape what comes next.
+            Start with the token. Follow the evidence.
           </h2>
           <p className={styles.feedbackCopy}>
-            If you trade or build on Robinhood Chain, we want to know what you check before trusting
-            a launch — and what still takes too many tools to understand.
+            Browse the reviewed launch sample in Discovery, then open X-Ray to check identity,
+            provenance and the supporting chain evidence.
           </p>
           <p className={styles.feedbackQuestion}>
-            What would make you keep Market Pigeon open while trading?
+            A verified record is a starting point for research, not a verdict on token safety.
           </p>
           <div className={styles.actions}>
             <Link className={styles.primaryCta} href="/discovery" prefetch={false}>
               Explore the product <Arrow />
             </Link>
-            <div className={styles.socialUnavailable}>
-              <span>Follow Market Pigeon on X</span>
-              <small>Account link coming soon</small>
-            </div>
           </div>
         </section>
       </main>

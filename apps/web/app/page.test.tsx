@@ -80,9 +80,13 @@ describe("Public Preview homepage", () => {
     );
     expect(text).toContain("No invented safety score");
     expect(text).toContain("No hidden AI verdict");
-    expect(text).toContain("What would make you keep Market Pigeon open while trading?");
-    expect(text).toContain("Follow Market Pigeon on X");
-    expect(text).toContain("Account link coming soon");
+    expect(text).toContain("Start with the token. Follow the evidence.");
+    expect(text).toContain(
+      "A verified record is a starting point for research, not a verdict on token safety.",
+    );
+    expect(text).not.toMatch(
+      /Follow Market Pigeon on X|Account link coming soon|Help shape what comes next/,
+    );
     expect(links(html).some((link) => /^https?:|^mailto:|^#?$/.test(link.href ?? ""))).toBe(false);
     expect(html).not.toMatch(/<button|<form|<input|<canvas/);
   });

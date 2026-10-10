@@ -80,10 +80,9 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
 
       <div className="pigeon-workspace">
         <header className="pigeon-topbar">
-          <div className="topbar-search">
-            <span className="search-glyph" aria-hidden="true" />
-            <span className="topbar-search-copy">Search token / wallet / deployer</span>
-            <span className="topbar-search-state">Unavailable</span>
+          <div className="topbar-preview">
+            <span className="topbar-preview-label">Early Preview</span>
+            <span>Limited historical coverage</span>
           </div>
 
           <div className="topbar-context">
@@ -96,7 +95,6 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
               <span className="status-dot status-dot-muted" aria-hidden="true" />
               Read-only
             </span>
-            <span className="profile-orb" aria-hidden="true" />
           </div>
         </header>
 

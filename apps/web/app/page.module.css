@@ -581,6 +581,13 @@
 .earlyPreview .qualification {
   font-size: 0.85rem;
 }
+.heroScope {
+  margin: 14px 0 0;
+  color: var(--public-muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+}
+
 .feedback {
   max-width: 840px;
   padding-block: 16px 112px;

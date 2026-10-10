@@ -91,7 +91,9 @@ export function DiscoveryPageContent({ result, cursorPresent = false }: Discover
         <div className="page-heading-row">
           <div>
             <h1 id="discovery-title">Discovery</h1>
-            <p>Verified persisted launch records currently known to this Market Pigeon database.</p>
+            <p>
+              Browse reviewed launch records, then open X-Ray to trace their identity and evidence.
+            </p>
           </div>
           <div className="page-readiness">Persisted records</div>
         </div>
@@ -173,6 +175,9 @@ export function DiscoveryPageContent({ result, cursorPresent = false }: Discover
               </div>
             )}
             <nav className="discovery-pagination" aria-label="Discovery pagination">
+              <span className="discovery-page-count">
+                {result.tokens.length} {result.tokens.length === 1 ? "record" : "records"} shown
+              </span>
               {cursorPresent && (
                 <Link className="discovery-link" href="/discovery" prefetch={false}>
                   Return to first page

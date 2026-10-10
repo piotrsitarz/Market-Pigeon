@@ -143,8 +143,9 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
           <p className="xray-kicker">Token X-Ray</p>
           <h1>Evidence-first token record</h1>
           <p className="xray-intro">
-            Persisted launch provenance for the canonical token identity. No metadata, market data,
-            or live chain request is used for this view.
+            Trace this token&apos;s canonical identity, reviewed source and launch evidence. Limited
+            historical coverage; this read-only record does not describe current chain state or
+            token safety.
           </p>
         </header>
 
