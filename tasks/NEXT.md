@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-10-08
+Updated: 2026-10-10
 
 ## Public Preview homepage
 
@@ -21,9 +21,11 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 ## Now
 
-1. Select the next P1 slice deliberately from the approved roadmap candidates.
-   MP-006 persisted Discovery is complete; this closure does not select or start
-   another product feature.
+1. The small Discovery/X-Ray product UX slice was selected and completed using
+   existing DTO facts only: scannable Discovery columns, a deterministic X-Ray
+   summary, an evidence trail and clearer detail sections. It adds no new data
+   capability and is not MP-007. Select the next P1 data capability separately
+   from the approved roadmap candidates.
 2. Keep MP-003B and MP-003C deferred unless separately designed and approved.
 3. Keep new staging data operator-invoked and finite, following
    `docs/operations/STAGING.md`; the 25-token validation sample is sufficient.

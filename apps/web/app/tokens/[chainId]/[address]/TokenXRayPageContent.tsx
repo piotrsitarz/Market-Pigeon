@@ -134,6 +134,10 @@ function InvalidInput({
 }
 
 function FoundToken({ token }: { token: TokenXRayDto }) {
+  const sourceLabel = `${sourceProtocolLabel(token.source.protocol)} ${sourceGenerationLabel(token.source.generation)}`;
+  const quoteLabel = token.launch.quoteAsset.kind === "native" ? "Native quote" : "ERC-20 quote";
+  const summary = `Token ${shortAddress(token.identity.address)} was launched by ${shortAddress(token.launch.deployerAddress)} through the reviewed ${sourceLabel} deployment with ${token.launch.quoteAsset.kind === "native" ? "a native" : "an ERC-20"} quote. Launch evidence was recorded at block ${token.evidence.blockNumber} and was canonical at verification.`;
+
   return (
     <section className="xray-page">
       <div className="xray-shell">
@@ -141,13 +145,59 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
         <header className="xray-header">
           <p className="xray-eyebrow">Market Pigeon</p>
           <p className="xray-kicker">Token X-Ray</p>
-          <h1>Evidence-first token record</h1>
+          <h1>Verified {sourceLabel} launch</h1>
+          <p className="xray-summary">{summary}</p>
+          <ul className="xray-context" aria-label="Record context" role="list">
+            <li>Robinhood Chain / {token.identity.chainId}</li>
+            <li>
+              {sourceProtocolLabel(token.source.protocol)} /{" "}
+              {sourceGenerationLabel(token.source.generation)}
+            </li>
+            <li>{quoteLabel}</li>
+            <li className="xray-context-verified">Verified evidence</li>
+          </ul>
           <p className="xray-intro">
-            Trace this token&apos;s canonical identity, reviewed source and launch evidence. Limited
-            historical coverage; this read-only record does not describe current chain state or
-            token safety.
+            Limited historical coverage; this read-only record does not describe current chain state
+            or token safety. Canonicality refers to verification time.
           </p>
         </header>
+
+        <section className="xray-trail" aria-labelledby="trail-title">
+          <h2 id="trail-title">Evidence trail</h2>
+          <ol role="list">
+            <li>
+              <h3>Token</h3>
+              <p>
+                <code>{shortAddress(token.identity.address)}</code>
+              </p>
+              <small>Chain {token.identity.chainId}</small>
+            </li>
+            <li>
+              <h3>Reviewed source</h3>
+              <p>{sourceLabel}</p>
+              <small>
+                Factory <code>{shortAddress(token.source.factoryAddress)}</code>
+              </small>
+            </li>
+            <li>
+              <h3>Launch</h3>
+              <p>
+                Deployer <code>{shortAddress(token.launch.deployerAddress)}</code>
+              </p>
+              <small>{quoteLabel}</small>
+            </li>
+            <li>
+              <h3>Chain evidence</h3>
+              <p>Block {token.evidence.blockNumber}</p>
+              <small>Transaction-linked · Log {token.evidence.logIndex}</small>
+            </li>
+            <li>
+              <h3>Verification</h3>
+              <p className="xray-status">Verified evidence</p>
+              <small>Canonical at verification</small>
+            </li>
+          </ol>
+        </section>
 
         <div className="xray-grid">
           <section className="xray-card xray-card-primary" aria-labelledby="identity-title">
@@ -164,8 +214,8 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
             </dl>
           </section>
 
-          <section className="xray-card" aria-labelledby="source-title">
-            <h2 id="source-title">Source</h2>
+          <section className="xray-card xray-card-launch" aria-labelledby="launch-title">
+            <h2 id="launch-title">Launch provenance</h2>
             <dl>
               <Field label="Protocol">{sourceProtocolLabel(token.source.protocol)}</Field>
               <Field label="Generation">{sourceGenerationLabel(token.source.generation)}</Field>
@@ -176,12 +226,6 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
                   chainId={token.identity.chainId}
                 />
               </Field>
-            </dl>
-          </section>
-
-          <section className="xray-card xray-card-launch" aria-labelledby="launch-title">
-            <h2 id="launch-title">Launch</h2>
-            <dl>
               <Field label="Deployer">
                 <EvidenceValue
                   value={token.launch.deployerAddress}
@@ -264,6 +308,10 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
       </div>
     </section>
   );
+}
+
+function shortAddress(address: string): string {
+  return `${address.slice(0, 8)}…${address.slice(-6)}`;
 }
 
 export function TokenXRayPageContent({ result }: TokenXRayPageContentProps) {
