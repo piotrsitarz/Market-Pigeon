@@ -2,6 +2,54 @@
 
 import React, { useEffect, useState } from "react";
 
+function copyWithLegacyCommand(value: string): boolean {
+  if (typeof document.execCommand !== "function") return false;
+
+  const previouslyFocused = document.activeElement;
+  const textarea = document.createElement("textarea");
+  textarea.value = value;
+  textarea.readOnly = true;
+  textarea.tabIndex = -1;
+  textarea.setAttribute("aria-hidden", "true");
+  Object.assign(textarea.style, {
+    position: "fixed",
+    top: "0",
+    left: "-9999px",
+    fontSize: "16px",
+  });
+
+  try {
+    document.body.appendChild(textarea);
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    // Compatibility fallback only: the Clipboard API remains the primary path.
+    return document.execCommand("copy") === true;
+  } catch {
+    return false;
+  } finally {
+    textarea.remove();
+    if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
+      try {
+        previouslyFocused.focus({ preventScroll: true });
+      } catch {
+        // Focus restoration must not change the result of a completed copy.
+      }
+    }
+  }
+}
+
+export async function copyEvidenceValue(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    // A denied Clipboard API request can still allow the compatibility fallback.
+  }
+  return copyWithLegacyCommand(value);
+}
+
 export function CopyEvidenceValue({ value, label }: { value: string; label: string }) {
   const [state, setState] = useState<"idle" | "copying" | "copied" | "unavailable">("idle");
 
@@ -13,13 +61,7 @@ export function CopyEvidenceValue({ value, label }: { value: string; label: stri
 
   async function copy() {
     setState("copying");
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(value);
-      setState("copied");
-    } catch {
-      setState("unavailable");
-    }
+    setState((await copyEvidenceValue(value)) ? "copied" : "unavailable");
   }
 
   return (
