@@ -4,7 +4,7 @@ import React, { type ReactNode } from "react";
 import type { DiscoveryResult, DiscoveryTokenDto } from "../../lib/discovery/discovery";
 import { sourceGenerationLabel, sourceProtocolLabel } from "../../lib/presentation/sourceLabels";
 
-const columns = ["Token", "Source", "Deployer", "Curve", "Quote", "Block", "Verification", "X-Ray"];
+const columns = ["Token", "Launch", "Deployer", "Evidence", "Status", "X-Ray"];
 
 function Address({ value }: { value: string }) {
   return (
@@ -26,29 +26,16 @@ function TokenRow({ token }: { token: DiscoveryTokenDto }) {
         <small className="discovery-cell-detail">Chain {identity.chainId}</small>
       </td>
       <td>
-        {sourceProtocolLabel(source.protocol)}
-        <small className="discovery-cell-detail">{sourceGenerationLabel(source.generation)}</small>
+        {sourceProtocolLabel(source.protocol)} / {sourceGenerationLabel(source.generation)}
+        <small className="discovery-cell-detail">
+          {launch.quoteAsset.kind === "native" ? "Native quote" : "ERC-20 quote"}
+        </small>
       </td>
       <td>
         <Address value={launch.deployerAddress} />
       </td>
       <td>
-        <Address value={launch.curveAddress} />
-      </td>
-      <td>
-        {launch.quoteAsset.kind === "native" ? (
-          "Native asset"
-        ) : (
-          <>
-            <Address value={launch.quoteAsset.address} />
-            <small className="discovery-cell-detail">
-              ERC-20 · Chain {launch.quoteAsset.chainId}
-            </small>
-          </>
-        )}
-      </td>
-      <td>
-        <code>{evidence.blockNumber}</code>
+        Block <code>{evidence.blockNumber}</code>
         <small className="discovery-cell-detail">Log {evidence.logIndex}</small>
       </td>
       <td>

@@ -674,7 +674,7 @@ a {
 }
 .discovery-table {
   width: 100%;
-  min-width: 960px;
+  min-width: 800px;
   border-collapse: collapse;
   text-align: left;
 }
@@ -838,9 +838,98 @@ a {
   font-size: 1rem;
   line-height: 1.55;
 }
+.xray-summary {
+  margin: 0;
+  color: var(--mp-text);
+  font-size: 1rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.xray-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+.xray-context li {
+  padding: 6px 10px;
+  border: 1px solid var(--mp-border-strong);
+  border-radius: var(--mp-radius-sm);
+  color: var(--mp-text-secondary);
+  font-size: 0.75rem;
+}
+.xray-context .xray-context-verified {
+  border-color: color-mix(in srgb, var(--mp-positive) 35%, transparent);
+  color: var(--mp-positive);
+}
+.xray-header .xray-intro {
+  color: var(--mp-text-muted);
+  font-size: 0.85rem;
+}
+.xray-trail {
+  margin-bottom: 24px;
+  padding: 20px 0;
+  border-block: 1px solid var(--mp-border);
+}
+.xray-trail h2 {
+  margin: 0 0 24px;
+  font-size: 1rem;
+}
+.xray-trail ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.xray-trail ol::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--mp-brand-border-strong);
+  content: "";
+}
+.xray-trail li {
+  position: relative;
+  min-width: 0;
+  padding-top: 18px;
+  overflow-wrap: anywhere;
+}
+.xray-trail li::before {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--mp-brand-gold);
+  border-radius: 50%;
+  background: var(--mp-bg);
+  content: "";
+}
+.xray-trail h3 {
+  margin: 0 0 8px;
+  color: var(--mp-text-secondary);
+  font-size: 0.8rem;
+}
+.xray-trail p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+.xray-trail small {
+  display: block;
+  margin-top: 5px;
+  color: var(--mp-text-muted);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
 .xray-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -870,7 +959,10 @@ a {
   grid-column: 1 / -1;
 }
 .xray-card-launch dl {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.xray-card-primary dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
 }
 .xray-card-verification > dl {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -968,17 +1060,6 @@ a {
   content: "";
   box-shadow: 0 0 16px rgba(89, 217, 157, 0.38);
 }
-.xray-card-verification::after {
-  position: absolute;
-  top: 0;
-  left: -20%;
-  width: 20%;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(89, 217, 157, 0.85), transparent);
-  content: "";
-  opacity: 0.35;
-  animation: mp-verification-sweep 11s var(--mp-ease) infinite;
-}
 .xray-card-evidence {
   grid-column: 1 / -1;
   position: relative;
@@ -1056,26 +1137,32 @@ a {
   max-inline-size: 100%;
 }
 
-@keyframes mp-verification-sweep {
-  0%,
-  72% {
-    transform: translateX(0);
-    opacity: 0;
-  }
-  78% {
-    opacity: 0.45;
-  }
-  96%,
-  100% {
-    transform: translateX(600%);
-    opacity: 0;
-  }
-}
 .xray-state {
   margin-top: 24px;
 }
 .xray-state h1 {
   font-size: clamp(1.8rem, 4vw, 2.5rem);
+}
+
+@media (max-width: 1100px) {
+  .xray-card-launch dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .xray-trail ol {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .xray-trail ol::before {
+    inset: 0 auto 0 0;
+    width: 1px;
+    height: auto;
+  }
+  .xray-trail li {
+    padding: 0 0 0 20px;
+  }
+  .xray-trail li::before {
+    top: 5px;
+    left: -4px;
+  }
 }
 
 @media (max-width: 880px) {
@@ -1180,9 +1267,11 @@ a {
   .xray-card-evidence {
     grid-column: auto;
   }
+  .xray-card-launch dl,
   .xray-card-evidence dl {
     grid-template-columns: 1fr;
   }
+  .xray-card-primary dl,
   .xray-card-verification > dl {
     grid-template-columns: 1fr;
   }

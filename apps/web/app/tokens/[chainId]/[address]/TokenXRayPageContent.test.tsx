@@ -52,7 +52,7 @@ describe("TokenXRayPageContent", () => {
 
     expect(html).toContain("Identity");
     expect(html).toContain("0x1111111111111111111111111111111111111111");
-    expect(html).toContain("Source");
+    expect(html).toContain(">Launch provenance</h2>");
     expect(html).toMatch(/<dt>Protocol<\/dt><dd>Pons<\/dd>/);
     expect(html).toMatch(/<dt>Generation<\/dt><dd>V2<\/dd>/);
     expect(html).toContain("Launch");
@@ -63,6 +63,92 @@ describe("TokenXRayPageContent", () => {
     expect(html).toContain("Chain evidence");
     expect(html).toContain("123456");
     expect(html).toContain("0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+  });
+
+  it.each([
+    [{ kind: "native" } as const, "a native", "Native quote"],
+    [token.launch.quoteAsset, "an ERC-20", "ERC-20 quote"],
+  ])(
+    "summarizes the actual DTO deterministically for a %s quote",
+    (quoteAsset, quoteProse, quoteLabel) => {
+      const record: TokenXRayDto = {
+        ...token,
+        identity: { chainId: 4663, address: "0x330eac3EFBdaa292BB7dA4232D0e9C4192955C77" },
+        launch: {
+          ...token.launch,
+          deployerAddress: "0x2408123456789012345678901234567890126539",
+          quoteAsset,
+        },
+        evidence: { ...token.evidence, blockNumber: "9007199254740993" },
+      };
+      const html = render({ kind: "found", token: record });
+      const summary = html.match(/<p class="xray-summary">(.*?)<\/p>/)?.[1];
+      expect(summary).toBe(
+        `Token 0x330eac…955C77 was launched by 0x240812…126539 through the reviewed Pons V2 deployment with ${quoteProse} quote. Launch evidence was recorded at block 9007199254740993 and was canonical at verification.`,
+      );
+      expect(html).toContain("<h1>Verified Pons V2 launch</h1>");
+      const context = html.match(/<ul[^>]*aria-label="Record context"[\s\S]*?<\/ul>/)?.[0];
+      for (const label of [
+        "Robinhood Chain / 4663",
+        "Pons / V2",
+        quoteLabel,
+        "Verified evidence",
+      ]) {
+        expect(context).toContain(label);
+      }
+      expect(html).toContain("Canonicality refers to verification time.");
+      expect(html).toContain("does not describe current chain state or token safety");
+    },
+  );
+
+  it("derives the summary source from the DTO and escapes external strings", () => {
+    const html = render({
+      kind: "found",
+      token: {
+        ...token,
+        source: { ...token.source, protocol: "<b>external</b>", generation: "v3" },
+      },
+    });
+    expect(html).toContain("reviewed &lt;b&gt;external&lt;/b&gt; v3 deployment");
+    expect(html).not.toContain("reviewed Pons V2 deployment");
+    expect(html).not.toContain("<b>external</b>");
+  });
+
+  it("presents a semantic evidence trail before the full research details", () => {
+    const html = render({ kind: "found", token });
+    const trail =
+      html.match(/<section[^>]*aria-labelledby="trail-title"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(trail).toContain('<ol role="list">');
+    expect([...trail.matchAll(/<h3>(.*?)<\/h3>/g)].map((match) => match[1])).toEqual([
+      "Token",
+      "Reviewed source",
+      "Launch",
+      "Chain evidence",
+      "Verification",
+    ]);
+    for (const value of [
+      "0x111111…111111",
+      "Pons V2",
+      "0x222222…222222",
+      "0x333333…333333",
+      "ERC-20 quote",
+      "Block 123456",
+      "Log 7",
+      "Verified evidence",
+      "Canonical at verification",
+    ]) {
+      expect(trail).toContain(value);
+    }
+    expect(trail).not.toContain(token.evidence.transactionHash);
+    expect(trail).not.toContain(token.evidence.blockHash);
+    const headings = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map((match) => match[1]);
+    expect(headings).toEqual([
+      "Evidence trail",
+      "Identity",
+      "Launch provenance",
+      "Chain evidence",
+      "Verification",
+    ]);
   });
 
   it("renders the native quote asset as a type, not an ERC-20 zero-address identity", () => {
@@ -96,18 +182,23 @@ describe("TokenXRayPageContent", () => {
     const html = render({ kind: "found", token });
     for (const label of [
       "token address",
+      "factory address",
       "deployer address",
       "curve address",
       "quote token address",
       "transaction hash",
       "block hash",
+      "emitter address",
     ]) {
       expect(html).toContain(`type="button" aria-label="Copy ${label}"`);
     }
     for (const value of [
       token.identity.address,
+      token.source.factoryAddress,
       token.launch.deployerAddress,
       token.launch.curveAddress,
+      token.launch.quoteAsset.kind === "erc20" ? token.launch.quoteAsset.address : "",
+      token.evidence.emitterAddress,
       token.evidence.blockHash,
       token.evidence.transactionHash,
     ]) {
@@ -119,6 +210,15 @@ describe("TokenXRayPageContent", () => {
     expect(html).toContain(
       `href="https://robinhoodchain.blockscout.com/block/${token.evidence.blockHash}"`,
     );
+    for (const address of [
+      token.identity.address,
+      token.source.factoryAddress,
+      token.launch.deployerAddress,
+      token.launch.curveAddress,
+      token.evidence.emitterAddress,
+    ]) {
+      expect(html).toContain(`href="https://robinhoodchain.blockscout.com/address/${address}"`);
+    }
   });
 
   it("keeps implementation metadata in a closed native disclosure and canonicality visible", () => {

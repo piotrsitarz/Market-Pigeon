@@ -49,29 +49,18 @@ describe("Persisted Discovery rendering and navigation", () => {
   it("renders reviewed columns, full accessible identities and qualified verification", () => {
     const html = render(firstPage);
     const headings = [...html.matchAll(/<th\b[^>]*>(.*?)<\/th>/g)].map((match) => match[1]);
-    expect(headings).toEqual([
-      "Token",
-      "Source",
-      "Deployer",
-      "Curve",
-      "Quote",
-      "Block",
-      "Verification",
-      "X-Ray",
-    ]);
-    for (const address of [
-      token.identity.address,
-      token.launch.deployerAddress,
-      token.launch.curveAddress,
-    ]) {
+    expect(headings).toEqual(["Token", "Launch", "Deployer", "Evidence", "Status", "X-Ray"]);
+    for (const address of [token.identity.address, token.launch.deployerAddress]) {
       expect(html).toContain(`title="${address}"`);
       expect(html).toContain(`<span class="sr-only">${address}</span>`);
     }
     expect(html).toContain("Chain 4663");
-    expect(html).toContain("Pons");
-    expect(html).toContain("V2");
-    expect(html).toContain("9007199254740993");
-    expect(html).toContain("Log 6");
+    const cells = [...html.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((match) => match[1]);
+    expect(cells[1]).toContain("Pons / V2");
+    expect(cells[1]).toContain("Native quote");
+    expect(cells[3]).toContain("Block <code>9007199254740993</code>");
+    expect(cells[3]).toContain("Log 6");
+    expect(html).not.toContain(token.launch.curveAddress);
     expect(html).toContain("Verified evidence");
     expect(html).toContain("Canonical at verification");
     expect(html).toContain("not current canonicality or token safety");
@@ -92,12 +81,12 @@ describe("Persisted Discovery rendering and navigation", () => {
 
   it("renders native quotes without manufacturing an ERC-20 zero identity", () => {
     const html = render(firstPage);
-    expect(html).toContain("Native asset");
+    expect(html).toContain("Native quote");
     expect(html).not.toContain("ERC-20");
     expect(html).not.toContain("0x0000000000000000000000000000000000000000");
   });
 
-  it("renders an ERC-20 quote with its complete accessible identity", () => {
+  it("combines the source and ERC-20 quote kind in Launch, leaving the quote address to X-Ray", () => {
     const quoteAddress = "0x3333333333333333333333333333333333333333";
     const html = render({
       ...firstPage,
@@ -111,9 +100,11 @@ describe("Persisted Discovery rendering and navigation", () => {
         },
       ],
     });
-    expect(html).toContain(`title="${quoteAddress}"`);
-    expect(html).toContain("ERC-20 · Chain 4663");
-    expect(html).not.toContain("Native asset");
+    const launch = [...html.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)][1]?.[1];
+    expect(launch).toContain("Pons / V2");
+    expect(launch).toContain("ERC-20 quote");
+    expect(html).not.toContain(quoteAddress);
+    expect(html).not.toContain("Native quote");
   });
 
   it("preserves the contract's row order", () => {
