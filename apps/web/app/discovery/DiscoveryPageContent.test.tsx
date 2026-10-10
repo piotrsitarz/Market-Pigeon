@@ -75,7 +75,8 @@ describe("Persisted Discovery rendering and navigation", () => {
     expect(html).toContain("Verified evidence");
     expect(html).toContain("Canonical at verification");
     expect(html).toContain("not current canonicality or token safety");
-    expect(html).toContain("currently known to this Market Pigeon database");
+    expect(html).toContain("Browse reviewed launch records");
+    expect(html).toContain("1 record shown");
     expect(html).toContain("Ingestion is manually started");
     expect(html).not.toMatch(
       /Launches today|Trending|High risk|Foundation view|Verified data pending/,

@@ -2,6 +2,7 @@ import Link from "next/link";
 import React, { type ReactNode } from "react";
 
 import type { DiscoveryResult, DiscoveryTokenDto } from "../../lib/discovery/discovery";
+import { sourceGenerationLabel, sourceProtocolLabel } from "../../lib/presentation/sourceLabels";
 
 const columns = ["Token", "Source", "Deployer", "Curve", "Quote", "Block", "Verification", "X-Ray"];
 
@@ -25,10 +26,8 @@ function TokenRow({ token }: { token: DiscoveryTokenDto }) {
         <small className="discovery-cell-detail">Chain {identity.chainId}</small>
       </td>
       <td>
-        {source.protocol === "pons" ? "Pons" : source.protocol}
-        <small className="discovery-cell-detail">
-          {source.generation === "pons-v2" ? "V2" : source.generation}
-        </small>
+        {sourceProtocolLabel(source.protocol)}
+        <small className="discovery-cell-detail">{sourceGenerationLabel(source.generation)}</small>
       </td>
       <td>
         <Address value={launch.deployerAddress} />
@@ -92,7 +91,9 @@ export function DiscoveryPageContent({ result, cursorPresent = false }: Discover
         <div className="page-heading-row">
           <div>
             <h1 id="discovery-title">Discovery</h1>
-            <p>Verified persisted launch records currently known to this Market Pigeon database.</p>
+            <p>
+              Browse reviewed launch records, then open X-Ray to trace their identity and evidence.
+            </p>
           </div>
           <div className="page-readiness">Persisted records</div>
         </div>
@@ -174,6 +175,9 @@ export function DiscoveryPageContent({ result, cursorPresent = false }: Discover
               </div>
             )}
             <nav className="discovery-pagination" aria-label="Discovery pagination">
+              <span className="discovery-page-count">
+                {result.tokens.length} {result.tokens.length === 1 ? "record" : "records"} shown
+              </span>
               {cursorPresent && (
                 <Link className="discovery-link" href="/discovery" prefetch={false}>
                   Return to first page

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import React, { type ReactNode } from "react";
 
 type PigeonShellProps = {
@@ -9,46 +10,42 @@ type PigeonShellProps = {
 const navigationItems = [
   { id: "discovery", label: "Discovery", href: "/discovery" },
   { id: "xray", label: "X-Ray" },
-  { id: "deployers", label: "Deployers" },
-  { id: "protocols", label: "Protocols" },
-  { id: "watchlist", label: "Watchlist" },
-  { id: "alerts", label: "Alerts" },
-  { id: "settings", label: "Settings" },
 ];
 
 function ProductNavigation({ activeItem }: Pick<PigeonShellProps, "activeItem">) {
   return (
     <nav className="product-nav" aria-label="Product navigation">
       <ul>
-        {navigationItems.map((item) => (
-          <li key={item.label}>
-            {item.href ? (
-              <Link
-                className="product-nav-link"
-                href={item.href}
-                aria-current={activeItem === item.id ? "page" : undefined}
-              >
+        {navigationItems
+          .filter((item) => item.href || activeItem === item.id)
+          .map((item) => (
+            <li key={item.label}>
+              {item.href ? (
+                <Link
+                  className="product-nav-link"
+                  href={item.href}
+                  aria-current={activeItem === item.id ? "page" : undefined}
+                >
+                  <span
+                    className={`product-nav-icon product-nav-icon-${item.id}`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              ) : (
                 <span
-                  className={`product-nav-icon product-nav-icon-${item.id}`}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-              </Link>
-            ) : (
-              <span
-                className="product-nav-link product-nav-link-static"
-                aria-current={activeItem === item.id ? "page" : undefined}
-              >
-                <span
-                  className={`product-nav-icon product-nav-icon-${item.id}`}
-                  aria-hidden="true"
-                />
-                <span>{item.label}</span>
-                <span className="sr-only">Planned product area</span>
-              </span>
-            )}
-          </li>
-        ))}
+                  className="product-nav-link product-nav-link-static"
+                  aria-current={activeItem === item.id ? "page" : undefined}
+                >
+                  <span
+                    className={`product-nav-icon product-nav-icon-${item.id}`}
+                    aria-hidden="true"
+                  />
+                  <span>{item.label}</span>
+                </span>
+              )}
+            </li>
+          ))}
       </ul>
     </nav>
   );
@@ -58,30 +55,21 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
   return (
     <div className="pigeon-app-shell">
       <aside className="pigeon-sidebar">
-        <Link className="pigeon-wordmark" href="/discovery" aria-label="Market Pigeon Discovery">
-          <span className="pigeon-brand-mark" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </span>
+        <Link className="pigeon-wordmark" href="/" aria-label="Market Pigeon home">
+          <Image src="/brand/market-pigeon-mark.svg" alt="" width={36} height={31} />
           <span>
             Market <strong>Pigeon</strong>
           </span>
         </Link>
 
-        <div className="sidebar-system-label" aria-label="Pigeon OS version 0.1">
-          <span>Pigeon OS</span>
-          <span>v0.1</span>
+        <div className="sidebar-system-label">
+          <span>Early Preview</span>
         </div>
 
         <ProductNavigation activeItem={activeItem} />
 
         <div className="sidebar-brand-panel" aria-label="Market Pigeon product principle">
-          <div className="brand-panel-radar" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
+          <div className="sidebar-evidence-path" aria-hidden="true" />
           <div>
             <p>Evidence first</p>
             <span>Observe / verify / contextualize</span>
@@ -92,10 +80,9 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
 
       <div className="pigeon-workspace">
         <header className="pigeon-topbar">
-          <div className="topbar-search">
-            <span className="search-glyph" aria-hidden="true" />
-            <span className="topbar-search-copy">Search token / wallet / deployer</span>
-            <span className="topbar-search-state">Unavailable</span>
+          <div className="topbar-preview">
+            <span className="topbar-preview-label">Early Preview</span>
+            <span>Limited historical coverage</span>
           </div>
 
           <div className="topbar-context">
@@ -108,7 +95,6 @@ export function PigeonShell({ children, activeItem }: PigeonShellProps) {
               <span className="status-dot status-dot-muted" aria-hidden="true" />
               Read-only
             </span>
-            <span className="profile-orb" aria-hidden="true" />
           </div>
         </header>
 

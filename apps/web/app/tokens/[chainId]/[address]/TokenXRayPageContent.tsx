@@ -1,6 +1,13 @@
 import React from "react";
+import Link from "next/link";
 
 import type { TokenXRayDto, TokenXRayLookupResult } from "../../../../lib/token-xray/tokenXRay";
+import { evidenceExplorerUrl } from "../../../../lib/presentation/explorer";
+import {
+  sourceGenerationLabel,
+  sourceProtocolLabel,
+} from "../../../../lib/presentation/sourceLabels";
+import { CopyEvidenceValue } from "../../../components/CopyEvidenceValue";
 
 type TokenXRayPageContentProps = {
   result: TokenXRayLookupResult;
@@ -23,11 +30,38 @@ function Field({
   );
 }
 
-function Address({ value }: { value: string }) {
+function EvidenceValue({
+  value,
+  label,
+  chainId,
+  kind = "address",
+}: {
+  value: string;
+  label: string;
+  chainId: number;
+  kind?: "address" | "tx" | "block";
+}) {
+  const explorerUrl = evidenceExplorerUrl(chainId, kind, value);
   return (
-    <code className="xray-address" title={value}>
-      {value}
-    </code>
+    <div className="xray-evidence-value">
+      <code className="xray-address" title={value}>
+        {value}
+      </code>
+      <div className="xray-value-actions">
+        <CopyEvidenceValue value={value} label={label} />
+        {explorerUrl && (
+          <a
+            href={explorerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            referrerPolicy="no-referrer"
+            aria-label={`View ${label.toLowerCase()} on Robinhood Chain explorer (opens in a new tab)`}
+          >
+            Explorer <span aria-hidden="true">↗</span>
+          </a>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -37,9 +71,34 @@ function QuoteAsset({ quoteAsset }: { quoteAsset: TokenXRayDto["launch"]["quoteA
   }
 
   return (
-    <span>
-      ERC-20 on chain {quoteAsset.chainId} <Address value={quoteAsset.address} />
-    </span>
+    <>
+      <span>ERC-20 on chain {quoteAsset.chainId}</span>
+      <EvidenceValue
+        value={quoteAsset.address}
+        label="Quote token address"
+        chainId={quoteAsset.chainId}
+      />
+    </>
+  );
+}
+
+function Breadcrumb() {
+  return (
+    <nav className="xray-breadcrumb" aria-label="Breadcrumb">
+      <ol>
+        <li>
+          <Link href="/" prefetch={false}>
+            Home
+          </Link>
+        </li>
+        <li>
+          <Link href="/discovery" prefetch={false}>
+            Discovery
+          </Link>
+        </li>
+        <li aria-current="page">X-Ray</li>
+      </ol>
+    </nav>
   );
 }
 
@@ -47,6 +106,7 @@ function PageState({ title, children }: { title: string; children: React.ReactNo
   return (
     <section className="xray-page">
       <div className="xray-shell">
+        <Breadcrumb />
         <p className="xray-eyebrow">Market Pigeon</p>
         <section className="xray-state" aria-labelledby="xray-state-title">
           <p className="xray-kicker">Token X-Ray</p>
@@ -77,13 +137,15 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
   return (
     <section className="xray-page">
       <div className="xray-shell">
+        <Breadcrumb />
         <header className="xray-header">
           <p className="xray-eyebrow">Market Pigeon</p>
           <p className="xray-kicker">Token X-Ray</p>
           <h1>Evidence-first token record</h1>
           <p className="xray-intro">
-            Persisted launch provenance for the canonical token identity. No metadata, market data,
-            or live chain request is used for this view.
+            Trace this token&apos;s canonical identity, reviewed source and launch evidence. Limited
+            historical coverage; this read-only record does not describe current chain state or
+            token safety.
           </p>
         </header>
 
@@ -93,7 +155,11 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
             <dl>
               <Field label="Chain ID">{token.identity.chainId}</Field>
               <Field label="Token address">
-                <Address value={token.identity.address} />
+                <EvidenceValue
+                  value={token.identity.address}
+                  label="Token address"
+                  chainId={token.identity.chainId}
+                />
               </Field>
             </dl>
           </section>
@@ -101,25 +167,68 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
           <section className="xray-card" aria-labelledby="source-title">
             <h2 id="source-title">Source</h2>
             <dl>
-              <Field label="Protocol">{token.source.protocol}</Field>
-              <Field label="Generation">{token.source.generation}</Field>
+              <Field label="Protocol">{sourceProtocolLabel(token.source.protocol)}</Field>
+              <Field label="Generation">{sourceGenerationLabel(token.source.generation)}</Field>
               <Field label="Factory address">
-                <Address value={token.source.factoryAddress} />
+                <EvidenceValue
+                  value={token.source.factoryAddress}
+                  label="Factory address"
+                  chainId={token.identity.chainId}
+                />
               </Field>
             </dl>
           </section>
 
-          <section className="xray-card" aria-labelledby="launch-title">
+          <section className="xray-card xray-card-launch" aria-labelledby="launch-title">
             <h2 id="launch-title">Launch</h2>
             <dl>
               <Field label="Deployer">
-                <Address value={token.launch.deployerAddress} />
+                <EvidenceValue
+                  value={token.launch.deployerAddress}
+                  label="Deployer address"
+                  chainId={token.identity.chainId}
+                />
               </Field>
               <Field label="Curve">
-                <Address value={token.launch.curveAddress} />
+                <EvidenceValue
+                  value={token.launch.curveAddress}
+                  label="Curve address"
+                  chainId={token.identity.chainId}
+                />
               </Field>
               <Field label="Quote asset">
                 <QuoteAsset quoteAsset={token.launch.quoteAsset} />
+              </Field>
+            </dl>
+          </section>
+
+          <section className="xray-card xray-card-evidence" aria-labelledby="evidence-title">
+            <h2 id="evidence-title">Chain evidence</h2>
+            <dl>
+              <Field label="Block number">{token.evidence.blockNumber}</Field>
+              <Field label="Block hash" technical>
+                <EvidenceValue
+                  value={token.evidence.blockHash}
+                  label="Block hash"
+                  chainId={token.identity.chainId}
+                  kind="block"
+                />
+              </Field>
+              <Field label="Transaction hash" technical>
+                <EvidenceValue
+                  value={token.evidence.transactionHash}
+                  label="Transaction hash"
+                  chainId={token.identity.chainId}
+                  kind="tx"
+                />
+              </Field>
+              <Field label="Log index">{token.evidence.logIndex}</Field>
+              <Field label="Emitter">
+                <EvidenceValue
+                  value={token.evidence.emitterAddress}
+                  label="Emitter address"
+                  chainId={token.identity.chainId}
+                />
               </Field>
             </dl>
           </section>
@@ -138,28 +247,18 @@ function FoundToken({ token }: { token: TokenXRayDto }) {
                   canonicality.
                 </span>
               </Field>
-              <Field label="Finality policy">{token.verification.finalityPolicy}</Field>
-              <Field label="Adapter version">{token.verification.adapterVersion}</Field>
-              <Field label="ABI version">{token.verification.abiVersion}</Field>
-              <Field label="Derivation version">{token.verification.derivationVersion}</Field>
             </dl>
-          </section>
-
-          <section className="xray-card xray-card-evidence" aria-labelledby="evidence-title">
-            <h2 id="evidence-title">Chain evidence</h2>
-            <dl>
-              <Field label="Block number">{token.evidence.blockNumber}</Field>
-              <Field label="Block hash" technical>
-                <Address value={token.evidence.blockHash} />
-              </Field>
-              <Field label="Transaction hash" technical>
-                <Address value={token.evidence.transactionHash} />
-              </Field>
-              <Field label="Log index">{token.evidence.logIndex}</Field>
-              <Field label="Emitter">
-                <Address value={token.evidence.emitterAddress} />
-              </Field>
-            </dl>
+            <details className="xray-technical-details">
+              <summary>Technical verification details</summary>
+              <dl>
+                <Field label="Finality policy">{token.verification.finalityPolicy}</Field>
+                <Field label="Adapter version">{token.verification.adapterVersion}</Field>
+                <Field label="ABI version">{token.verification.abiVersion}</Field>
+                <Field label="Derivation version">{token.verification.derivationVersion}</Field>
+                <Field label="Protocol identifier">{token.source.protocol}</Field>
+                <Field label="Generation identifier">{token.source.generation}</Field>
+              </dl>
+            </details>
           </section>
         </div>
       </div>
