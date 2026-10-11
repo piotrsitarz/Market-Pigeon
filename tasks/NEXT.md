@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-10-10
+Updated: 2026-10-11
 
 ## Public Preview homepage
 
@@ -21,16 +21,35 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 ## Now
 
-1. The small Discovery/X-Ray product UX slice was selected and completed using
-   existing DTO facts only: scannable Discovery columns, a deterministic X-Ray
-   summary, an evidence trail and clearer detail sections. It adds no new data
-   capability and is not MP-007. Select the next P1 data capability separately
-   from the approved roadmap candidates.
-2. Keep MP-003B and MP-003C deferred unless separately designed and approved.
-3. Keep new staging data operator-invoked and finite, following
-   `docs/operations/STAGING.md`; the 25-token validation sample is sufficient.
+1. Finish Metadata / Source Design research: verify the deployed identity/read
+   surfaces, retain creator-declared onchain metadata provenance, bound untrusted
+   content, and preserve the no-automatic-server-fetch rule for arbitrary URLs.
+2. Decide whether to formally select candidate MP-007 — On-chain Launch Identity.
+   This documentation update does not select or implement it.
+3. Research MP-003B freshness/cost design in parallel. Compare bounded polling,
+   WebSocket/subscription/event-driven, and hybrid approaches, including
+   single-writer behavior, missed-event recovery, reorg reconciliation, archive
+   requirements, checkpoint recovery, hard provider/cost limits, and circuit
+   breakers. Increased launch scale makes freshness more important; live ingestion
+   remains unimplemented and separately gated. Do not select MP-003C.
+4. Keep other Robinhood Chain launchpads WATCH-only future SourceAdapter candidates;
+   start no additional launchpad adapter now.
+5. Keep Market Context as the likely capability following metadata/freshness work.
+   Later capabilities remain unnumbered and subject to separate review.
+
+Keep staging additions operator-invoked and finite under
+`docs/operations/STAGING.md`; the 25-token validation sample is sufficient.
+Research [fee lifecycle intelligence](MP-R-003-PONS-V2-FEE-LIFECYCLE.md) without
+changing MP-003A or selecting persistence/schema changes. The `$PIGEON` track is
+PREPARE — DO NOT DEPLOY until `ROADMAP.md` Track B's launch/security/eligibility
+and separate legal go/no-go gates are satisfied.
 
 ## Completed foundation
+
+The small Discovery/X-Ray product UX slice was selected and completed using
+existing DTO facts only: scannable Discovery columns, a deterministic X-Ray
+summary, an evidence trail, and clearer detail sections. It adds no new data
+capability and is not MP-007.
 
 MP-004 and MP-006 are complete and verified on hosted staging:
 
@@ -87,14 +106,15 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-Choose the next P1 slice from `ROADMAP.md`, based on evidence and product value.
-Candidates include factual creator/deployer history, lifecycle enrichment,
-richer X-Ray and Pons V1 compatibility. Metadata requires its dedicated security
-review. These are candidates, not implementation instructions.
+The 2026-10-11 recommended sequence is candidate MP-007 — On-chain Launch
+Identity -> MP-003B freshness/live-ingestion research and, if approved, minimal
+ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
+enrichment -> evidence-based ranking/signals -> cohort/outcome intelligence.
 
-MP-003B needs a separate approval when automatic freshness becomes necessary;
-MP-003C needs measured load and its coordination controls. A read projection
-likewise requires a measured query or consumer requirement.
+These are recommendations, not implementation instructions. Pons V1 remains
+valuable later historical/creator context, not necessarily the next slice.
+MP-003B still requires its ADR-004 gates; MP-003C is not selected. A read
+projection requires a measured query or consumer requirement.
 
 ## Do not do yet
 

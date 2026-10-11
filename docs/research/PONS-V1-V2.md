@@ -1,7 +1,7 @@
 # Pons V1 and V2 — Market Pigeon Research
 
 - Status: Working protocol research
-- Last reviewed: 2026-09-19
+- Last reviewed: 2026-10-11 (earlier deployment proof dates retained below)
 - Network: Robinhood Chain, chain ID `4663`
 
 ## Purpose
@@ -25,6 +25,23 @@ Pons source adapters without making Pons the core domain model of Market Pigeon.
 All deployment addresses and ABI fragments must be rechecked against the live
 chain before runtime use.
 
+## Source-of-truth hierarchy
+
+For runtime facts, apply this precedence:
+
+```text
+deployed bytecode
+-> onchain calls / state / events
+-> verified explorer source
+-> official protocol documentation
+-> repository candidate source
+```
+
+Preserve chain, deployment, block/hash, verification date, ABI, and adapter
+provenance. Neither explorer verification nor an assessment substitutes for
+the configured deployment's runtime evidence. Resolve proxy implementation
+identity at the same block when applicable and fail closed on required mismatches.
+
 ## Known V2 source and documentation drift
 
 As reviewed on 2026-09-19, the current Pons repository and public V2
@@ -40,6 +57,11 @@ window duration.
 
 This proves drift between documentation and repository `main`. It does not by
 itself prove that the deployed factory or curves contain the same defect.
+
+The independent Hackerbane assessment provides further source/build-drift
+evidence; see its review context, HACK-29, and limitations in
+[`PONS-V2-SECURITY.md`](PONS-V2-SECURITY.md). It is not one of Pons's three
+official audit engagements. Runtime facts still require deployment evidence.
 
 The incomplete anti-snipe surface was introduced into the factory in commit
 [`7ef2a3d`](https://github.com/ponsdotdev/pons-labs/commit/7ef2a3d60fdb96772e9a13e5d39cc6008c32c586)
@@ -132,6 +154,92 @@ Market Pigeon must preserve the quote asset, fee-policy snapshot, creator tax,
 and relevant configuration provenance per launch. Current values must come
 from verified deployment reads rather than copied documentation.
 
+### Fee lifecycle and settlement
+
+Research model reviewed 2026-10-11, informed by the official
+[V2 fee/escrow documentation](https://docs.ponsfamily.com/v2) and
+[open issue #18](https://github.com/ponsdotdev/pons-labs/issues/18):
+
+```text
+collected -> pending -> converted -> swept / distributed -> credited / claimable
+```
+
+This is a conceptual flow, not a guarantee that every fee follows every step.
+Already-quote-denominated fees need no memecoin conversion; conversion,
+distribution, and credit may happen within one transaction. Claim/withdrawal
+remains distinct from credit.
+
+| Quantity                                  | Evidence / interpretation to preserve                                                                                                     |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Fee amount charged at trade time          | Actual collected asset/amount and trade evidence; distinguish base fee, creator tax, and any documented opening-tax component.            |
+| Pending fee inventory                     | Unswept per-asset fee balance; not an escrow credit.                                                                                      |
+| Pending creator tax                       | Separate tax bucket and policy, not the whole fee inventory or realized creator payment.                                                  |
+| Memecoin inventory waiting for conversion | Launch-token amount still held; collection-time quote valuation is only an estimate.                                                      |
+| Converted quote amount                    | Quote actually received for evidenced converted inventory, with price/time and residual backlog.                                          |
+| Swept / distributed amount                | Actual allocation among creator, protocol, and other policy legs; a sweep may leave inventory unconverted.                                |
+| Creator credited / claimable revenue      | Evidenced escrow credits and current remaining claimable balance, by recipient/asset; credits and withdrawals must not be double-counted. |
+
+Collection-value estimates must not be presented as realized creator revenue.
+Keep native ETH and ERC-20 quotes distinct; never create an ERC-20 identity for
+the verified zero-address native sentinel. Fee lifecycle research must verify
+the curve, hook, conversion, escrow, and recipient relationships before choosing
+runtime fragments. Future reconstruction belongs to the research-only
+[`MP-R-003`](../../tasks/MP-R-003-PONS-V2-FEE-LIFECYCLE.md), not an MP-003A extension.
+
+### Issue #18 — dated VERDEX observations
+
+As reviewed 2026-10-11, [pons-labs#18](https://github.com/ponsdotdev/pons-labs/issues/18)
+is open (opened 2026-09-29). The creator reports different post-graduation sweep
+timing and a gap between collection-value estimates and creator credits. Its
+causal/loss claims are the reporter's interpretation, not a maintainer finding.
+
+Issue identifiers, retained as attributed reproduction coordinates:
+
+- chain ID: `4663`;
+- VERDEX token: `0x96f455a90a80dcf0c2df6703ea4ba3bedf286e43`;
+- pool ID: `0xfd3020c84a9ab445186b3c7f4b30afdf7cb6d0ab2c720972511f8607d6e646d3`;
+- hook: `0xE5e702641Ea86F4ae6cC3cDaeD2B886f976Be044`;
+- escrow: `0xd3AFEB2a57f70eF218Aa82451c51B2fb0416Ac9e`;
+- reported operator: `0xa1018c1D9655292A2dE0F7dEa9a0F848EaA8cA83`;
+- quote asset: native ETH.
+
+The issue's original 2026-09-28/29 observation and the subsequently supplied
+read-only 2026-10-09 -> 2026-10-10 research sample are separate windows. The latest
+reviewed sample, supplied with the 2026-10-11 documentation request, records:
+
+| Observation               | Value                             |
+| ------------------------- | --------------------------------- |
+| `PoolFeesSwept` events    | 13                                |
+| Consecutive intervals     | 12                                |
+| Average interval          | 102.3 minutes                     |
+| Interval range            | 57m39s–188m02s                    |
+| Intervals over 90 minutes | Five                              |
+| Pending VERDEX            | 764,980.444331399355065732 VERDEX |
+| Pending native quote      | 0.015738450479633880 ETH          |
+| `feeSweepOperator`        | Unchanged in the reviewed sample  |
+
+These are dated reproducible observations associated with an open issue, not
+current balances, a guaranteed cadence, or proof that Pons confirmed a cause.
+The supplied pending amounts do not specify the split between `pendingFees`
+and `pendingCreatorTax`; do not label the total as creator-claimable revenue.
+
+Evidence limitation: the October sample's exact timestamp boundaries, block
+range/hashes, event export, and state-read block were not included in the request
+or found in this repository. This update transcribes the reviewed summary; it
+does not claim a fresh RPC reproduction or invent missing anchors. Before using
+it as runtime/product evidence, retain those original coordinates, verified ABI
+and emitter identity, raw integer balances/decimals, operator reads at both
+boundaries, provider alias, and derivation method.
+
+Reproduction must use a finite confirmed range: filter the verified hook's
+`PoolFeesSwept` logs to this pool, validate complete immutable provenance, order
+by block/log, derive 12 adjacent intervals from block timestamps, and read the
+pending buckets and operator at pinned blocks. Compare earlier and later
+windows separately. Do not extrapolate the sample to all launches or infer an
+operator-change absence beyond the sampled evidence. Watch maintainer response,
+cadence/operator changes, contract/docs changes, remediation, and closure in
+[`ECOSYSTEM-WATCH.md`](ECOSYSTEM-WATCH.md).
+
 ## Shared identity rule
 
 The canonical token identity is:
@@ -187,6 +295,38 @@ Market Pigeon must never merge V1 and V2 tokens solely because they share a
 name, symbol, logo, creator claim, or social account.
 
 ## Pons V2
+
+### Creator-declared onchain metadata
+
+Reviewed 2026-10-11: the official [V2 documentation](https://docs.ponsfamily.com/v2)
+describes name, symbol, logo, description, and five social fields: twitter,
+telegram, discord, website, and farcaster. These are **creator-declared onchain
+metadata**, separate from canonical `(chainId, tokenAddress)` identity.
+
+| Read surface              | Documented / candidate-source meaning                                    | Runtime status                                               |
+| ------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| `name()`, `symbol()`      | ERC-20 display name and ticker.                                          | Requires deployed-token verification before this capability. |
+| `getTokenInfo()`          | Documentation groups deployer, logo, description, and social metadata.   | Not approved for runtime by this research.                   |
+| `socials()`               | Candidate source returns twitter, telegram, discord, website, farcaster. | Not approved for runtime by this research.                   |
+| `logo()`, `description()` | Candidate source's public string getters.                                | Not approved for runtime by this research.                   |
+
+The individual getters and social ordering are visible in
+[candidate `PonsV2LauncherToken.sol`](https://github.com/ponsdotdev/pons-labs/blob/main/contractsV2/src/v2/PonsV2LauncherToken.sol),
+reviewed 2026-10-11. Documentation/repository evidence identifies surfaces to
+investigate, not deployment-supported ABI fragments. Verify exact signatures,
+return shapes, bytecode identity, anchored calls, and factory/token relationships
+against the configured deployed contracts before implementation. The existing
+MP-002A proof did not approve these metadata reads.
+
+Declaring a website or social account onchain does not mean Market Pigeon has
+verified ownership/control of the external resource. Neither a matching logo nor
+a copied social link proves identity. Keep attribution, read block, verification
+status, and malformed/unavailable results explicit.
+
+For the first metadata capability, arbitrary website, social, and logo URLs must
+not automatically be fetched server-side. Read values as bounded untrusted data,
+render strings as plain text, and apply ADR-003. Any future fetching/media policy
+requires its own security review; a URL declaration is not fetch authorization.
 
 ### Lifecycle
 
@@ -280,8 +420,10 @@ match.
 
 ### MP-002B
 
-Add V1 as a separate adapter after MP-002A. V1 should not block the initial
-connectivity proof.
+Keep V1 as a separate later historical/creator-context adapter candidate. It did
+not block the completed connectivity proof and is not necessarily the immediate
+next implementation. The 2026-10-11 recommended metadata/freshness-first sequence
+is in `PRODUCT.md`, `ROADMAP.md`, and `tasks/NEXT.md`.
 
 V1 is recommended for historical completeness and deployer reputation, but its
 priority should be confirmed using:
