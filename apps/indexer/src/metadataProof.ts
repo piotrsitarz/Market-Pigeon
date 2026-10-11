@@ -237,7 +237,6 @@ async function snapshot(
           toHex(blockNumber),
         ]);
         const decoded = decodeMetadata(getter, raw);
-        result.getters.push({ getter, status: "observed_live_candidate_shape", decoded });
         if (
           getter in relationships &&
           (typeof decoded.value !== "string" ||
@@ -245,10 +244,19 @@ async function snapshot(
             decoded.value === zeroAddress)
         )
           throw new MetadataFailure("TOKEN_RELATIONSHIP_MISMATCH");
+        if (getter === "getTokenInfo") {
+          const info = decoded.value as readonly unknown[];
+          if (
+            typeof info[0] !== "string" ||
+            info[0].toLowerCase() !== relationships.deployer!.toLowerCase()
+          )
+            throw new MetadataFailure("TOKEN_RELATIONSHIP_MISMATCH");
+        }
+        result.getters.push({ getter, status: "observed_live_candidate_shape", decoded });
       } catch (error) {
         const code = metadataFailureCode(error);
-        if (code === "TOKEN_RELATIONSHIP_MISMATCH" || terminalCodes.has(code)) throw error;
         result.getters.push({ getter, status: "failed_or_unavailable", code });
+        if (code === "TOKEN_RELATIONSHIP_MISMATCH" || terminalCodes.has(code)) throw error;
       }
     }
     const values = Object.fromEntries(
@@ -258,11 +266,6 @@ async function snapshot(
     );
     const info = values.getTokenInfo as readonly unknown[] | undefined;
     if (info) {
-      if (
-        typeof info[0] !== "string" ||
-        info[0].toLowerCase() !== relationships.deployer!.toLowerCase()
-      )
-        throw new MetadataFailure("TOKEN_RELATIONSHIP_MISMATCH");
       for (const [getter, value] of [
         ["logo", info[1]],
         ["description", info[2]],

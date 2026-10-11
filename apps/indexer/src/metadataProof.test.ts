@@ -281,6 +281,21 @@ describe("bounded read-only metadata proof", () => {
       "description:equal",
       "socials:equal",
     ]);
+    for (const sample of report.samples) {
+      for (const snapshot of sample.snapshots) {
+        expect(snapshot.getters.map((item) => item.getter)).toEqual(
+          Object.keys(metadataCandidates),
+        );
+        expect(new Set(snapshot.getters.map((item) => item.getter)).size).toBe(
+          snapshot.getters.length,
+        );
+        expect(
+          snapshot.getters.every(
+            (item) => item.status === "observed_live_candidate_shape" && item.decoded && !item.code,
+          ),
+        ).toBe(true);
+      }
+    }
     expect(report.liveRecommendation).toBe("NO-GO");
     expect(report.samples.every((sample) => sample.immutability === "inconclusive")).toBe(true);
     expect(ponsV2AbiFragmentPayload).toBe(originalAbiIdentity);
@@ -316,6 +331,30 @@ describe("bounded read-only metadata proof", () => {
       expect(report.samples[0].sourceStatus).toBe(
         "canonical_launch_reverified_metadata_independent",
       );
+      expect(report.executionStatus).toBe("succeeded");
+      expect(report.sourceOrCanonicalityFailures).toBe(0);
+      expect(report.completeCandidateInterfaceObservations).toBe(0);
+      expect(report.metadataFailures).toBe(6);
+      for (const [index, sample] of report.samples.entries()) {
+        expect(sample.token).toBe(fixtures[index].token);
+        for (const observation of sample.snapshots) {
+          expect(observation.canonicality).toBe("header_verified_before_and_after");
+          expect(observation.getters.map((item) => item.getter)).toEqual(
+            Object.keys(metadataCandidates),
+          );
+          expect(new Set(observation.getters.map((item) => item.getter)).size).toBe(
+            observation.getters.length,
+          );
+          const failed = observation.getters.filter((item) => item.getter === "getTokenInfo");
+          expect(failed).toHaveLength(1);
+          expect(failed[0]).toEqual({
+            getter: "getTokenInfo",
+            status: "failed_or_unavailable",
+            code: code ? "GETTER_REVERTED" : "GETTER_ZERO_DATA",
+          });
+          expect(observation.getters.filter((item) => item.decoded)).toHaveLength(8);
+        }
+      }
       expect(formatMetadataReport(report)).not.toContain("private-revert");
     },
   );
@@ -421,24 +460,108 @@ describe("bounded read-only metadata proof", () => {
     expect(report.samples[0].snapshots[0].consistency).toContain("logo:mismatch");
     expect(report.completeCandidateInterfaceObservations).toBe(0);
   });
-  it("blocks metadata observations on token relationship mismatch without changing launch facts", async () => {
-    const report = await runMetadataProof(
-      createMetadataRpc(
-        "https://rpc.invalid",
-        transport((request) => {
-          if (request.method !== "eth_call") return;
-          const call = request.params[0] as { to: string; data: Hex };
-          if (
-            fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase()) &&
-            decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === "launchFactory"
-          )
-            return encoded("launchFactory", fixtures[0].token);
-        }),
-      ),
-    );
-    expect(report.samples[0].snapshots[0].canonicality).toBe("TOKEN_RELATIONSHIP_MISMATCH");
-    expect(report.successfullyProcessed).toBe(0);
-    expect(report.samples[0].sourceStatus).toBe("canonical_launch_reverified_metadata_independent");
+  it.each(
+    (["deployer", "launchFactory", "curve", "getTokenInfo"] as const).flatMap((getter) =>
+      [zeroAddress, fixtures[0].token].map((invalidAddress) => [getter, invalidAddress] as const),
+    ),
+  )(
+    "records only a failure and aborts on mismatched %s returning %s",
+    async (getter, invalidAddress) => {
+      const report = await runMetadataProof(
+        createMetadataRpc(
+          "https://rpc.invalid",
+          transport((request) => {
+            if (request.method !== "eth_call") return;
+            const call = request.params[0] as { to: string; data: Hex };
+            if (
+              fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase()) &&
+              decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === getter
+            )
+              return encoded(
+                getter,
+                getter === "getTokenInfo"
+                  ? [
+                      invalidAddress,
+                      "ipfs://untrusted",
+                      "",
+                      {
+                        twitter: "t",
+                        telegram: "g",
+                        discord: "d",
+                        website: "https://127.0.0.1/",
+                        farcaster: "f",
+                      },
+                    ]
+                  : invalidAddress,
+              );
+          }),
+        ),
+      );
+      expect(report.samples[0].snapshots[0].canonicality).toBe("TOKEN_RELATIONSHIP_MISMATCH");
+      expect(report.successfullyProcessed).toBe(0);
+      expect(report.completeCandidateInterfaceObservations).toBe(0);
+      expect(report.executionStatus).toBe("failed");
+      expect(report.executionCode).toBe("TOKEN_RELATIONSHIP_MISMATCH");
+      expect(report.interfaceEvidenceStatus).toBe("incomplete_required_observations");
+      expect(report.liveRecommendation).toBe("NO-GO");
+      expect(report.sourceOrCanonicalityFailures).toBe(3);
+      expect(report.metadataFailures).toBe(6);
+      for (const [index, sample] of report.samples.entries()) {
+        expect(sample.code).toBe("TOKEN_RELATIONSHIP_MISMATCH");
+        expect(sample.sourceStatus).toBe("canonical_launch_reverified_metadata_independent");
+        expect(sample.token).toBe(fixtures[index].token);
+        expect(sample.curve).toBe(fixtures[index].curve);
+        expect(sample.deployer).toBe(fixtures[index].deployer);
+        for (const snapshot of sample.snapshots) {
+          expect(snapshot.canonicality).toBe("TOKEN_RELATIONSHIP_MISMATCH");
+          expect(snapshot.getters.map((item) => item.getter)).toEqual(
+            Object.keys(metadataCandidates).slice(
+              0,
+              Object.keys(metadataCandidates).indexOf(getter) + 1,
+            ),
+          );
+          expect(new Set(snapshot.getters.map((item) => item.getter)).size).toBe(
+            snapshot.getters.length,
+          );
+          const mismatched = snapshot.getters.filter((item) => item.getter === getter);
+          expect(mismatched).toEqual([
+            { getter, status: "failed_or_unavailable", code: "TOKEN_RELATIONSHIP_MISMATCH" },
+          ]);
+          expect(snapshot.getters.filter((item) => item.decoded)).toHaveLength(
+            snapshot.getters.length - 1,
+          );
+        }
+      }
+    },
+  );
+  it("records one failed getter before retaining a terminal partial snapshot", async () => {
+    const fetchFn = transport((request) => {
+      if (request.method !== "eth_call") return;
+      const call = request.params[0] as { to: string; data: Hex };
+      if (
+        fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase()) &&
+        decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === "symbol"
+      )
+        return new Response("x".repeat(metadataLimits.maxResponseBytes + 1));
+    });
+    const report = await runMetadataProof(createMetadataRpc("https://rpc.invalid", fetchFn));
+    expect(report.executionStatus).toBe("failed");
+    expect(report.executionCode).toBe("RPC_RESPONSE_TOO_LARGE");
+    expect(report.samples).toHaveLength(1);
+    expect(report.samples[0].snapshots).toHaveLength(1);
+    const snapshot = report.samples[0].snapshots[0];
+    expect(snapshot.canonicality).toBe("RPC_RESPONSE_TOO_LARGE");
+    expect(snapshot.getters.map((item) => item.getter)).toEqual(["name", "symbol"]);
+    expect(snapshot.getters[0]).toMatchObject({
+      getter: "name",
+      status: "observed_live_candidate_shape",
+    });
+    expect(snapshot.getters[1]).toEqual({
+      getter: "symbol",
+      status: "failed_or_unavailable",
+      code: "RPC_RESPONSE_TOO_LARGE",
+    });
+    expect(report.metadataFailures).toBe(1);
   });
   it("reports unavailable historical state separately from ABI failures, never substitutes latest", async () => {
     const fetchFn = transport((request) =>
