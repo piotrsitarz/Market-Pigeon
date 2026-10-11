@@ -1,7 +1,7 @@
 # Market Pigeon — Roadmap
 
 Status: APPROVED FOR FIRST PRODUCT SLICE
-Updated: 2026-10-03
+Updated: 2026-10-11
 
 Two tracks run in parallel but at different speeds.
 
@@ -141,8 +141,8 @@ Existing normalized persistence remains sufficient; the measurements did not
 justify a new index, projection or cache. No continuous ingestion was introduced.
 See `tasks/MP-006.md` for the closure evidence.
 
-The next P1 product slice remains a deliberate planning decision among approved
-roadmap candidates. No next major feature is selected by this closure.
+The closure did not select a next major feature. The 2026-10-11 research update
+recommends the sequence below; formal capability selection remains separate.
 
 ### MP-002B — Pons V1 historical adapter
 
@@ -151,13 +151,42 @@ for origin and deployer history; it was not required for the completed Discovery
 
 ### Later P1 slices
 
-Candidates for a separately selected next P1 slice include:
+Recommended sequence, with no new implementation capability selected here:
 
-- lifecycle projection from persisted verified facts;
-- creator/deployer history;
-- safely bounded metadata only after a dedicated security review;
-- richer X-Ray enrichment;
-- MP-003B continuous ingestion when product usage justifies automatic freshness.
+```text
+candidate MP-007 — On-chain Launch Identity
+-> MP-003B freshness/live-ingestion research and, if approved, minimal ingestion
+-> Market Context
+-> Creator / Deployer Intelligence
+-> Lifecycle enrichment
+-> evidence-based ranking/signals
+-> cohort/outcome intelligence
+```
+
+Finish Metadata / Source Design research, including deployed metadata interfaces,
+creator-declared provenance, bounded rendering, and the no-automatic-server-fetch
+rule, before deciding whether to formally select MP-007. Market Context and later
+capabilities remain unnumbered. Pons V1 is valuable for later historical and
+creator context; it is not necessarily the immediate next implementation.
+
+### MP-003B research priority — freshness
+
+The launch scale in the 2026-10-11 reviewed source research increases the
+importance of freshness. Research proceeds in parallel with metadata design;
+MP-003B remains unimplemented and separately gated, and staging remains manual.
+
+Compare bounded polling, WebSocket/subscription/event-driven ingestion, and
+hybrid approaches against freshness, completeness, request volume, and cost.
+Each comparison must cover single-writer behavior across live/backfill,
+missed-event recovery, reorg reconciliation, archive requirements, checkpoint
+recovery, hard provider/cost limits, and circuit breakers. No transport is
+selected by this update.
+
+Minimal live ingestion, if separately approved, still requires ADR-004's isolated
+live cursor, deployment-wide writer, persistent daily cap/alerts and hard stop,
+bounded runtime/retry/response limits, and reviewed atomic bounded reorg behavior.
+MP-003C is not selected. Research-only fee intelligence is tracked in
+[`MP-R-003`](tasks/MP-R-003-PONS-V2-FEE-LIFECYCLE.md); it does not change MP-003A.
 
 Not in P1:
 
@@ -172,6 +201,11 @@ Not in P1:
 
 Add source adapter(s) based on ecosystem importance. Candidates are not
 precommitted. Select them using `tasks/MP-R-001-ROBINHOOD-SOURCE-DISCOVERY.md`.
+
+As of 2026-10-11, additional Robinhood Chain launchpads are WATCH-only future
+SourceAdapter candidates. Do not start another launchpad adapter now. Stock Token
+APIs/Data Streams and Pons Solana/Pump.fun work are watch opportunities, not
+implementation commitments; see [`ECOSYSTEM-WATCH.md`](docs/research/ECOSYSTEM-WATCH.md).
 
 Possible categories:
 
@@ -188,7 +222,12 @@ Later X-Ray enrichment may include:
 - known protocol wallets/contracts;
 - fee/value-flow visualization;
 - mutable vs immutable creator controls;
+- Protocol / admin authority, with attributed control facts and conditions;
 - effective holder concentration.
+
+Authority facts must not be converted into SAFE / UNSAFE verdicts. Future fee
+metrics must separate collection, pending inventory, conversion, distribution,
+and creator credit/claimability as specified in `PRODUCT.md`.
 
 MP-004's first evidence-first token page is intentionally much smaller than
 this richer future X-Ray layer.
@@ -217,9 +256,23 @@ launches without treating graph proximity as proof of ownership or wrongdoing.
 
 # Track B — `$PIGEON` Launch
 
+Status: PREPARE — DO NOT DEPLOY (reviewed 2026-10-11)
+
+The reviewed Pons Beta Terms research raises creator-eligibility concerns. The
+current public [Terms of Use](https://ponsfamily.com/terms), effective 2026-07-16,
+section 03 restricts all EU member states, which includes Poland. The linked page
+is titled Terms of Use, not Beta Terms; current applicability to a creator and
+launch route must be clarified separately.
+
+Deployment remains gated until public launch status is clear, audit/remediation
+status is reviewed, creator eligibility / Terms are clear, and a separate legal
+go/no-go exists. Onchain access alone does not satisfy these gates. This does not
+establish that the read-only Market Pigeon analytics product is prohibited in
+Poland. The product must remain useful without a token.
+
 ## L0 — Observe and prepare
 
-Status: NOW, LOW INTENSITY
+Status: PREPARE — DO NOT DEPLOY; LOW INTENSITY
 
 - monitor Pons V2 launch gate and audit changes;
 - monitor launch mechanics and economics;
@@ -258,7 +311,10 @@ Decide only after learning from Product Track and ecosystem usage.
 
 ## L4 — Launch
 
+Blocked by the Track B go/no-go gates; preparation is not deployment authorization.
+
 - final Pons access check;
+- public launch status, creator eligibility / Terms, and separate legal go/no-go;
 - current audit/security review;
 - current economics/config;
 - creator tax/buyback decision;

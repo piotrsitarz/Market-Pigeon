@@ -1,7 +1,7 @@
 # Market Pigeon — Product
 
 Status: ACTIVE
-Updated: 2026-10-03
+Updated: 2026-10-11
 Primary network: Robinhood Chain
 Current delivery stage: MP-002A, MP-003A, MP-004 and MP-006 complete; Pigeon OS shell and persisted Discovery -> X-Ray validated on hosted staging; live indexing remains deferred
 
@@ -18,9 +18,10 @@ trader, or protocol:
 3. Is the observed activity credible, suspicious, or materially changing?
 
 Market Pigeon is not a Pons-only screener. Pons V2 is the first technical source
-adapter, Pons V1 is the next compatibility adapter, and later sources may
-include DEX protocols, other launchpads, and generic ERC-20 discovery across
-Robinhood Chain.
+adapter. Pons V1 is a valuable later source for historical and creator context,
+with timing subject to product value and research. Future sources may include
+DEX protocols, other launchpads, and generic ERC-20 discovery across Robinhood
+Chain; no additional launchpad adapter is selected now.
 
 ## Problem
 
@@ -57,6 +58,13 @@ Market Pigeon is:
 Market Pigeon does not promise to predict the next 100x or 200x token. Its goal
 is to detect and explain changes in adoption, risk, market structure, and
 protocol quality earlier and more transparently than price-only tools.
+
+Price, volume, FDV, liquidity, metadata, and trading links are important product
+context, but none individually constitutes Market Pigeon's moat. The intended
+differentiation combines canonical identity/provenance, protocol/admin authority,
+creator/deployer history, lifecycle, market activity, transparent derived signals,
+and historical/cohort outcomes. This is future intelligence direction, not a
+claim that these capabilities are implemented.
 
 ## Target users
 
@@ -98,6 +106,41 @@ Market Pigeon should preserve where every important fact came from, including:
 - ABI provenance and verification status;
 - derivation method for calculated metrics;
 - source and timestamp for off-chain catalysts.
+
+For runtime facts, the evidence hierarchy is:
+
+```text
+deployed bytecode
+-> onchain calls / state / events
+-> verified explorer source
+-> official protocol documentation
+-> repository candidate source
+```
+
+Lower tiers cannot override conflicting deployment evidence. Independent
+assessments add attributed evidence, not runtime verification; see the dated
+[Pons V2 security research](docs/research/PONS-V2-SECURITY.md).
+
+### Trust / provenance classification
+
+Future UI, ranking, and scoring must preserve these six classes, including when
+several classes contribute to the same surface:
+
+| Class                             | Meaning / presentation boundary                                                                                                              |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Canonical onchain fact            | Validated chain evidence with block/finality and immutable provenance; inclusion does not prove an underlying claim true.                    |
+| Protocol/source fact              | Attributed protocol mechanics, policy, deployment relationships, or authority; distinguish documented intent from verified runtime behavior. |
+| Creator-declared onchain metadata | Creator-supplied name, symbol, logo, description, or links recorded onchain; declaration does not verify external ownership/control.         |
+| External/offchain data            | Attributed API, website, market feed, or other offchain observation with source, timestamp, and limitations.                                 |
+| Market Pigeon derived signal      | Reproducible calculation or inference with inputs, method/version, uncertainty, and coverage.                                                |
+| Community/user claim              | Attributed statement or opinion, with evidence and correction/dispute history where applicable.                                              |
+
+A canonical fact that a creator declared a URL must retain the metadata's
+creator-declared status. A website or social account declared onchain is not
+ownership/control verification by Market Pigeon. Unknown/unavailable data is
+explicit in every class. The first metadata capability must not automatically
+fetch arbitrary website, social, or logo URLs server-side; documented read
+surfaces still require deployed-contract verification before implementation.
 
 ### Protocol authority does not imply application trust
 
@@ -208,8 +251,9 @@ A clear directory of discovered tokens and launches with:
 - safe, clearly marked token metadata;
 - links to supporting transactions and explorer evidence.
 
-The directory begins with Pons V2, expands to Pons V1, and later becomes
-chain-wide through additional source adapters and generic discovery.
+The directory begins with Pons V2. Later historical Pons V1 coverage, additional
+source adapters, and generic discovery may extend it across the chain when
+separately prioritized and reviewed.
 
 ### 2. Pigeon Passport
 
@@ -248,8 +292,31 @@ It may trace:
 - locked or vested tokens;
 - holder concentration and suspicious transfer patterns.
 
+`Protocol / admin authority` is a future Rich X-Ray category: explain who can
+change fee routing, launch access, operators, recovery paths, and other controls,
+with conditions, delays, deployment evidence, and observation dates. Individual
+authority/control facts must not become SAFE / UNSAFE verdicts or an unexplained
+safety score. This category is not implemented.
+
 Buybacks, burns, locks, and vesting are distinct events and must never be
 collapsed into one generic deflation signal.
+
+Future economics metrics must distinguish:
+
+- accrued / collected: fees charged at trade time, in their actual asset;
+- pending: unswept fee inventory and creator tax, including memecoin inventory
+  waiting for conversion;
+- converted: quote amount actually obtained, with conversion evidence;
+- swept / distributed: amounts moved and allocated under the applicable policy;
+- realized / credited / claimable: evidenced creator credits and remaining
+  claimable balances; withdrawals are a separate event and must not be counted twice.
+
+Never flatten these stages into one generic `Creator revenue` metric.
+Collection-value estimates are not realized creator revenue. Show asset, units,
+valuation method/time, phase, and evidence; a conversion, sweep, credit, and claim
+can be different amounts or occur at different times. See
+[fee lifecycle research](docs/research/PONS-V1-V2.md#fee-lifecycle-and-settlement)
+and the research-only [MP-R-003 task](tasks/MP-R-003-PONS-V2-FEE-LIFECYCLE.md).
 
 ### 4. Verified Community Reputation
 
@@ -281,14 +348,14 @@ It analyzes three connected levels:
 
 Potential signal groups include:
 
-| Signal group      | Examples                                                           |
-| ----------------- | ------------------------------------------------------------------ |
-| Adoption          | new and returning buyers, launch growth, user retention            |
-| Ecosystem quality | graduation rate, time to graduation, token survival                |
-| Economics         | realized fees, creator revenue, buybacks, treasury flows           |
-| Market structure  | organic volume, liquidity depth, slippage, concentration           |
-| Actors            | deployer history, creator history, wallet clusters, proven traders |
-| Catalysts         | releases, partnerships, CEX listings, social events                |
+| Signal group      | Examples                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| Adoption          | new and returning buyers, launch growth, user retention                                            |
+| Ecosystem quality | graduation rate, time to graduation, token survival                                                |
+| Economics         | collected/pending fees, conversion, distribution, creator credits/claims, buybacks, treasury flows |
+| Market structure  | organic volume, liquidity depth, slippage, concentration                                           |
+| Actors            | deployer history, creator history, wallet clusters, proven traders                                 |
+| Catalysts         | releases, partnerships, CEX listings, social events                                                |
 
 Pigeon Radar should look for confirmation across independent signal groups. A
 single increase in volume, wallet count, launch count, or social engagement is
@@ -357,7 +424,9 @@ The current pages read persisted data without live RPC and do not claim current
 or full-chain coverage. Metadata, market data, creator history, Trust Graph and
 Smart Money remain separately reviewed future capabilities.
 
-### MVP v0.2 — Pons V1 compatibility
+### Later compatibility candidate — Pons V1
+
+Valuable historical/creator context; not necessarily the immediate next slice:
 
 - discover and backfill historical Pons V1 launches;
 - normalize V1 and V2 into the same product concepts;
@@ -384,16 +453,30 @@ decision; Market Pigeon's MVP must provide value without it.
 
 Market Pigeon expands through independent, versioned source adapters.
 
-Planned order:
+The Pons V2 connectivity, canonical persistence, and first persisted
+Discovery/X-Ray slices are delivered. Recommended next capability sequence,
+subject to separate selection and review:
 
-1. Pons V2 connectivity and source verification;
-2. durable Pons V2 canonical persistence;
-3. first evidence-first Pons V2 product read slice;
-4. Pons V1 compatibility and historical coverage;
-5. normalized launch lifecycle and additional reviewed enrichments;
-6. relevant Robinhood Chain DEX and launchpad adapters;
-7. generic ERC-20 and pool discovery;
-8. derived token, actor, and protocol intelligence.
+```text
+candidate MP-007 — On-chain Launch Identity
+-> MP-003B freshness/live-ingestion research and, if approved, minimal ingestion
+-> Market Context
+-> Creator / Deployer Intelligence
+-> Lifecycle enrichment
+-> evidence-based ranking/signals
+-> cohort/outcome intelligence
+```
+
+Metadata / Source Design research must finish before deciding whether to formally
+select MP-007. MP-003B research can run in parallel: the launch scale described in
+the 2026-10-11 research review increases the importance of freshness, but live
+ingestion remains unimplemented and separately gated by ADR-004. MP-003C is not
+selected. Market Context and later capabilities are not prematurely task-numbered.
+
+Pons V1 remains a later historical/creator source. Other Robinhood Chain
+launchpads remain WATCH / future SourceAdapter candidates; start no additional
+launchpad adapter now. DEX, registry, and generic discovery expansion must be
+justified by product value rather than a fixed adapter queue.
 
 A discovered contract is not automatically a verified protocol integration.
 New sources require documented factory addresses, deployment provenance,
@@ -501,14 +584,9 @@ Market Pigeon provides data, evidence, analytics, and research tooling. It does
 not guarantee token legitimacy, future performance, liquidity, or the absence
 of malicious behavior.
 
-The product must clearly distinguish:
-
-- verified on-chain fact;
-- derived metric;
-- heuristic risk signal;
-- community-provided claim;
-- off-chain catalyst;
-- unknown or unavailable data.
+The product must preserve the six trust/provenance classes above. Derived
+metrics and heuristic signals retain their methodology; off-chain catalysts
+retain attribution; unknown or unavailable data must remain explicit.
 
 Trust is earned through traceable evidence, not through a logo, symbol, social
 profile, or marketing claim.
