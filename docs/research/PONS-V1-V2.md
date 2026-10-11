@@ -328,6 +328,55 @@ not automatically be fetched server-side. Read values as bounded untrusted data,
 render strings as plain text, and apply ADR-003. Any future fetching/media policy
 requires its own security review; a URL declaration is not fetch authorization.
 
+MP-007A live evidence on 2026-10-11: three reviewed Pons V2 tokens successfully
+exposed all six metadata getters above and `deployer()`, `launchFactory()` and
+`curve()` at their launch blocks and at confirmed block `85768689`. Combined
+and individual getters agreed. The exact `getTokenInfo()` shape is four return
+values `(address, string, string, (string, string, string, string, string))`;
+candidate social order is twitter, telegram, discord, website, farcaster. `socials()`
+returns five top-level strings. This supersedes the table's research-only status
+for these sampled observations, without approving production adapter fragments.
+The three always-empty social positions do not independently confirm their
+semantic labels/order; exact source assurance remains partial.
+
+All three 3,248-byte token runtimes were stable across the two observations.
+A separate bounded 13-read code-only review confirmed identical differing regions
+in every pair: inclusive zero-based bytes **391–410, 541–560** (deployer) and
+**1106–1125** (curve), 60 changed bytes per pair. These are data inside PUSH32
+words matching independently verified launch relationships. Their Solidity
+immutable/compiler mapping remains unproven. A possible 51-byte CBOR trailer
+plus its two-byte length suffix at **3195–3247** is identical and remains included
+in hashes/comparisons; it is not parsed or assumed unreachable. See the separate
+[runtime evidence](evidence/MP-007A-runtime-review-2026-10-11.json).
+
+Masking is justified only as a derived similarity diagnostic, requiring matching
+relationship fields and offsets in both runtimes. Original full hashes remain
+the evidence identities; equal masked hashes or lengths cannot establish source
+or executable equivalence. Embedded addresses themselves can affect behavior.
+No delegatecall/callcode opcode or standard minimal proxy pattern was observed
+by the full-blob linear scan; dead data, control flow, storage and deeper
+upgradeability assurance remain inconclusive. Explorer source retrieval was
+unavailable. The historical metadata artifact is unchanged.
+
+Social ordering uncertainty is field-specific. Name/symbol have independently
+named ERC-20 getter support; description/logo named getters agree with combined
+positions. Website/twitter positions are plausible from nonempty values but
+not independently labelled; telegram/discord/farcaster positions are empty and
+unconfirmed. Withholding socials could permit a later reviewed minimum subset,
+but **MP-007B remains full NO-GO** because source/runtime assurance independently
+blocks even that subset. Exact deployed runtime/interface review and a reviewed
+mutation/refresh policy are the smallest common unlock; distinguishable labelled
+inputs or deployed-source/storage mapping are additionally required for socials.
+
+The 72 proof calls reconcile to nine token getters plus three canonical
+factory/curve reads, each across three samples and two blocks. A future three
+metadata-call path (`name`, `symbol`, `getTokenInfo`) is conditional on approved
+runtime/ABI and already verified eligible canonical provenance; total guarded
+enrichment cost is not fixed. The revised CLI separates successful execution
+(exit 0 with complete output) from downstream NO-GO; failed source/canonicality,
+transport, incomplete observations or output loss remain nonzero. Full field
+readiness, accounting, exact hashes and commands: [MP-007](../../tasks/MP-007.md).
+
 ### Lifecycle
 
 V2 creates a fixed-supply token and a dedicated constant-product bonding curve.

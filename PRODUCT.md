@@ -142,6 +142,12 @@ explicit in every class. The first metadata capability must not automatically
 fetch arbitrary website, social, or logo URLs server-side; documented read
 surfaces still require deployed-contract verification before implementation.
 
+Metadata enrichment is non-authoritative and non-blocking. A verified canonical
+launch can exist without metadata; missing, invalid or unavailable declarations
+cannot block launch ingestion/persistence or change launch verification. Metadata
+retry/recovery remains independent. See
+[ADR-003](docs/architecture/ADR-003-UNTRUSTED-ONCHAIN-DATA.md#non-blocking-metadata-enrichment).
+
 ### Protocol authority does not imply application trust
 
 A verified factory can be authoritative for whether a launch belongs to a

@@ -1,0 +1,435 @@
+{
+  "recordedDate": "2026-10-11",
+  "evidenceType": "bounded_code_only_gap_review_not_new_metadata_observations",
+  "chainId": 4663,
+  "factory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+  "adapterVersion": "mp-002a-1",
+  "providerAlias": "configured-rpc",
+  "originalEvidenceSha256": "26d4c1ce2f82998766ecb33502790cdfe8408a6c7eb7cc027351cc812e27cb4b",
+  "relationshipEvidence": "reused_original_canonical_launch_proof_not_reverified_by_this_code_only_check",
+  "limits": {
+    "maxSamples": 3,
+    "maxLogicalOperations": 13,
+    "maxAttempts": 13,
+    "maxRetriesPerOperation": 0,
+    "maxRuntimeMs": 50000,
+    "requestTimeoutMs": 2900,
+    "maxResponseBytes": 262144,
+    "maxOutputBytes": 262144,
+    "maxLogsPerBlock": 4,
+    "concurrency": 1,
+    "historicalBlocks": 3
+  },
+  "metrics": {
+    "logicalOperations": 13,
+    "physicalAttempts": 13,
+    "retries": 0,
+    "responseBytes": 179756,
+    "maxResponseBytesObserved": 48393,
+    "logicalMethods": {
+      "eth_chainId": 1,
+      "eth_getBlockByNumber": 6,
+      "eth_getCode": 6
+    },
+    "physicalMethods": {
+      "eth_chainId": 1,
+      "eth_getBlockByNumber": 6,
+      "eth_getCode": 6
+    },
+    "wallClockMs": 1476,
+    "providerBillingConsumption": "not measurable from available evidence"
+  },
+  "samples": [
+    {
+      "token": "0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B",
+      "blockNumber": "67363698",
+      "blockHash": "0x56a939813643b19253a85381d23b5e33538150d5d00713aec619239be3f5a0ba",
+      "transactionHash": "0x404f86c1628162b3e7a491c84ce945e5c3d429f5a4da48940a2a71636c6fa4c7",
+      "logIndex": 6,
+      "curve": "0x73Ac168D046F8Be2Db136741eC778736f001Eb21",
+      "deployer": "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+      "canonicality": "pinned_header_verified_before_and_after",
+      "analysis": {
+        "bytes": 3248,
+        "originalRuntimeHash": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+        "possibleAuxiliaryData": {
+          "byteOffset": 3195,
+          "bytes": 51,
+          "lengthSuffixBytes": 2,
+          "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+          "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+        },
+        "scanAssurance": "linear_full_blob_presence_only_not_reachability_or_semantic_equivalence",
+        "delegatecallObserved": false,
+        "callcodeObserved": false,
+        "storageWriteObserved": true,
+        "minimalProxyPattern": false,
+        "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+        "sourceCorrespondence": "unproven",
+        "relationshipPush32References": [
+          {
+            "field": "deployer",
+            "byteOffset": 379
+          },
+          {
+            "field": "deployer",
+            "byteOffset": 529
+          },
+          {
+            "field": "curve",
+            "byteOffset": 1094
+          },
+          {
+            "field": "launchFactory",
+            "byteOffset": 1357
+          }
+        ],
+        "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+        "selectorEqualityComparisons": [
+          "0x06fdde03",
+          "0x095ea7b3",
+          "0x18160ddd",
+          "0x23b872dd",
+          "0x313ce567",
+          "0x42966c68",
+          "0x536dac9b",
+          "0x53cd512a",
+          "0x70a08231",
+          "0x7165485d",
+          "0x7284e416",
+          "0x79cc6790",
+          "0x95d89b41",
+          "0xa9059cbb",
+          "0xabb1dc44",
+          "0xd5f39488",
+          "0xdd62ed3e",
+          "0xfb7f21eb"
+        ]
+      }
+    },
+    {
+      "token": "0x1bD5077c02e378403FDeF0B4c98C5d32763bFb6B",
+      "blockNumber": "67363588",
+      "blockHash": "0x13852472b7e071293a6b7026a5a371d76a32f06d66542ee59e3ceed2653c8966",
+      "transactionHash": "0xeba6d2b8d7a84412306e76f2639abeebf82f48666e4b350bb844f09c9fce7dc0",
+      "logIndex": 4,
+      "curve": "0x31D9399dF5Bf96A6ffaA2467C5e1822A3cA9fd5f",
+      "deployer": "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+      "canonicality": "pinned_header_verified_before_and_after",
+      "analysis": {
+        "bytes": 3248,
+        "originalRuntimeHash": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+        "possibleAuxiliaryData": {
+          "byteOffset": 3195,
+          "bytes": 51,
+          "lengthSuffixBytes": 2,
+          "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+          "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+        },
+        "scanAssurance": "linear_full_blob_presence_only_not_reachability_or_semantic_equivalence",
+        "delegatecallObserved": false,
+        "callcodeObserved": false,
+        "storageWriteObserved": true,
+        "minimalProxyPattern": false,
+        "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+        "sourceCorrespondence": "unproven",
+        "relationshipPush32References": [
+          {
+            "field": "deployer",
+            "byteOffset": 379
+          },
+          {
+            "field": "deployer",
+            "byteOffset": 529
+          },
+          {
+            "field": "curve",
+            "byteOffset": 1094
+          },
+          {
+            "field": "launchFactory",
+            "byteOffset": 1357
+          }
+        ],
+        "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+        "selectorEqualityComparisons": [
+          "0x06fdde03",
+          "0x095ea7b3",
+          "0x18160ddd",
+          "0x23b872dd",
+          "0x313ce567",
+          "0x42966c68",
+          "0x536dac9b",
+          "0x53cd512a",
+          "0x70a08231",
+          "0x7165485d",
+          "0x7284e416",
+          "0x79cc6790",
+          "0x95d89b41",
+          "0xa9059cbb",
+          "0xabb1dc44",
+          "0xd5f39488",
+          "0xdd62ed3e",
+          "0xfb7f21eb"
+        ]
+      }
+    },
+    {
+      "token": "0x66d98C41FA0c977dB9B947485a2FAF6bc542936a",
+      "blockNumber": "67363547",
+      "blockHash": "0x61da2a0f5c68bbead25e6b429415a2eb98de67010ff21907c7e44d676d002376",
+      "transactionHash": "0xb74d40effb01ad4dccea69ab18d24eba5a5c5bb5c459291e218b3556ca8851b7",
+      "logIndex": 6,
+      "curve": "0x0cEd99520f8a3593ac0ea13F646F552f476F2C37",
+      "deployer": "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+      "canonicality": "pinned_header_verified_before_and_after",
+      "analysis": {
+        "bytes": 3248,
+        "originalRuntimeHash": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+        "possibleAuxiliaryData": {
+          "byteOffset": 3195,
+          "bytes": 51,
+          "lengthSuffixBytes": 2,
+          "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+          "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+        },
+        "scanAssurance": "linear_full_blob_presence_only_not_reachability_or_semantic_equivalence",
+        "delegatecallObserved": false,
+        "callcodeObserved": false,
+        "storageWriteObserved": true,
+        "minimalProxyPattern": false,
+        "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+        "sourceCorrespondence": "unproven",
+        "relationshipPush32References": [
+          {
+            "field": "deployer",
+            "byteOffset": 379
+          },
+          {
+            "field": "deployer",
+            "byteOffset": 529
+          },
+          {
+            "field": "curve",
+            "byteOffset": 1094
+          },
+          {
+            "field": "launchFactory",
+            "byteOffset": 1357
+          }
+        ],
+        "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+        "selectorEqualityComparisons": [
+          "0x06fdde03",
+          "0x095ea7b3",
+          "0x18160ddd",
+          "0x23b872dd",
+          "0x313ce567",
+          "0x42966c68",
+          "0x536dac9b",
+          "0x53cd512a",
+          "0x70a08231",
+          "0x7165485d",
+          "0x7284e416",
+          "0x79cc6790",
+          "0x95d89b41",
+          "0xa9059cbb",
+          "0xabb1dc44",
+          "0xd5f39488",
+          "0xdd62ed3e",
+          "0xfb7f21eb"
+        ]
+      }
+    }
+  ],
+  "comparisons": [
+    {
+      "leftToken": "0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B",
+      "rightToken": "0x1bD5077c02e378403FDeF0B4c98C5d32763bFb6B",
+      "leftRuntimeHash": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+      "rightRuntimeHash": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+      "leftBytes": 3248,
+      "rightBytes": 3248,
+      "differingBytes": 60,
+      "differingRegions": [
+        {
+          "start": 391,
+          "endInclusive": 410,
+          "classification": "verified_relationship_push32_data:deployer"
+        },
+        {
+          "start": 541,
+          "endInclusive": 560,
+          "classification": "verified_relationship_push32_data:deployer"
+        },
+        {
+          "start": 1106,
+          "endInclusive": 1125,
+          "classification": "verified_relationship_push32_data:curve"
+        }
+      ],
+      "totalDifferingRegions": 3,
+      "regionsTruncated": false,
+      "matchedRelationshipWords": [
+        {
+          "field": "deployer",
+          "byteOffset": 379
+        },
+        {
+          "field": "deployer",
+          "byteOffset": 529
+        },
+        {
+          "field": "curve",
+          "byteOffset": 1094
+        },
+        {
+          "field": "launchFactory",
+          "byteOffset": 1357
+        }
+      ],
+      "equalAfterMatchedRelationshipMask": true,
+      "leftPossibleAuxiliaryData": {
+        "byteOffset": 3195,
+        "bytes": 51,
+        "lengthSuffixBytes": 2,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+        "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+      },
+      "rightPossibleAuxiliaryData": {
+        "byteOffset": 3195,
+        "bytes": 51,
+        "lengthSuffixBytes": 2,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+        "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+      },
+      "semanticEquivalence": "unproven_address_data_can_affect_behavior"
+    },
+    {
+      "leftToken": "0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B",
+      "rightToken": "0x66d98C41FA0c977dB9B947485a2FAF6bc542936a",
+      "leftRuntimeHash": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+      "rightRuntimeHash": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+      "leftBytes": 3248,
+      "rightBytes": 3248,
+      "differingBytes": 60,
+      "differingRegions": [
+        {
+          "start": 391,
+          "endInclusive": 410,
+          "classification": "verified_relationship_push32_data:deployer"
+        },
+        {
+          "start": 541,
+          "endInclusive": 560,
+          "classification": "verified_relationship_push32_data:deployer"
+        },
+        {
+          "start": 1106,
+          "endInclusive": 1125,
+          "classification": "verified_relationship_push32_data:curve"
+        }
+      ],
+      "totalDifferingRegions": 3,
+      "regionsTruncated": false,
+      "matchedRelationshipWords": [
+        {
+          "field": "deployer",
+          "byteOffset": 379
+        },
+        {
+          "field": "deployer",
+          "byteOffset": 529
+        },
+        {
+          "field": "curve",
+          "byteOffset": 1094
+        },
+        {
+          "field": "launchFactory",
+          "byteOffset": 1357
+        }
+      ],
+      "equalAfterMatchedRelationshipMask": true,
+      "leftPossibleAuxiliaryData": {
+        "byteOffset": 3195,
+        "bytes": 51,
+        "lengthSuffixBytes": 2,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+        "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+      },
+      "rightPossibleAuxiliaryData": {
+        "byteOffset": 3195,
+        "bytes": 51,
+        "lengthSuffixBytes": 2,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+        "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+      },
+      "semanticEquivalence": "unproven_address_data_can_affect_behavior"
+    },
+    {
+      "leftToken": "0x1bD5077c02e378403FDeF0B4c98C5d32763bFb6B",
+      "rightToken": "0x66d98C41FA0c977dB9B947485a2FAF6bc542936a",
+      "leftRuntimeHash": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+      "rightRuntimeHash": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+      "leftBytes": 3248,
+      "rightBytes": 3248,
+      "differingBytes": 60,
+      "differingRegions": [
+        {
+          "start": 391,
+          "endInclusive": 410,
+          "classification": "verified_relationship_push32_data:deployer"
+        },
+        {
+          "start": 541,
+          "endInclusive": 560,
+          "classification": "verified_relationship_push32_data:deployer"
+        },
+        {
+          "start": 1106,
+          "endInclusive": 1125,
+          "classification": "verified_relationship_push32_data:curve"
+        }
+      ],
+      "totalDifferingRegions": 3,
+      "regionsTruncated": false,
+      "matchedRelationshipWords": [
+        {
+          "field": "deployer",
+          "byteOffset": 379
+        },
+        {
+          "field": "deployer",
+          "byteOffset": 529
+        },
+        {
+          "field": "curve",
+          "byteOffset": 1094
+        },
+        {
+          "field": "launchFactory",
+          "byteOffset": 1357
+        }
+      ],
+      "equalAfterMatchedRelationshipMask": true,
+      "leftPossibleAuxiliaryData": {
+        "byteOffset": 3195,
+        "bytes": 51,
+        "lengthSuffixBytes": 2,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+        "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+      },
+      "rightPossibleAuxiliaryData": {
+        "byteOffset": 3195,
+        "bytes": 51,
+        "lengthSuffixBytes": 2,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522",
+        "assurance": "possible_cbor_trailer_not_parsed_or_proven_unreachable"
+      },
+      "semanticEquivalence": "unproven_address_data_can_affect_behavior"
+    }
+  ],
+  "executionStatus": "succeeded",
+  "liveRecommendation": "NO-GO"
+}

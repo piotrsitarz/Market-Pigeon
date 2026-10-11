@@ -8,6 +8,7 @@
     "build": "tsup src/main.ts --format esm --dts --out-dir dist --clean",
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "connectivity": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/connectivity.ts",
+    "metadata:proof": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/metadataProofCli.ts",
     "backfill": "tsx --env-file-if-exists=../../.env --tsconfig tsconfig.json src/backfill.ts",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",

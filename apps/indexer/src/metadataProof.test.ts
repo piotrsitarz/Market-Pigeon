@@ -1,0 +1,803 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  decodeFunctionData,
+  encodeAbiParameters,
+  encodeFunctionResult,
+  encodeEventTopics,
+  getAddress,
+  keccak256,
+  parseAbi,
+  toHex,
+  zeroAddress,
+  type Abi,
+  type Hex,
+} from "viem";
+
+// Same explicitly simulated factory fingerprint mapping as the existing chain
+// tests. Offline success must never be described as live verification.
+vi.mock("viem", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("viem")>();
+  return {
+    ...actual,
+    keccak256: (code: Hex) => {
+      const observedMocks: Record<string, Hex> = {
+        "0x6000": "0x89a27da6f703e0a7cdd4f233e7cb57604ff75b164530962d3ff7cf8483a67d84",
+        "0x600100": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+        "0x600200": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+        "0x600300": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+      };
+      return observedMocks[code] ?? actual.keccak256(code);
+    },
+  };
+});
+import { ponsV2Deployment, ponsV2Event, ponsV2AbiFragmentPayload } from "@market-pigeon/chain";
+import { decodeMetadata, inspectString, metadataCandidates, type Getter } from "./metadataAbi.js";
+import { createMetadataRpc, metadataLimits } from "./metadataRpc.js";
+import {
+  formatMetadataReport,
+  inspectRuntime,
+  metadataSampleAnchors,
+  runMetadataProof,
+} from "./metadataProof.js";
+import { metadataProofMain } from "./metadataProofCli.js";
+import { compareRuntime } from "./metadataRuntime.js";
+
+function encoded(getter: Getter, result: unknown): Hex {
+  const abi: Abi = parseAbi([metadataCandidates[getter]]);
+  return encodeFunctionResult({ abi, functionName: getter, result });
+}
+function replaceWord(raw: Hex, offset: number, word: Hex): Hex {
+  return `${raw.slice(0, 2 + offset * 2)}${word.slice(2)}${raw.slice(2 + offset * 2 + 64)}` as Hex;
+}
+
+describe("candidate ABI validation (simulated bytes only)", () => {
+  it("decodes exact combined tuple and social ordering without normalizing", () => {
+    const socials = { twitter: "t", telegram: "g", discord: "d", website: "w", farcaster: "f" };
+    const raw = encoded("getTokenInfo", [ponsV2Deployment.factory, "logo", "desc", socials]);
+    const result = decodeMetadata("getTokenInfo", raw);
+    expect(result.value).toEqual([ponsV2Deployment.factory, "logo", "desc", socials]);
+    expect(result.rawHash).toBe(keccak256(raw));
+    expect(decodeMetadata("socials", encoded("socials", Object.values(socials))).value).toEqual([
+      "t",
+      "g",
+      "d",
+      "w",
+      "f",
+    ]);
+  });
+  it.each([
+    "",
+    "e\u0301",
+    "a\0\u202e\u200b",
+    "https://127.0.0.1/",
+    "@anything",
+    "\u0430pple",
+    "x".repeat(4096),
+  ])("preserves untrusted string evidence %j", (value) => {
+    expect(decodeMetadata("name", encoded("name", value)).value).toBe(value);
+  });
+  it("evaluates empty, Unicode, NUL, control, bidi and formatting flags", () => {
+    expect(inspectString("").empty).toBe(true);
+    expect(inspectString("e\u0301").nfcDiffers).toBe(true);
+    expect(inspectString("\0\u202e\u200b")).toMatchObject({
+      control: true,
+      nul: true,
+      bidi: true,
+      invisible: true,
+    });
+  });
+  it.each([
+    ["0x", "GETTER_ZERO_DATA"],
+    ["0x0", "RETURN_HEX_INVALID"],
+    [`0x${"00".repeat(16385)}`, "RETURN_TOO_LARGE"],
+    [replaceWord(encoded("name", "x"), 0, toHex(33, { size: 32 })), "ABI_LAYOUT_INVALID"],
+    [replaceWord(encoded("name", "x"), 0, toHex(0, { size: 32 })), "ABI_LAYOUT_INVALID"],
+    [replaceWord(encoded("name", "x"), 32, `0x${"ff".repeat(32)}`), "ABI_LAYOUT_INVALID"],
+    [encoded("name", "x").slice(0, -2), "ABI_LAYOUT_INVALID"],
+    [encoded("name", "x".repeat(4097)), "STRING_TOO_LARGE"],
+    [`${encoded("name", "x")}00`, "ABI_LAYOUT_INVALID"],
+  ])("rejects malformed data with %s", (raw, code) => {
+    expect(() => decodeMetadata("name", raw)).toThrow(code);
+  });
+  it("rejects nonzero padding and malformed UTF-8", () => {
+    const raw = encoded("name", "x");
+    expect(() => decodeMetadata("name", `${raw.slice(0, -2)}01`)).toThrow("ABI_LAYOUT_INVALID");
+    const badUtf8 = `${raw.slice(0, 130)}ff${raw.slice(132)}`;
+    expect(() => decodeMetadata("name", badUtf8)).toThrow("STRING_UTF8_INVALID");
+  });
+  it("rejects incorrect tuple nesting and aliases", () => {
+    const raw = encoded("getTokenInfo", [
+      ponsV2Deployment.factory,
+      "l",
+      "d",
+      { twitter: "t", telegram: "g", discord: "d", website: "w", farcaster: "f" },
+    ]);
+    expect(() =>
+      decodeMetadata("getTokenInfo", replaceWord(raw, 96, toHex(32, { size: 32 }))),
+    ).toThrow("ABI_LAYOUT_INVALID");
+  });
+});
+
+const factoryAbi = parseAbi([
+  "function getLaunchedToken(address token) view returns ((address token, address curve, address deployer, address creatorFeeRecipient, address pairToken, uint256 graduationThreshold, uint24 poolFee, int24 tickSpacing, uint16 creatorTaxBps, bool buybackEnabled, uint8 phase, uint256 sweptQuote, uint256 sweptTokens, uint256 sweptAt, bool exists))",
+]);
+const curveAbi = parseAbi([
+  "function token() view returns (address)",
+  "function pairToken() view returns (address)",
+]);
+const tokenAbi = parseAbi(Object.values(metadataCandidates));
+const blockHash = ponsV2Deployment.knownLaunch.blockHash;
+const fixtures = metadataSampleAnchors.map((anchor, index) => ({
+  anchor,
+  token: anchor.token,
+  curve: getAddress(`0x${String(index + 1).padStart(40, "2")}`),
+  deployer: getAddress(`0x${String(index + 1).padStart(40, "3")}`),
+}));
+type Request = { id: number; method: string; params: unknown[] };
+type Override = (request: Request) => unknown;
+function transport(override?: Override) {
+  return vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+    const request = JSON.parse(String(init?.body)) as Request;
+    const custom = override?.(request);
+    if (custom instanceof Response) return custom;
+    let result: unknown = custom;
+    const params = request.params;
+    if (result === undefined) {
+      if (request.method === "eth_chainId") result = toHex(4663);
+      else if (request.method === "eth_blockNumber") result = toHex(70_000_000);
+      else if (request.method === "eth_getBlockByNumber")
+        result = {
+          number: params[0],
+          hash:
+            metadataSampleAnchors.find((anchor) => toHex(anchor.blockNumber) === params[0])
+              ?.blockHash ?? blockHash,
+        };
+      else if (request.method === "eth_getCode")
+        result =
+          String(params[0]).toLowerCase() === ponsV2Deployment.factory.toLowerCase()
+            ? "0x6000"
+            : fixtures.some(
+                  (fixture) => fixture.token.toLowerCase() === String(params[0]).toLowerCase(),
+                )
+              ? `0x600${fixtures.findIndex((fixture) => fixture.token.toLowerCase() === String(params[0]).toLowerCase()) + 1}00`
+              : "0x600160005500";
+      else if (request.method === "eth_getLogs") {
+        const filter = params[0] as { fromBlock: string };
+        const fixture = fixtures.find(
+          (item) => toHex(item.anchor.blockNumber) === filter.fromBlock,
+        )!;
+        result = [
+          {
+            address: ponsV2Deployment.factory.toLowerCase(),
+            blockNumber: filter.fromBlock,
+            blockHash: fixture.anchor.blockHash,
+            transactionHash: fixture.anchor.transactionHash,
+            logIndex: toHex(fixture.anchor.logIndex),
+            removed: false,
+            topics: encodeEventTopics({
+              abi: [ponsV2Event],
+              eventName: "TokenLaunched",
+              args: { token: fixture.token, curve: fixture.curve, deployer: fixture.deployer },
+            }),
+            data: encodeAbiParameters(
+              [{ type: "address" }, { type: "uint256" }, { type: "uint256" }],
+              [zeroAddress, 0n, 4200000000000000000n],
+            ),
+          },
+        ];
+      } else if (request.method === "eth_call") {
+        const call = params[0] as { to: string; data: Hex };
+        if (call.to.toLowerCase() === ponsV2Deployment.factory.toLowerCase()) {
+          const decoded = decodeFunctionData({ abi: factoryAbi, data: call.data });
+          const fixture = fixtures.find(
+            (item) => item.token.toLowerCase() === decoded.args![0].toLowerCase(),
+          )!;
+          result = encodeFunctionResult({
+            abi: factoryAbi,
+            functionName: "getLaunchedToken",
+            result: {
+              token: fixture.token,
+              curve: fixture.curve,
+              deployer: fixture.deployer,
+              creatorFeeRecipient: fixture.deployer,
+              pairToken: zeroAddress,
+              graduationThreshold: 4200000000000000000n,
+              poolFee: 0,
+              tickSpacing: 0,
+              creatorTaxBps: 0,
+              buybackEnabled: false,
+              phase: 0,
+              sweptQuote: 0n,
+              sweptTokens: 0n,
+              sweptAt: 0n,
+              exists: true,
+            },
+          });
+        } else {
+          const curve = fixtures.find((item) => item.curve.toLowerCase() === call.to.toLowerCase());
+          if (curve) {
+            const decoded = decodeFunctionData({ abi: curveAbi, data: call.data });
+            result = encodeFunctionResult({
+              abi: curveAbi,
+              functionName: decoded.functionName,
+              result: decoded.functionName === "token" ? curve.token : zeroAddress,
+            });
+          } else {
+            const fixture = fixtures.find(
+              (item) => item.token.toLowerCase() === call.to.toLowerCase(),
+            )!;
+            const getter = decodeFunctionData({ abi: tokenAbi, data: call.data })
+              .functionName as Getter;
+            const socials = {
+              twitter: "t",
+              telegram: "g",
+              discord: "d",
+              website: "https://127.0.0.1/",
+              farcaster: "f",
+            };
+            const values: Record<Getter, unknown> = {
+              name: "e\u0301\u202e",
+              symbol: "MOCK",
+              logo: "ipfs://untrusted",
+              description: "",
+              socials: Object.values(socials),
+              getTokenInfo: [fixture.deployer, "ipfs://untrusted", "", socials],
+              deployer: fixture.deployer,
+              curve: fixture.curve,
+              launchFactory: ponsV2Deployment.factory,
+            };
+            result = encoded(getter, values[getter]);
+          }
+        }
+      }
+    }
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: request.id, result }));
+  });
+}
+function rpcError(request: Request, code: number) {
+  return new Response(
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: request.id,
+      error: { code, message: "private-rpc-key-secret", data: "private-revert" },
+    }),
+  );
+}
+
+describe("bounded read-only metadata proof", () => {
+  it("reverifies three exact reviewed records, compares coherent snapshots, and never promotes candidate ABI", async () => {
+    const fetchFn = transport();
+    const rpc = createMetadataRpc("https://rpc.invalid/private-key", fetchFn);
+    const originalAbiIdentity = ponsV2AbiFragmentPayload;
+    const report = await runMetadataProof(rpc);
+    expect(report.successfullyProcessed).toBe(3);
+    expect(
+      report.samples.every(
+        (sample) => sample.sourceStatus === "canonical_launch_reverified_metadata_independent",
+      ),
+    ).toBe(true);
+    expect(report.samples[0].snapshots[0].consistency).toEqual([
+      "logo:equal",
+      "description:equal",
+      "socials:equal",
+    ]);
+    expect(report.liveRecommendation).toBe("NO-GO");
+    expect(report.samples.every((sample) => sample.immutability === "inconclusive")).toBe(true);
+    expect(ponsV2AbiFragmentPayload).toBe(originalAbiIdentity);
+    expect(rpc.metrics.logicalOperations).toBe(rpc.metrics.physicalAttempts);
+    expect(rpc.metrics.responseBytes).toBeGreaterThan(0);
+    expect(fetchFn.mock.calls.every(([url]) => url === "https://rpc.invalid/private-key")).toBe(
+      true,
+    );
+    const output = formatMetadataReport(report);
+    expect(output).not.toContain("private-key");
+    expect(output).not.toContain("\u202e");
+    expect(output).toContain("\\u202e");
+  });
+  it.each([0, 3])(
+    "preserves partial name/symbol observations with getTokenInfo failure %i",
+    async (code) => {
+      const fetchFn = transport((request) => {
+        if (request.method === "eth_call") {
+          const call = request.params[0] as { to: string; data: Hex };
+          if (
+            fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase()) &&
+            decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === "getTokenInfo"
+          )
+            return code ? rpcError(request, code) : "0x";
+        }
+      });
+      const report = await runMetadataProof(createMetadataRpc("https://rpc.invalid", fetchFn));
+      const snapshot = report.samples[0].snapshots[0];
+      expect(snapshot.getters.find((item) => item.getter === "name")?.decoded).toBeDefined();
+      expect(snapshot.getters.find((item) => item.getter === "getTokenInfo")?.code).toBe(
+        code ? "GETTER_REVERTED" : "GETTER_ZERO_DATA",
+      );
+      expect(report.samples[0].sourceStatus).toBe(
+        "canonical_launch_reverified_metadata_independent",
+      );
+      expect(formatMetadataReport(report)).not.toContain("private-revert");
+    },
+  );
+  it("rejects wrong chain before source reads", async () => {
+    const fetchFn = transport(() => "0x1");
+    expect((await runMetadataProof(createMetadataRpc("https://rpc.invalid", fetchFn))).code).toBe(
+      "CHAIN_ID_MISMATCH",
+    );
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+  it("fails closed on factory runtime mismatch", async () => {
+    const report = await runMetadataProof(
+      createMetadataRpc(
+        "https://rpc.invalid",
+        transport((request) => (request.method === "eth_getCode" ? "0x6001" : undefined)),
+      ),
+    );
+    expect(report.samples[0].code).toBe("DEPLOYMENT_CODE_MISMATCH");
+    expect(report.samples[0].snapshots).toHaveLength(0);
+  });
+  it("fails the pinned historical hash", async () => {
+    const report = await runMetadataProof(
+      createMetadataRpc(
+        "https://rpc.invalid",
+        transport((request) =>
+          request.method === "eth_getBlockByNumber"
+            ? { number: request.params[0], hash: `0x${"f".repeat(64)}` }
+            : undefined,
+        ),
+      ),
+    );
+    expect(report.samples[0].code).toBe("CANONICALITY_MISMATCH");
+  });
+  it("retains partial getter observations but rejects a changed closing header", async () => {
+    let historicalHeaders = 0;
+    const report = await runMetadataProof(
+      createMetadataRpc(
+        "https://rpc.invalid",
+        transport((request) => {
+          if (
+            request.method === "eth_getBlockByNumber" &&
+            request.params[0] === toHex(metadataSampleAnchors[0].blockNumber) &&
+            ++historicalHeaders === 4
+          )
+            return { number: request.params[0], hash: `0x${"f".repeat(64)}` };
+        }),
+      ),
+    );
+    expect(report.samples[0].snapshots[0].canonicality).toBe("CANONICALITY_MISMATCH");
+    expect(report.samples[0].snapshots[0].getters).toHaveLength(9);
+  });
+  it("makes a token runtime change a visible implementation blocker", async () => {
+    const report = await runMetadataProof(
+      createMetadataRpc(
+        "https://rpc.invalid",
+        transport((request) => {
+          if (
+            request.method === "eth_getCode" &&
+            request.params[1] === toHex(69_999_980) &&
+            fixtures.some(
+              (fixture) => fixture.token.toLowerCase() === String(request.params[0]).toLowerCase(),
+            )
+          )
+            return "0x61ffff00";
+        }),
+      ),
+    );
+    expect(report.samples[0].code).toBe("TOKEN_RUNTIME_OBSERVATION_MISMATCH");
+    expect(report.samples[0].immutability).toBe("unsupported_implementation");
+    expect(report.liveRecommendation).toBe("NO-GO");
+  });
+  it("replays a pinned comparison block and rejects unconfirmed comparison state", async () => {
+    const anchor = { blockNumber: 68_000_000n, blockHash };
+    const report = await runMetadataProof(
+      createMetadataRpc("https://rpc.invalid", transport()),
+      anchor,
+    );
+    expect(report.samples[0].snapshots[1].blockNumber).toBe("68000000");
+    expect(
+      (
+        await runMetadataProof(createMetadataRpc("https://rpc.invalid", transport()), {
+          ...anchor,
+          blockNumber: 70_000_000n,
+        })
+      ).code,
+    ).toBe("RANGE_NOT_CONFIRMED");
+  });
+  it("reports getter disagreement without promoting interface support", async () => {
+    const report = await runMetadataProof(
+      createMetadataRpc(
+        "https://rpc.invalid",
+        transport((request) => {
+          if (request.method !== "eth_call") return;
+          const call = request.params[0] as { to: string; data: Hex };
+          if (
+            fixtures.some((fixture) => fixture.token.toLowerCase() === call.to.toLowerCase()) &&
+            decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === "logo"
+          )
+            return encoded("logo", "different");
+        }),
+      ),
+    );
+    expect(report.samples[0].snapshots[0].consistency).toContain("logo:mismatch");
+    expect(report.completeCandidateInterfaceObservations).toBe(0);
+  });
+  it("blocks metadata observations on token relationship mismatch without changing launch facts", async () => {
+    const report = await runMetadataProof(
+      createMetadataRpc(
+        "https://rpc.invalid",
+        transport((request) => {
+          if (request.method !== "eth_call") return;
+          const call = request.params[0] as { to: string; data: Hex };
+          if (
+            fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase()) &&
+            decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === "launchFactory"
+          )
+            return encoded("launchFactory", fixtures[0].token);
+        }),
+      ),
+    );
+    expect(report.samples[0].snapshots[0].canonicality).toBe("TOKEN_RELATIONSHIP_MISMATCH");
+    expect(report.successfullyProcessed).toBe(0);
+    expect(report.samples[0].sourceStatus).toBe("canonical_launch_reverified_metadata_independent");
+  });
+  it("reports unavailable historical state separately from ABI failures, never substitutes latest", async () => {
+    const fetchFn = transport((request) =>
+      request.method === "eth_getCode" ? rpcError(request, -32000) : undefined,
+    );
+    const report = await runMetadataProof(createMetadataRpc("https://rpc.invalid", fetchFn));
+    expect(report.samples[0].code).toBe("RPC_JSONRPC_DETERMINISTIC");
+    expect(report.archiveSupport).toBe("unavailable_or_inconclusive_no_latest_substitution");
+    expect(fetchFn.mock.calls.some(([, init]) => String(init?.body).includes('"latest"'))).toBe(
+      false,
+    );
+  });
+  it("classifies an explicit archive-state denial without leaking the provider message", async () => {
+    const fetchFn = transport((request) =>
+      request.method === "eth_getCode"
+        ? new Response(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: request.id,
+              error: { code: -32000, message: "historical state unavailable: private-rpc-key" },
+            }),
+          )
+        : undefined,
+    );
+    const report = await runMetadataProof(
+      createMetadataRpc("https://rpc.invalid/private-key", fetchFn),
+    );
+    expect(report.samples[0].code).toBe("ARCHIVE_STATE_UNAVAILABLE");
+    expect(formatMetadataReport(report)).not.toContain("private-rpc-key");
+    expect(formatMetadataReport(report)).not.toContain("rpc.invalid");
+  });
+  it("bounds diagnostic output", () => {
+    const failed = formatMetadataReport({ huge: "x".repeat(1000) }, 128);
+    expect(Buffer.byteLength(failed)).toBeLessThanOrEqual(128);
+    expect(JSON.parse(failed)).toMatchObject({
+      executionStatus: "failed",
+      executionCode: "DIAGNOSTIC_LIMIT_EXCEEDED",
+      outputStatus: "failed",
+      liveRecommendation: "NO-GO",
+    });
+    expect(formatMetadataReport({ value: "x".repeat(1000), rawHash: blockHash }, 256)).toContain(
+      "omittedForOutputBound",
+    );
+  });
+  it("marks value omission explicitly while preserving hashes and provenance", () => {
+    const output = formatMetadataReport(
+      {
+        executionStatus: "succeeded",
+        value: "\u202e".repeat(4096),
+        rawHash: blockHash,
+        blockNumber: "67363698",
+      },
+      512,
+    );
+    expect(Buffer.byteLength(output)).toBeLessThanOrEqual(512);
+    expect(JSON.parse(output)).toMatchObject({
+      outputStatus: "decoded_values_omitted",
+      value: { omittedForOutputBound: true },
+      rawHash: blockHash,
+      blockNumber: "67363698",
+    });
+  });
+  it("returns CLI success for complete negative recommendations and expected getter findings", async () => {
+    for (const fetchFn of [
+      transport(),
+      transport((request) =>
+        request.method === "eth_call" &&
+        (request.params[0] as { data: string }).data === "0x06fdde03"
+          ? "0x"
+          : undefined,
+      ),
+    ]) {
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid/private-key" },
+        [],
+        fetchFn,
+      );
+      expect(result.exitCode).toBe(0);
+      expect(JSON.parse(result.output)).toMatchObject({
+        executionStatus: "succeeded",
+        executionCode: "PROOF_COMPLETED",
+        outputStatus: "complete",
+        liveRecommendation: "NO-GO",
+      });
+    }
+  });
+  it.each(["source", "canonicality", "transport", "unexpected_return"])(
+    "keeps CLI failures nonzero for %s",
+    async (kind) => {
+      const fetchFn = transport((request) => {
+        if (kind === "source" && request.method === "eth_getCode") return "0x6001";
+        if (kind === "canonicality" && request.method === "eth_getBlockByNumber")
+          return { number: request.params[0], hash: `0x${"11".repeat(32)}` };
+        if (kind === "transport" && request.method === "eth_chainId")
+          return new Response("", { status: 400 });
+        if (kind === "unexpected_return" && request.method === "eth_call") return "not hex";
+      });
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        fetchFn,
+      );
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.output).executionStatus).toBe("failed");
+    },
+  );
+  it("makes output compaction a nonzero CLI result even after complete observations", async () => {
+    const large = "\u202e".repeat(1365); // 4,095 UTF-8 bytes, within each field cap.
+    const fetchFn = transport((request) => {
+      if (request.method !== "eth_call") return;
+      const call = request.params[0] as { to: string; data: Hex };
+      const fixture = fixtures.find((item) => item.token.toLowerCase() === call.to.toLowerCase());
+      if (!fixture) return;
+      const getter = decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName as Getter;
+      if (["name", "symbol", "logo", "description"].includes(getter)) return encoded(getter, large);
+      if (getter === "getTokenInfo")
+        return encoded(getter, [
+          fixture.deployer,
+          large,
+          large,
+          {
+            twitter: "t",
+            telegram: "g",
+            discord: "d",
+            website: "https://127.0.0.1/",
+            farcaster: "f",
+          },
+        ]);
+    });
+    const result = await metadataProofMain(
+      { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+      [],
+      fetchFn,
+    );
+    expect(result.exitCode).toBe(1);
+    expect(Buffer.byteLength(result.output)).toBeLessThanOrEqual(metadataLimits.maxOutputBytes);
+    expect(JSON.parse(result.output)).toMatchObject({
+      executionStatus: "succeeded",
+      outputStatus: "decoded_values_omitted",
+      completeCandidateInterfaceObservations: 3,
+    });
+  });
+  it("does not infer archive availability from later-only metadata observations", async () => {
+    const fetchFn = transport((request) => {
+      if (request.method !== "eth_call" || request.params[1] === toHex(69_999_980)) return;
+      const call = request.params[0] as { to: string };
+      if (!fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase())) return;
+      return new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: request.id,
+          error: { code: -32000, message: "missing trie node" },
+        }),
+      );
+    });
+    const report = await runMetadataProof(createMetadataRpc("https://rpc.invalid", fetchFn));
+    expect(report.archiveSupport).toBe("unavailable_or_inconclusive_no_latest_substitution");
+    expect(report.executionStatus).toBe("failed");
+    expect(report.executionCode).toBe("ARCHIVE_STATE_UNAVAILABLE");
+    expect(report.samples[0].snapshots[1].getters.every((item) => item.decoded)).toBe(true);
+  });
+  it("does not mistake PUSH data for delegatecall and qualifies proxy analysis", () => {
+    expect(inspectRuntime("0x60f400").delegatecallObserved).toBe(false);
+    expect(inspectRuntime("0xf4").delegatecallObserved).toBe(true);
+    expect(
+      inspectRuntime(
+        "0x363d3d373d3d3d363d7311111111111111111111111111111111111111115af43d82803e903d91602b57fd5bf3",
+      ).minimalProxyPattern,
+    ).toBe(true);
+    const code = `0x7f${fixtures[0].deployer.toLowerCase().slice(2).padStart(64, "0")}00` as Hex;
+    expect(
+      inspectRuntime(code, { deployer: fixtures[0].deployer }).relationshipPush32References,
+    ).toEqual([{ field: "deployer", byteOffset: 1 }]);
+  });
+  it("safely fails missing RPC config and rejects extra arguments without network", async () => {
+    expect(await metadataProofMain({}, [])).toMatchObject({ exitCode: 1 });
+    expect(
+      (await metadataProofMain({ ROBINHOOD_RPC_URL: "secret:private-key" }, [])).output,
+    ).not.toContain("private-key");
+    expect(
+      (await metadataProofMain({ ROBINHOOD_RPC_URL: "https://rpc.invalid" }, ["--scan"])).output,
+    ).toContain("CONFIG_INVALID");
+  });
+});
+
+describe("runtime comparison retains full evidence", () => {
+  const word = (address: string) => `7f${address.toLowerCase().slice(2).padStart(64, "0")}`;
+  it("reports exact changed data offsets while preserving original hashes", () => {
+    const left = `0x${word(fixtures[0].deployer)}00` as Hex;
+    const right = `0x${word(fixtures[1].deployer)}00` as Hex;
+    const result = compareRuntime(left, { deployer: fixtures[0].deployer }, right, {
+      deployer: fixtures[1].deployer,
+    });
+    expect(result).toMatchObject({
+      leftRuntimeHash: keccak256(left),
+      rightRuntimeHash: keccak256(right),
+      differingBytes: 1,
+      differingRegions: [
+        {
+          start: 32,
+          endInclusive: 32,
+          classification: "verified_relationship_push32_data:deployer",
+        },
+      ],
+      equalAfterMatchedRelationshipMask: true,
+      semanticEquivalence: "unproven_address_data_can_affect_behavior",
+    });
+  });
+  it("retains opcode differences outside address words", () => {
+    const left = `0x${word(fixtures[0].deployer)}00` as Hex;
+    const right = `0x${word(fixtures[1].deployer)}55` as Hex;
+    const result = compareRuntime(left, { deployer: fixtures[0].deployer }, right, {
+      deployer: fixtures[1].deployer,
+    });
+    expect(result.equalAfterMatchedRelationshipMask).toBe(false);
+    expect(result.differingRegions.at(-1)).toMatchObject({
+      start: 33,
+      classification: "unclassified_opcode_or_data_requires_review",
+    });
+  });
+  it("does not treat swapped relationship fields as equivalent", () => {
+    const left = `0x${word(fixtures[0].deployer)}${word(fixtures[0].curve)}00` as Hex;
+    const right = `0x${word(fixtures[1].curve)}${word(fixtures[1].deployer)}00` as Hex;
+    const a = { deployer: fixtures[0].deployer, curve: fixtures[0].curve };
+    const b = { deployer: fixtures[1].deployer, curve: fixtures[1].curve };
+    expect(inspectRuntime(left, a).relationshipMaskedHash).toBe(
+      inspectRuntime(right, b).relationshipMaskedHash,
+    );
+    expect(compareRuntime(left, a, right, b).equalAfterMatchedRelationshipMask).toBe(false);
+  });
+  it("does not mask or discard a possible auxiliary trailer", () => {
+    // Deliberately not validated CBOR: map-byte/length candidates cannot establish semantics.
+    const left = `0x00a1${word(fixtures[0].deployer)}0022` as Hex;
+    const right = `0x00a1${word(fixtures[1].deployer)}0022` as Hex;
+    const result = compareRuntime(left, { deployer: fixtures[0].deployer }, right, {
+      deployer: fixtures[1].deployer,
+    });
+    expect(result.leftPossibleAuxiliaryData?.byteOffset).toBe(1);
+    expect(result.matchedRelationshipWords).toEqual([]);
+    expect(result.equalAfterMatchedRelationshipMask).toBe(false);
+    expect(result.differingRegions[0].classification).toContain("possible_auxiliary_data");
+  });
+  it("bounds returned regions and rejects malformed/oversized runtime bytes", () => {
+    const result = compareRuntime(`0x${"0000".repeat(100)}`, {}, `0x${"0100".repeat(100)}`, {});
+    expect(result).toMatchObject({
+      differingBytes: 100,
+      totalDifferingRegions: 100,
+      regionsTruncated: true,
+    });
+    expect(result.differingRegions).toHaveLength(64);
+    expect(() => inspectRuntime("0x0")).toThrow("RETURN_HEX_INVALID");
+    expect(() => inspectRuntime(`0x${"00".repeat(32769)}`)).toThrow("RETURN_TOO_LARGE");
+  });
+});
+
+describe("transport resource admission", () => {
+  it("rejects transaction submission and invalid limits before dispatch", async () => {
+    const fetchFn = transport();
+    await expect(
+      createMetadataRpc("https://rpc.invalid", fetchFn).request("eth_sendRawTransaction"),
+    ).rejects.toThrow("RPC_METHOD_FORBIDDEN");
+    expect(() =>
+      createMetadataRpc("https://rpc.invalid", fetchFn, { ...metadataLimits, maxAttempts: 221 }),
+    ).toThrow("CONFIG_INVALID");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+  it("bounds attempts and logical operations", async () => {
+    const rpc = createMetadataRpc("https://rpc.invalid", transport(), {
+      ...metadataLimits,
+      maxAttempts: 1,
+    });
+    await rpc.request("eth_chainId");
+    await expect(rpc.request("eth_chainId")).rejects.toThrow("RPC_ATTEMPT_LIMIT_EXCEEDED");
+    const other = createMetadataRpc("https://rpc.invalid", transport(), {
+      ...metadataLimits,
+      maxLogicalOperations: 0,
+    });
+    await expect(other.request("eth_chainId")).rejects.toThrow("RPC_OPERATION_LIMIT_EXCEEDED");
+  });
+  it("uses one global retry budget for rate limit and measures physical attempts", async () => {
+    let calls = 0;
+    const rpc = createMetadataRpc(
+      "https://rpc.invalid",
+      transport(() =>
+        ++calls === 1
+          ? new Response(null, { status: 429, headers: { "retry-after": "0" } })
+          : undefined,
+      ),
+    );
+    await rpc.request("eth_chainId");
+    expect(rpc.metrics).toMatchObject({ physicalAttempts: 2, logicalOperations: 1, retries: 1 });
+  });
+  it("does not retry an unadmittable Retry-After", async () => {
+    const fetchFn = transport(
+      () => new Response(null, { status: 429, headers: { "retry-after": "999" } }),
+    );
+    await expect(
+      createMetadataRpc("https://rpc.invalid", fetchFn).request("eth_chainId"),
+    ).rejects.toThrow("RPC_RATE_LIMITED");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+  it("does not reset attempts on retry or admit retry beyond the run deadline", async () => {
+    const fetchFn = transport(
+      () => new Response(null, { status: 429, headers: { "retry-after": "0" } }),
+    );
+    const rpc = createMetadataRpc("https://rpc.invalid", fetchFn, {
+      ...metadataLimits,
+      maxAttempts: 1,
+    });
+    await expect(rpc.request("eth_chainId")).rejects.toThrow("RPC_ATTEMPT_LIMIT_EXCEEDED");
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    let now = 0;
+    const timed = createMetadataRpc(
+      "https://rpc.invalid",
+      transport(() => {
+        now = 200;
+        return new Response(null, { status: 429 });
+      }),
+      { ...metadataLimits, maxRuntimeMs: 3000 },
+      () => now,
+    );
+    await expect(timed.request("eth_chainId")).rejects.toThrow("RUN_DEADLINE_EXCEEDED");
+  });
+  it("stops before dispatch when a complete request does not fit", async () => {
+    let now = 0;
+    const fetchFn = transport();
+    const rpc = createMetadataRpc(
+      "https://rpc.invalid",
+      fetchFn,
+      { ...metadataLimits, maxRuntimeMs: 3000 },
+      () => now,
+    );
+    now = 101;
+    await expect(rpc.request("eth_chainId")).rejects.toThrow("RUN_DEADLINE_EXCEEDED");
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+  it("actively aborts a timeout and bounds retries", async () => {
+    const fetchFn = vi.fn<typeof fetch>().mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("private-key")), {
+            once: true,
+          });
+        }),
+    );
+    const rpc = createMetadataRpc("https://rpc.invalid", fetchFn, {
+      ...metadataLimits,
+      requestTimeoutMs: 10,
+      maxRetriesPerOperation: 0,
+    });
+    await expect(rpc.request("eth_chainId")).rejects.toThrow("RPC_TIMEOUT");
+    expect(fetchFn.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  });
+  it("enforces streamed response bytes before JSON decoding", async () => {
+    const rpc = createMetadataRpc(
+      "https://rpc.invalid",
+      transport(() => new Response("x".repeat(1025))),
+      { ...metadataLimits, maxResponseBytes: 1024 },
+    );
+    await expect(rpc.request("eth_chainId")).rejects.toThrow("RPC_RESPONSE_TOO_LARGE");
+  });
+});
