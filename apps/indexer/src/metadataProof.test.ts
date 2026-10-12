@@ -31,8 +31,15 @@ vi.mock("viem", async (importOriginal) => {
   };
 });
 import { ponsV2Deployment, ponsV2Event, ponsV2AbiFragmentPayload } from "@market-pigeon/chain";
-import { decodeMetadata, inspectString, metadataCandidates, type Getter } from "./metadataAbi.js";
+import {
+  decodeMetadata,
+  inspectString,
+  metadataCandidates,
+  MetadataFailure,
+  type Getter,
+} from "./metadataAbi.js";
 import { createMetadataRpc, metadataLimits } from "./metadataRpc.js";
+import * as metadataRpc from "./metadataRpc.js";
 import {
   createMetadataDiagnosticContext,
   formatMetadataReport,
@@ -159,6 +166,26 @@ const fixtures = metadataSampleAnchors.map((anchor, index) => ({
   curve: getAddress(`0x${String(index + 1).padStart(40, "2")}`),
   deployer: getAddress(`0x${String(index + 1).padStart(40, "3")}`),
 }));
+function launchLog(fixture: (typeof fixtures)[number]) {
+  return {
+    address: ponsV2Deployment.factory.toLowerCase(),
+    blockNumber: toHex(fixture.anchor.blockNumber),
+    blockHash: fixture.anchor.blockHash,
+    transactionHash: fixture.anchor.transactionHash,
+    logIndex: toHex(fixture.anchor.logIndex),
+    removed: false,
+    topics: encodeEventTopics({
+      abi: [ponsV2Event],
+      eventName: "TokenLaunched",
+      args: { token: fixture.token, curve: fixture.curve, deployer: fixture.deployer },
+    }),
+    data: encodeAbiParameters(
+      [{ type: "address" }, { type: "uint256" }, { type: "uint256" }],
+      [zeroAddress, 0n, 4200000000000000000n],
+    ),
+  };
+}
+
 type Request = { id: number; method: string; params: unknown[] };
 type Override = (request: Request) => unknown;
 function transport(override?: Override) {
@@ -192,25 +219,7 @@ function transport(override?: Override) {
         const fixture = fixtures.find(
           (item) => toHex(item.anchor.blockNumber) === filter.fromBlock,
         )!;
-        result = [
-          {
-            address: ponsV2Deployment.factory.toLowerCase(),
-            blockNumber: filter.fromBlock,
-            blockHash: fixture.anchor.blockHash,
-            transactionHash: fixture.anchor.transactionHash,
-            logIndex: toHex(fixture.anchor.logIndex),
-            removed: false,
-            topics: encodeEventTopics({
-              abi: [ponsV2Event],
-              eventName: "TokenLaunched",
-              args: { token: fixture.token, curve: fixture.curve, deployer: fixture.deployer },
-            }),
-            data: encodeAbiParameters(
-              [{ type: "address" }, { type: "uint256" }, { type: "uint256" }],
-              [zeroAddress, 0n, 4200000000000000000n],
-            ),
-          },
-        ];
+        result = [launchLog(fixture)];
       } else if (request.method === "eth_call") {
         const call = params[0] as { to: string; data: Hex };
         if (call.to.toLowerCase() === ponsV2Deployment.factory.toLowerCase()) {
@@ -401,6 +410,121 @@ describe("bounded read-only metadata proof", () => {
     expect(report.samples[0].code).toBe("DEPLOYMENT_CODE_MISMATCH");
     expect(report.samples[0].snapshots).toHaveLength(0);
   });
+  it.each([
+    ["lowercase", "lowercase"],
+    ["uppercase", "lowercase"],
+    ["lowercase", "checksum"],
+    ["mixed", "checksum"],
+  ] as const)(
+    "accepts %s hash digits and %s emitters with normalized provenance",
+    async (hashCase, emitterCase) => {
+      const fetchFn = transport((request) => {
+        if (request.method !== "eth_getLogs") return;
+        const filter = request.params[0] as { fromBlock: string };
+        const fixture = fixtures.find(
+          (item) => toHex(item.anchor.blockNumber) === filter.fromBlock,
+        )!;
+        const log = launchLog(fixture);
+        return [
+          {
+            ...log,
+            blockHash:
+              hashCase === "uppercase"
+                ? `0x${log.blockHash.slice(2).toUpperCase()}`
+                : hashCase === "mixed"
+                  ? log.blockHash.replace(/[a-f]/g, (digit, offset: number) =>
+                      offset % 2 ? digit.toUpperCase() : digit,
+                    )
+                  : log.blockHash,
+            address: emitterCase === "checksum" ? ponsV2Deployment.factory : log.address,
+            transactionHash: `0x${log.transactionHash.slice(2).toUpperCase()}`,
+          },
+        ];
+      });
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        fetchFn,
+      );
+      expect(result.exitCode).toBe(0);
+      const report = JSON.parse(result.output);
+      expect(report).toMatchObject({
+        executionStatus: "succeeded",
+        liveRecommendation: "NO-GO",
+        successfullyProcessed: 3,
+      });
+      for (const [index, sample] of report.samples.entries()) {
+        expect(sample).toMatchObject({
+          transactionHash: fixtures[index].anchor.transactionHash,
+          launchBlockHash: fixtures[index].anchor.blockHash,
+          anchor: {
+            blockNumber: fixtures[index].anchor.blockNumber.toString(),
+            logIndex: fixtures[index].anchor.logIndex,
+          },
+        });
+        expect(sample.snapshots[0].blockHash).toBe(fixtures[index].anchor.blockHash);
+      }
+    },
+  );
+  it.each([
+    ["blockHash", `0x${"f".repeat(64)}`, "RPC_PROVENANCE_INVALID"],
+    ["address", fixtures[0].token, "RPC_PROVENANCE_INVALID"],
+    ["blockHash", null, "RPC_PROVENANCE_INVALID"],
+    ["blockHash", 123, "RPC_PROVENANCE_INVALID"],
+    ["blockHash", `0x${"g".repeat(64)}`, "RPC_PROVENANCE_INVALID"],
+    ["blockHash", `0x${"a".repeat(63)}`, "RPC_PROVENANCE_INVALID"],
+    ["blockHash", `0x${"a".repeat(65)}`, "RPC_PROVENANCE_INVALID"],
+    ["address", null, "RPC_PROVENANCE_INVALID"],
+    ["address", 123, "RPC_PROVENANCE_INVALID"],
+    ["address", `0x${"g".repeat(40)}`, "RPC_PROVENANCE_INVALID"],
+    ["address", `0x${"a".repeat(39)}`, "RPC_PROVENANCE_INVALID"],
+    ["address", `0x${"a".repeat(41)}`, "RPC_PROVENANCE_INVALID"],
+    ["transactionHash", `0x${"f".repeat(64)}`, "CANONICAL_ANCHOR_INVALID"],
+    ["transactionHash", `0x${"a".repeat(63)}`, "RPC_PROVENANCE_INVALID"],
+    ["logIndex", "0x9", "RPC_PROVENANCE_INVALID"],
+    ["logIndex", null, "RPC_PROVENANCE_INVALID"],
+    ["blockNumber", "0x1", "RPC_PROVENANCE_INVALID"],
+    ["blockNumber", "0x00", "RPC_PROVENANCE_INVALID"],
+    ["removed", true, "RPC_PROVENANCE_INVALID"],
+  ] as const)(
+    "rejects malformed or conflicting %s %j without source reads",
+    async (field, value, code) => {
+      const fetchFn = transport((request) => {
+        if (request.method !== "eth_getLogs") return;
+        const filter = request.params[0] as { fromBlock: string };
+        const fixture = fixtures.find(
+          (item) => toHex(item.anchor.blockNumber) === filter.fromBlock,
+        )!;
+        return [{ ...launchLog(fixture), [field]: value }];
+      });
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        fetchFn,
+      );
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        executionStatus: "failed",
+        executionCode: code,
+        stage: "metadata_proof",
+        liveRecommendation: "BLOCKED",
+        successfullyProcessed: 0,
+      });
+      expect(
+        report.samples.every(
+          (sample: { code: string; snapshots: unknown[] }) =>
+            sample.code === code && sample.snapshots.length === 0,
+        ),
+      ).toBe(true);
+      const methods = fetchFn.mock.calls.map(
+        ([, init]) => (JSON.parse(String(init?.body)) as Request).method,
+      );
+      expect(methods).not.toContain("eth_call");
+      expect(methods).not.toContain("eth_getCode");
+    },
+  );
   it("fails the pinned historical hash", async () => {
     const report = await runMetadataProof(
       createMetadataRpc(
@@ -1040,6 +1164,77 @@ describe("runtime comparison retains full evidence", () => {
 });
 
 describe("transport resource admission", () => {
+  it.each([
+    "RUN_DEADLINE_EXCEEDED",
+    "RPC_ATTEMPT_LIMIT_EXCEEDED",
+    "RPC_OPERATION_LIMIT_EXCEEDED",
+  ] as const)(
+    "reports real admission rejection %s at RPC stage with complete CLI context",
+    async (code) => {
+      const fetchFn = transport();
+      let now = 0;
+      const context = createMetadataDiagnosticContext();
+      const rpc = createMetadataRpc(
+        "https://rpc.invalid/private-key",
+        fetchFn,
+        {
+          ...metadataLimits,
+          ...(code === "RPC_ATTEMPT_LIMIT_EXCEEDED" ? { maxAttempts: 0 } : {}),
+          ...(code === "RPC_OPERATION_LIMIT_EXCEEDED" ? { maxLogicalOperations: 0 } : {}),
+        },
+        () => now,
+      );
+      if (code === "RUN_DEADLINE_EXCEEDED") now = metadataLimits.maxRuntimeMs;
+      const spy = vi.spyOn(metadataRpc, "createMetadataRpc").mockReturnValueOnce(rpc);
+      try {
+        const result = await metadataProofMain(
+          { ROBINHOOD_RPC_URL: "https://rpc.invalid/private-key" },
+          [],
+          fetchFn,
+          context,
+        );
+        expect(result.exitCode).toBe(1);
+        const report = JSON.parse(result.output);
+        expectDiagnosticContext(report);
+        expect(report).toMatchObject({
+          runId: context.runId,
+          executionStatus: "failed",
+          executionCode: code,
+          stage: "rpc",
+          retryable: false,
+          liveRecommendation: "BLOCKED",
+          sampleContext: { startedSamples: 0 },
+          rangeContext: { comparisonBlockNumber: null, comparisonBlockHash: null },
+        });
+        expect(result.output).not.toContain("private-key");
+        expect(report.metrics.physicalAttempts).toBe(0);
+        expect(fetchFn).not.toHaveBeenCalled();
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+  it.each([
+    "RPC_REQUEST_FAILED",
+    "RPC_TIMEOUT",
+    "RPC_RATE_LIMITED",
+    "RPC_JSONRPC_DETERMINISTIC",
+    "RPC_RESPONSE_TOO_LARGE",
+    "RPC_CONTENT_ENCODING_UNSUPPORTED",
+    "ARCHIVE_STATE_UNAVAILABLE",
+  ])("retains RPC-stage classification and context for %s", async (code) => {
+    const rpc = createMetadataRpc("https://rpc.invalid", transport());
+    vi.spyOn(rpc, "request").mockRejectedValueOnce(new MetadataFailure(code));
+    const report = await runMetadataProof(rpc);
+    expectDiagnosticContext(report);
+    expect(report).toMatchObject({
+      executionCode: code,
+      stage: "rpc",
+      retryable: false,
+      executionStatus: "failed",
+      liveRecommendation: "BLOCKED",
+    });
+  });
   it("rejects transaction submission and invalid limits before dispatch", async () => {
     const fetchFn = transport();
     await expect(

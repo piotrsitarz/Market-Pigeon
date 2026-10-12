@@ -54,6 +54,9 @@ export type MetadataDiagnosticContext = ReturnType<typeof createMetadataDiagnost
 
 function metadataFailureStage(code: string): string {
   return [
+    "RUN_DEADLINE_EXCEEDED",
+    "RPC_ATTEMPT_LIMIT_EXCEEDED",
+    "RPC_OPERATION_LIMIT_EXCEEDED",
     "RPC_REQUEST_FAILED",
     "RPC_TIMEOUT",
     "RPC_RATE_LIMITED",
@@ -192,12 +195,16 @@ async function resolveLaunch(
   const log = value as Record<string, unknown>;
   if (
     quantity(log.blockNumber) !== anchor.blockNumber ||
-    log.blockHash !== blockHash ||
+    typeof log.blockHash !== "string" ||
+    !hashPattern.test(log.blockHash) ||
+    log.blockHash.toLowerCase() !== blockHash ||
     typeof log.transactionHash !== "string" ||
     !hashPattern.test(log.transactionHash) ||
     quantity(log.logIndex) !== BigInt(anchor.logIndex) ||
     log.removed !== false ||
-    log.address !== ponsV2Deployment.factory.toLowerCase() ||
+    typeof log.address !== "string" ||
+    !/^0x[0-9a-fA-F]{40}$/.test(log.address) ||
+    log.address.toLowerCase() !== ponsV2Deployment.factory.toLowerCase() ||
     !Array.isArray(log.topics) ||
     log.topics.length !== 4 ||
     log.topics.some((topic: unknown) => typeof topic !== "string" || !hashPattern.test(topic)) ||
@@ -214,7 +221,7 @@ async function resolveLaunch(
     address: ponsV2Deployment.factory,
     blockNumber: anchor.blockNumber,
     blockHash: blockHash as Hex,
-    transactionHash: log.transactionHash as Hex,
+    transactionHash: log.transactionHash.toLowerCase() as Hex,
     logIndex: anchor.logIndex,
     topics: log.topics as Hex[],
     data: log.data as Hex,
