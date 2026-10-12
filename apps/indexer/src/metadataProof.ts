@@ -64,6 +64,7 @@ function metadataFailureStage(code: string): string {
     "RPC_RESPONSE_TOO_LARGE",
     "RPC_CONTENT_ENCODING_UNSUPPORTED",
     "RPC_PROVENANCE_INVALID",
+    "RETURN_HEX_INVALID",
     "ARCHIVE_STATE_UNAVAILABLE",
   ].includes(code)
     ? "rpc"

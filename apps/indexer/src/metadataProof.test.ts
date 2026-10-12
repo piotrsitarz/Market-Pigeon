@@ -826,8 +826,89 @@ describe("bounded read-only metadata proof", () => {
       expect(diagnostic).toMatchObject({
         executionStatus: "failed",
         liveRecommendation: "BLOCKED",
-        stage: kind === "transport" ? "rpc" : "metadata_proof",
+        stage: kind === "transport" || kind === "unexpected_return" ? "rpc" : "metadata_proof",
       });
+      if (kind === "unexpected_return") {
+        expect(diagnostic.executionCode).toBe("RETURN_HEX_INVALID");
+        expect(diagnostic.completeCandidateInterfaceObservations).toBe(0);
+      }
+    },
+  );
+  it.each(
+    (["token_getter", "factory_code", "snapshot_code"] as const).flatMap((target) =>
+      ["provider-body-private-key", "0x0"].map((raw) => [target, raw] as const),
+    ),
+  )(
+    "rejects malformed %s result %j as an RPC failure without decoding evidence",
+    async (target, raw) => {
+      const codeReads = new Map<string, number>();
+      const fetchFn = transport((request) => {
+        if (request.method === "eth_getCode") {
+          const address = String(request.params[0]).toLowerCase();
+          if (target === "factory_code" && address === ponsV2Deployment.factory.toLowerCase())
+            return raw;
+          if (
+            target === "snapshot_code" &&
+            fixtures.some((item) => item.token.toLowerCase() === address)
+          ) {
+            const count = (codeReads.get(address) ?? 0) + 1;
+            codeReads.set(address, count);
+            // Odd reads verify canonical launches; even reads are metadata snapshots.
+            if (count % 2 === 0) return raw;
+          }
+        }
+        if (target === "token_getter" && request.method === "eth_call") {
+          const call = request.params[0] as { to: string; data: Hex };
+          if (
+            fixtures.some((item) => item.token.toLowerCase() === call.to.toLowerCase()) &&
+            decodeFunctionData({ abi: tokenAbi, data: call.data }).functionName === "name"
+          )
+            return raw;
+        }
+      });
+      const context = createMetadataDiagnosticContext();
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid/private-key" },
+        [],
+        fetchFn,
+        context,
+      );
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        runId: context.runId,
+        executionStatus: "failed",
+        executionCode: "RETURN_HEX_INVALID",
+        stage: "rpc",
+        liveRecommendation: "BLOCKED",
+        completeCandidateInterfaceObservations: 0,
+      });
+      expect(result.output).not.toContain("private-key");
+      expect(result.output).not.toContain("provider-body");
+      for (const sample of report.samples) {
+        if (target === "factory_code") expect(sample.snapshots).toHaveLength(0);
+        else {
+          expect(sample.sourceStatus).toBe("canonical_launch_reverified_metadata_independent");
+          expect(sample.snapshots).toHaveLength(2);
+          for (const snapshot of sample.snapshots) {
+            if (target === "token_getter") {
+              expect(
+                snapshot.getters.filter((item: { getter: string }) => item.getter === "name"),
+              ).toEqual([
+                { getter: "name", status: "failed_or_unavailable", code: "RETURN_HEX_INVALID" },
+              ]);
+              expect(
+                snapshot.getters.filter((item: { decoded?: unknown }) => item.decoded),
+              ).toHaveLength(8);
+            } else {
+              expect(snapshot.canonicality).toBe("RETURN_HEX_INVALID");
+              expect(snapshot.getters).toHaveLength(0);
+              expect(snapshot.tokenRuntimeHash).toBeUndefined();
+            }
+          }
+        }
+      }
     },
   );
   it("makes output compaction a nonzero CLI result even after complete observations", async () => {
@@ -1222,6 +1303,7 @@ describe("transport resource admission", () => {
     "RPC_RESPONSE_TOO_LARGE",
     "RPC_CONTENT_ENCODING_UNSUPPORTED",
     "RPC_PROVENANCE_INVALID",
+    "RETURN_HEX_INVALID",
     "ARCHIVE_STATE_UNAVAILABLE",
   ])("retains RPC-stage classification and context for %s", async (code) => {
     const rpc = createMetadataRpc("https://rpc.invalid", transport());
