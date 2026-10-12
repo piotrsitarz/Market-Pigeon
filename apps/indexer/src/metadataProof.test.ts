@@ -437,7 +437,12 @@ describe("bounded read-only metadata proof", () => {
                     )
                   : log.blockHash,
             address: emitterCase === "checksum" ? ponsV2Deployment.factory : log.address,
-            transactionHash: `0x${log.transactionHash.slice(2).toUpperCase()}`,
+            transactionHash:
+              hashCase === "mixed"
+                ? log.transactionHash.replace(/[a-f]/g, (digit, offset: number) =>
+                    offset % 2 ? digit.toUpperCase() : digit,
+                  )
+                : `0x${log.transactionHash.slice(2).toUpperCase()}`,
           },
         ];
       });
@@ -479,8 +484,10 @@ describe("bounded read-only metadata proof", () => {
     ["address", `0x${"g".repeat(40)}`, "RPC_PROVENANCE_INVALID"],
     ["address", `0x${"a".repeat(39)}`, "RPC_PROVENANCE_INVALID"],
     ["address", `0x${"a".repeat(41)}`, "RPC_PROVENANCE_INVALID"],
-    ["transactionHash", `0x${"f".repeat(64)}`, "CANONICAL_ANCHOR_INVALID"],
+    ["transactionHash", `0x${"f".repeat(64)}`, "RPC_PROVENANCE_INVALID"],
     ["transactionHash", `0x${"a".repeat(63)}`, "RPC_PROVENANCE_INVALID"],
+    ["transactionHash", undefined, "RPC_PROVENANCE_INVALID"],
+    ["transactionHash", `0x${"g".repeat(64)}`, "RPC_PROVENANCE_INVALID"],
     ["logIndex", "0x9", "RPC_PROVENANCE_INVALID"],
     ["logIndex", null, "RPC_PROVENANCE_INVALID"],
     ["blockNumber", "0x1", "RPC_PROVENANCE_INVALID"],
@@ -508,7 +515,7 @@ describe("bounded read-only metadata proof", () => {
       expect(report).toMatchObject({
         executionStatus: "failed",
         executionCode: code,
-        stage: code === "RPC_PROVENANCE_INVALID" ? "rpc" : "metadata_proof",
+        stage: "rpc",
         liveRecommendation: "BLOCKED",
         successfullyProcessed: 0,
       });
@@ -525,6 +532,101 @@ describe("bounded read-only metadata proof", () => {
       expect(methods).not.toContain("eth_getCode");
     },
   );
+  it.each([null, { number: "0x1", hash: blockHash }, { number: toHex(69_999_980), hash: "0x00" }])(
+    "attributes malformed or conflicting provider headers %j to RPC provenance",
+    async (header) => {
+      const fetchFn = transport((request) =>
+        request.method === "eth_getBlockByNumber" ? header : undefined,
+      );
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        fetchFn,
+      );
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        executionStatus: "failed",
+        executionCode: "RPC_PROVENANCE_INVALID",
+        stage: "rpc",
+        liveRecommendation: "BLOCKED",
+        sampleContext: { startedSamples: 0 },
+      });
+      expect(fetchFn.mock.calls).toHaveLength(3);
+    },
+  );
+  it("distinguishes malformed log-list responses from unavailable reviewed samples", async () => {
+    for (const logs of [null, []]) {
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        transport((request) => (request.method === "eth_getLogs" ? logs : undefined)),
+      );
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        executionStatus: "failed",
+        liveRecommendation: "BLOCKED",
+        executionCode: logs === null ? "RPC_PROVENANCE_INVALID" : "REVIEWED_SAMPLE_UNAVAILABLE",
+        stage: logs === null ? "rpc" : "metadata_proof",
+      });
+      expect(
+        report.samples.every((sample: { snapshots: unknown[] }) => sample.snapshots.length === 0),
+      ).toBe(true);
+    }
+  });
+  it("rejects an invalid expected comparison anchor without blaming provider provenance", async () => {
+    const report = await runMetadataProof(createMetadataRpc("https://rpc.invalid", transport()), {
+      blockNumber: 68_000_000n,
+      blockHash: "0x00",
+    });
+    expectDiagnosticContext(report);
+    expect(report).toMatchObject({
+      executionCode: "CANONICAL_ANCHOR_INVALID",
+      stage: "metadata_proof",
+      executionStatus: "failed",
+      liveRecommendation: "BLOCKED",
+      sampleContext: { startedSamples: 0 },
+    });
+    expect(report.metrics.logicalMethods.eth_getBlockByNumber).toBeUndefined();
+  });
+  it("rejects a malformed reviewed transaction anchor before requesting its log", async () => {
+    const anchor = metadataSampleAnchors[0] as unknown as { transactionHash: string };
+    const original = anchor.transactionHash;
+    anchor.transactionHash = "0x00";
+    try {
+      const fetchFn = transport();
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        fetchFn,
+      );
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        executionStatus: "failed",
+        executionCode: "CANONICAL_ANCHOR_INVALID",
+        stage: "metadata_proof",
+        liveRecommendation: "BLOCKED",
+      });
+      expect(report.samples[0].snapshots).toHaveLength(0);
+      expect(
+        fetchFn.mock.calls.some(([, init]) => {
+          const request = JSON.parse(String(init?.body)) as Request;
+          return (
+            request.method === "eth_getLogs" &&
+            (request.params[0] as { fromBlock: string }).fromBlock ===
+              toHex(metadataSampleAnchors[0].blockNumber)
+          );
+        }),
+      ).toBe(false);
+    } finally {
+      anchor.transactionHash = original;
+    }
+  });
   it("fails the pinned historical hash", async () => {
     const report = await runMetadataProof(
       createMetadataRpc(
@@ -1297,6 +1399,7 @@ describe("transport resource admission", () => {
   );
   it.each([
     "RPC_REQUEST_FAILED",
+    "RPC_METHOD_FORBIDDEN",
     "RPC_TIMEOUT",
     "RPC_RATE_LIMITED",
     "RPC_JSONRPC_DETERMINISTIC",

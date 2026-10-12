@@ -57,6 +57,7 @@ function metadataFailureStage(code: string): string {
     "RUN_DEADLINE_EXCEEDED",
     "RPC_ATTEMPT_LIMIT_EXCEEDED",
     "RPC_OPERATION_LIMIT_EXCEEDED",
+    "RPC_METHOD_FORBIDDEN",
     "RPC_REQUEST_FAILED",
     "RPC_TIMEOUT",
     "RPC_RATE_LIMITED",
@@ -163,15 +164,17 @@ type Snapshot = {
 };
 
 async function header(rpc: Rpc, blockNumber: bigint, expected?: string): Promise<string> {
+  if (expected !== undefined && (typeof expected !== "string" || !hashPattern.test(expected)))
+    throw new MetadataFailure("CANONICAL_ANCHOR_INVALID");
   const value = await rpc.request("eth_getBlockByNumber", [toHex(blockNumber), false]);
-  if (!value || typeof value !== "object") throw new MetadataFailure("CANONICAL_ANCHOR_INVALID");
+  if (!value || typeof value !== "object") throw new MetadataFailure("RPC_PROVENANCE_INVALID");
   const item = value as { number?: unknown; hash?: unknown };
   if (
     quantity(item.number) !== blockNumber ||
     typeof item.hash !== "string" ||
     !hashPattern.test(item.hash)
   )
-    throw new MetadataFailure("CANONICAL_ANCHOR_INVALID");
+    throw new MetadataFailure("RPC_PROVENANCE_INVALID");
   if (expected && item.hash.toLowerCase() !== expected.toLowerCase())
     throw new MetadataFailure("CANONICALITY_MISMATCH");
   return item.hash.toLowerCase();
@@ -182,6 +185,11 @@ async function resolveLaunch(
   anchor: Anchor,
   blockHash: string,
 ): Promise<PonsV2LaunchLog> {
+  if (
+    anchor.transactionHash !== undefined &&
+    (typeof anchor.transactionHash !== "string" || !hashPattern.test(anchor.transactionHash))
+  )
+    throw new MetadataFailure("CANONICAL_ANCHOR_INVALID");
   const logs = await rpc.request("eth_getLogs", [
     {
       address: ponsV2Deployment.factory,
@@ -190,7 +198,8 @@ async function resolveLaunch(
       topics: ["0x8d4aad4953d0ca700d468f3753aa14432d1b35b43ec6409f051fb6aa43a89607"],
     },
   ]);
-  if (!Array.isArray(logs) || logs.length !== 1 || logs.length > rpc.limits.maxLogsPerBlock)
+  if (!Array.isArray(logs)) throw new MetadataFailure("RPC_PROVENANCE_INVALID");
+  if (logs.length !== 1 || logs.length > rpc.limits.maxLogsPerBlock)
     throw new MetadataFailure("REVIEWED_SAMPLE_UNAVAILABLE");
   const value: unknown = logs[0];
   if (!value || typeof value !== "object") throw new MetadataFailure("RPC_PROVENANCE_INVALID");
@@ -218,7 +227,7 @@ async function resolveLaunch(
     anchor.transactionHash &&
     log.transactionHash.toLowerCase() !== anchor.transactionHash.toLowerCase()
   )
-    throw new MetadataFailure("CANONICAL_ANCHOR_INVALID");
+    throw new MetadataFailure("RPC_PROVENANCE_INVALID");
   return {
     address: ponsV2Deployment.factory,
     blockNumber: anchor.blockNumber,
