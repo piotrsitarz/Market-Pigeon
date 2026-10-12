@@ -34,12 +34,14 @@ import { ponsV2Deployment, ponsV2Event, ponsV2AbiFragmentPayload } from "@market
 import { decodeMetadata, inspectString, metadataCandidates, type Getter } from "./metadataAbi.js";
 import { createMetadataRpc, metadataLimits } from "./metadataRpc.js";
 import {
+  createMetadataDiagnosticContext,
   formatMetadataReport,
   inspectRuntime,
   metadataSampleAnchors,
   runMetadataProof,
 } from "./metadataProof.js";
-import { metadataProofMain } from "./metadataProofCli.js";
+import * as metadataProof from "./metadataProof.js";
+import { metadataCliFailure, metadataProofMain } from "./metadataProofCli.js";
 import { compareRuntime } from "./metadataRuntime.js";
 
 function encoded(getter: Getter, result: unknown): Hex {
@@ -48,6 +50,30 @@ function encoded(getter: Getter, result: unknown): Hex {
 }
 function replaceWord(raw: Hex, offset: number, word: Hex): Hex {
   return `${raw.slice(0, 2 + offset * 2)}${word.slice(2)}${raw.slice(2 + offset * 2 + 64)}` as Hex;
+}
+
+function expectDiagnosticContext(report: Record<string, unknown>) {
+  expect(report.runId).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+  );
+  expect(report).toMatchObject({
+    chainId: 4663,
+    source: "pons-v2",
+    factory: ponsV2Deployment.factory,
+    adapterVersion: ponsV2Deployment.adapterVersion,
+    proofVersion: "mp-007a-2",
+    providerAlias: "configured-rpc",
+    sampleContext: { maxSamples: 3, startedSamples: expect.any(Number) },
+    rangeContext: {
+      comparisonBlockNumber: expect.toSatisfy(
+        (value: unknown) => value === null || typeof value === "string",
+      ),
+      comparisonBlockHash: expect.toSatisfy(
+        (value: unknown) => value === null || typeof value === "string",
+      ),
+    },
+    retryable: false,
+  });
 }
 
 describe("candidate ABI validation (simulated bytes only)", () => {
@@ -424,7 +450,7 @@ describe("bounded read-only metadata proof", () => {
     );
     expect(report.samples[0].code).toBe("TOKEN_RUNTIME_OBSERVATION_MISMATCH");
     expect(report.samples[0].immutability).toBe("unsupported_implementation");
-    expect(report.liveRecommendation).toBe("NO-GO");
+    expect(report.liveRecommendation).toBe("BLOCKED");
   });
   it("replays a pinned comparison block and rejects unconfirmed comparison state", async () => {
     const anchor = { blockNumber: 68_000_000n, blockHash };
@@ -503,7 +529,7 @@ describe("bounded read-only metadata proof", () => {
       expect(report.executionStatus).toBe("failed");
       expect(report.executionCode).toBe("TOKEN_RELATIONSHIP_MISMATCH");
       expect(report.interfaceEvidenceStatus).toBe("incomplete_required_observations");
-      expect(report.liveRecommendation).toBe("NO-GO");
+      expect(report.liveRecommendation).toBe("BLOCKED");
       expect(report.sourceOrCanonicalityFailures).toBe(3);
       expect(report.metadataFailures).toBe(6);
       for (const [index, sample] of report.samples.entries()) {
@@ -640,6 +666,12 @@ describe("bounded read-only metadata proof", () => {
         fetchFn,
       );
       expect(result.exitCode).toBe(0);
+      expectDiagnosticContext(JSON.parse(result.output));
+      expect(JSON.parse(result.output)).toMatchObject({
+        stage: "metadata_proof",
+        sampleContext: { startedSamples: 3 },
+        rangeContext: { comparisonBlockNumber: "69999980", comparisonBlockHash: blockHash },
+      });
       expect(JSON.parse(result.output)).toMatchObject({
         executionStatus: "succeeded",
         executionCode: "PROOF_COMPLETED",
@@ -665,7 +697,13 @@ describe("bounded read-only metadata proof", () => {
         fetchFn,
       );
       expect(result.exitCode).toBe(1);
-      expect(JSON.parse(result.output).executionStatus).toBe("failed");
+      const diagnostic = JSON.parse(result.output);
+      expectDiagnosticContext(diagnostic);
+      expect(diagnostic).toMatchObject({
+        executionStatus: "failed",
+        liveRecommendation: "BLOCKED",
+        stage: kind === "transport" ? "rpc" : "metadata_proof",
+      });
     },
   );
   it("makes output compaction a nonzero CLI result even after complete observations", async () => {
@@ -699,10 +737,15 @@ describe("bounded read-only metadata proof", () => {
     expect(result.exitCode).toBe(1);
     expect(Buffer.byteLength(result.output)).toBeLessThanOrEqual(metadataLimits.maxOutputBytes);
     expect(JSON.parse(result.output)).toMatchObject({
-      executionStatus: "succeeded",
+      executionStatus: "failed",
+      executionCode: "DIAGNOSTIC_LIMIT_EXCEEDED",
+      stage: "output",
       outputStatus: "decoded_values_omitted",
+      liveRecommendation: "BLOCKED",
+      sampleContext: { startedSamples: 3 },
       completeCandidateInterfaceObservations: 3,
     });
+    expectDiagnosticContext(JSON.parse(result.output));
   });
   it("does not infer archive availability from later-only metadata observations", async () => {
     const fetchFn = transport((request) => {
@@ -736,14 +779,193 @@ describe("bounded read-only metadata proof", () => {
       inspectRuntime(code, { deployer: fixtures[0].deployer }).relationshipPush32References,
     ).toEqual([{ field: "deployer", byteOffset: 1 }]);
   });
-  it("safely fails missing RPC config and rejects extra arguments without network", async () => {
-    expect(await metadataProofMain({}, [])).toMatchObject({ exitCode: 1 });
-    expect(
-      (await metadataProofMain({ ROBINHOOD_RPC_URL: "secret:private-key" }, [])).output,
-    ).not.toContain("private-key");
-    expect(
-      (await metadataProofMain({ ROBINHOOD_RPC_URL: "https://rpc.invalid" }, ["--scan"])).output,
-    ).toContain("CONFIG_INVALID");
+  it.each([
+    [{}, [], "RPC_URL_MISSING", "rpc_configuration"],
+    [{ ROBINHOOD_RPC_URL: "" }, [], "RPC_URL_MISSING", "rpc_configuration"],
+    [{ ROBINHOOD_RPC_URL: "secret:private-key" }, [], "RPC_URL_INVALID", "rpc_configuration"],
+    [
+      { ROBINHOOD_RPC_URL: "https://user:private-key@" },
+      [],
+      "RPC_URL_INVALID",
+      "rpc_configuration",
+    ],
+    [
+      { ROBINHOOD_RPC_URL: "https://user:private-key@rpc.invalid/api-token?key=query-secret" },
+      ["--scan", "argument-secret"],
+      "CLI_ARGUMENTS_INVALID",
+      "argument_validation",
+    ],
+  ] as const)(
+    "includes invocation context for configuration failure %j %j",
+    async (env, argv, code, stage) => {
+      const fetchFn = transport();
+      const result = await metadataProofMain(env, argv, fetchFn);
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        executionStatus: "failed",
+        executionCode: code,
+        code,
+        stage,
+        liveRecommendation: "BLOCKED",
+        sampleContext: { maxSamples: 3, startedSamples: 0 },
+        rangeContext: { comparisonBlockNumber: null, comparisonBlockHash: null },
+      });
+      expect(report.samples).toBeUndefined();
+      expect(report.metrics).toBeUndefined();
+      for (const secret of [
+        "private-key",
+        "api-token",
+        "query-secret",
+        "argument-secret",
+        "rpc.invalid",
+      ])
+        expect(result.output).not.toContain(secret);
+      expect(fetchFn).not.toHaveBeenCalled();
+    },
+  );
+  it("creates a distinct valid run identity before validation for every invocation", async () => {
+    const results = await Promise.all([metadataProofMain({}, []), metadataProofMain({}, [])]);
+    const ids = results.map((result) => {
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      return report.runId;
+    });
+    expect(new Set(ids).size).toBe(2);
+  });
+  it("retains context for a sanitized provider failure without echoing credentials or provider text", async () => {
+    const context = createMetadataDiagnosticContext();
+    const result = await metadataProofMain(
+      { ROBINHOOD_RPC_URL: "https://user:private-key@rpc.invalid/api-token?key=query-secret" },
+      [],
+      transport((request) => rpcError(request, -32000)),
+      context,
+    );
+    expect(result.exitCode).toBe(1);
+    const report = JSON.parse(result.output);
+    expectDiagnosticContext(report);
+    expect(report).toMatchObject({
+      runId: context.runId,
+      executionStatus: "failed",
+      executionCode: "RPC_JSONRPC_DETERMINISTIC",
+      stage: "rpc",
+      liveRecommendation: "BLOCKED",
+      sampleContext: { startedSamples: 0 },
+      rangeContext: { comparisonBlockNumber: null, comparisonBlockHash: null },
+    });
+    for (const secret of [
+      "private-key",
+      "api-token",
+      "query-secret",
+      "private-revert",
+      "rpc.invalid",
+    ])
+      expect(result.output).not.toContain(secret);
+  });
+  it("keeps the invocation identity when proof initialization unexpectedly throws", async () => {
+    const context = createMetadataDiagnosticContext();
+    const spy = vi
+      .spyOn(metadataProof, "runMetadataProof")
+      .mockRejectedValueOnce(new Error("private-key untrusted failure message"));
+    try {
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        transport(),
+        context,
+      );
+      expect(spy).toHaveBeenCalledWith(expect.anything(), undefined, context);
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        runId: context.runId,
+        executionCode: "PROOF_INTERNAL_FAILURE",
+        stage: "metadata_proof",
+        executionStatus: "failed",
+        liveRecommendation: "BLOCKED",
+      });
+      expect(result.output).not.toContain("private-key");
+      expect(result.output).not.toContain("untrusted failure message");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("keeps full context and the same run ID when output formatting throws", async () => {
+    const context = createMetadataDiagnosticContext();
+    const spy = vi.spyOn(metadataProof, "formatMetadataReport").mockImplementationOnce(() => {
+      throw new Error("private-key raw formatter error");
+    });
+    try {
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        transport(),
+        context,
+      );
+      expect(result.exitCode).toBe(1);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        runId: context.runId,
+        executionStatus: "failed",
+        executionCode: "OUTPUT_FORMAT_FAILED",
+        stage: "output",
+        outputStatus: "failed",
+        liveRecommendation: "BLOCKED",
+        sampleContext: { startedSamples: 3 },
+      });
+      expect(result.output).not.toContain("private-key");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("restores mandatory context when the formatter emits its minimal size-limit envelope", async () => {
+    const context = createMetadataDiagnosticContext();
+    const format = metadataProof.formatMetadataReport;
+    const spy = vi
+      .spyOn(metadataProof, "formatMetadataReport")
+      .mockImplementationOnce((report, maxBytes) =>
+        format({ ...report, huge: "x".repeat(metadataLimits.maxOutputBytes) }, maxBytes),
+      );
+    try {
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        transport(),
+        context,
+      );
+      expect(result.exitCode).toBe(1);
+      expect(Buffer.byteLength(result.output)).toBeLessThanOrEqual(metadataLimits.maxOutputBytes);
+      const report = JSON.parse(result.output);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        runId: context.runId,
+        executionCode: "DIAGNOSTIC_LIMIT_EXCEEDED",
+        executionStatus: "failed",
+        stage: "output",
+        outputStatus: "failed",
+        liveRecommendation: "BLOCKED",
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it("uses the same complete context for stdout failure diagnostics", () => {
+    const context = createMetadataDiagnosticContext();
+    const result = metadataCliFailure(context, "OUTPUT_WRITE_FAILED", "output");
+    expect(result.exitCode).toBe(1);
+    const report = JSON.parse(result.output);
+    expectDiagnosticContext(report);
+    expect(report).toMatchObject({
+      runId: context.runId,
+      executionStatus: "failed",
+      executionCode: "OUTPUT_WRITE_FAILED",
+      stage: "output",
+      outputStatus: "failed",
+      liveRecommendation: "BLOCKED",
+    });
   });
 });
 

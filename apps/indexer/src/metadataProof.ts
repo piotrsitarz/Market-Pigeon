@@ -32,6 +32,40 @@ import { metadataLimits, type createMetadataRpc } from "./metadataRpc.js";
 import { compareRuntime, inspectRuntime } from "./metadataRuntime.js";
 export { inspectRuntime } from "./metadataRuntime.js";
 
+/** Safe invocation identity, created before configuration or provider access. */
+export function createMetadataDiagnosticContext() {
+  return {
+    runId: randomUUID(),
+    proofVersion: "mp-007a-2",
+    chainId: ponsV2Deployment.chainId,
+    source: ponsV2Deployment.generation,
+    factory: ponsV2Deployment.factory,
+    adapterVersion: ponsV2Deployment.adapterVersion,
+    providerAlias: "configured-rpc",
+    sampleContext: { maxSamples: metadataLimits.maxSamples, startedSamples: 0 },
+    rangeContext: {
+      comparisonBlockNumber: null as string | null,
+      comparisonBlockHash: null as string | null,
+    },
+  };
+}
+
+export type MetadataDiagnosticContext = ReturnType<typeof createMetadataDiagnosticContext>;
+
+function metadataFailureStage(code: string): string {
+  return [
+    "RPC_REQUEST_FAILED",
+    "RPC_TIMEOUT",
+    "RPC_RATE_LIMITED",
+    "RPC_JSONRPC_DETERMINISTIC",
+    "RPC_RESPONSE_TOO_LARGE",
+    "RPC_CONTENT_ENCODING_UNSUPPORTED",
+    "ARCHIVE_STATE_UNAVAILABLE",
+  ].includes(code)
+    ? "rpc"
+    : "metadata_proof";
+}
+
 // MP-002A immutable anchor + two specific MP-006C reviewed single-launch records.
 // MP-006C supplied the block/log coordinates. The bounded 2026-10-11 proof
 // resolved and reverified their complete identities; retained below for replay.
@@ -290,6 +324,7 @@ async function snapshot(
 export async function runMetadataProof(
   rpc: Rpc,
   comparisonAnchor?: { blockNumber: bigint; blockHash: string },
+  context: MetadataDiagnosticContext = createMetadataDiagnosticContext(),
 ) {
   const samples: {
     anchor: { blockNumber: string; logIndex: number };
@@ -308,15 +343,10 @@ export async function runMetadataProof(
   }[] = [];
   const runtimes: { code: Hex; relationships: Record<string, Address> }[] = [];
   const report = {
-    runId: randomUUID(),
-    proofVersion: "mp-007a-2",
+    ...context,
     executionStatus: "failed",
     executionCode: "LIVE_EVIDENCE_INCOMPLETE",
     interfaceEvidenceStatus: "incomplete_required_observations",
-    chainId: 4663,
-    factory: ponsV2Deployment.factory,
-    adapterVersion: ponsV2Deployment.adapterVersion,
-    providerAlias: "configured-rpc",
     stage: "metadata_proof",
     retryable: false,
     trustClasses: [
@@ -351,7 +381,9 @@ export async function runMetadataProof(
     if (laterBlock > confirmedBlock) throw new MetadataFailure("RANGE_NOT_CONFIRMED");
     if (laterBlock <= ponsV2Deployment.knownLaunch.blockNumber)
       throw new MetadataFailure("RANGE_NOT_CONFIRMED");
+    report.rangeContext.comparisonBlockNumber = laterBlock.toString();
     const laterHash = await header(rpc, laterBlock, comparisonAnchor?.blockHash);
+    report.rangeContext.comparisonBlockHash = laterHash;
     const tokens = new Set<string>();
     for (const anchor of metadataSampleAnchors) {
       const startedAt = rpc.now();
@@ -365,6 +397,7 @@ export async function runMetadataProof(
         logicalOperations: 0,
       };
       samples.push(sample);
+      report.sampleContext.startedSamples = samples.length;
       try {
         const launchHash = await header(
           rpc,
@@ -561,6 +594,10 @@ export async function runMetadataProof(
       report.completeCandidateInterfaceObservations === metadataSampleAnchors.length
         ? "complete_candidate_observations"
         : "complete_with_negative_interface_findings";
+  else {
+    report.liveRecommendation = "BLOCKED";
+    report.stage = metadataFailureStage(report.executionCode);
+  }
   return report;
 }
 
@@ -570,7 +607,7 @@ export function formatMetadataReport(
 ): string {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 128 || maxBytes > metadataLimits.maxOutputBytes)
     throw new MetadataFailure("CONFIG_INVALID");
-  const json = JSON.stringify({ ...report, outputStatus: "complete" });
+  const json = JSON.stringify({ ...report, outputStatus: report.outputStatus ?? "complete" });
   // Escape display controls, bidi and all non-ASCII without changing evidence.
   const escaped = json.replace(
     /[\u007f-\uffff]/g,
