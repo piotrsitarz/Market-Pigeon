@@ -508,7 +508,7 @@ describe("bounded read-only metadata proof", () => {
       expect(report).toMatchObject({
         executionStatus: "failed",
         executionCode: code,
-        stage: "metadata_proof",
+        stage: code === "RPC_PROVENANCE_INVALID" ? "rpc" : "metadata_proof",
         liveRecommendation: "BLOCKED",
         successfullyProcessed: 0,
       });
@@ -1221,6 +1221,7 @@ describe("transport resource admission", () => {
     "RPC_JSONRPC_DETERMINISTIC",
     "RPC_RESPONSE_TOO_LARGE",
     "RPC_CONTENT_ENCODING_UNSUPPORTED",
+    "RPC_PROVENANCE_INVALID",
     "ARCHIVE_STATE_UNAVAILABLE",
   ])("retains RPC-stage classification and context for %s", async (code) => {
     const rpc = createMetadataRpc("https://rpc.invalid", transport());
