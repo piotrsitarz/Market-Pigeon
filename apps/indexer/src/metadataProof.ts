@@ -4,6 +4,7 @@ import {
   DeterministicContractCallFailure,
   MalformedProviderResultFailure,
   ponsV2Deployment,
+  ponsV2Event,
   robinhoodChainIngestionConfirmationPolicy,
   ProofFailure,
   verifyPonsV2Launch,
@@ -14,6 +15,7 @@ import {
   getAddress,
   keccak256,
   parseAbi,
+  toEventSelector,
   toHex,
   zeroAddress,
   type Address,
@@ -129,6 +131,7 @@ export function metadataFailureCode(error: unknown): string {
 }
 
 const hashPattern = /^0x[0-9a-fA-F]{64}$/;
+const launchEventSignature = toEventSelector(ponsV2Event);
 function quantity(value: unknown): bigint {
   if (
     typeof value !== "string" ||
@@ -195,7 +198,7 @@ async function resolveLaunch(
       address: ponsV2Deployment.factory,
       fromBlock: toHex(anchor.blockNumber),
       toBlock: toHex(anchor.blockNumber),
-      topics: ["0x8d4aad4953d0ca700d468f3753aa14432d1b35b43ec6409f051fb6aa43a89607"],
+      topics: [launchEventSignature],
     },
   ]);
   if (!Array.isArray(logs)) throw new MetadataFailure("RPC_PROVENANCE_INVALID");
@@ -219,6 +222,7 @@ async function resolveLaunch(
     !Array.isArray(log.topics) ||
     log.topics.length !== 4 ||
     log.topics.some((topic: unknown) => typeof topic !== "string" || !hashPattern.test(topic)) ||
+    log.topics[0].toLowerCase() !== launchEventSignature ||
     typeof log.data !== "string" ||
     !/^0x[0-9a-fA-F]{192}$/.test(log.data)
   )
@@ -234,7 +238,7 @@ async function resolveLaunch(
     blockHash: blockHash as Hex,
     transactionHash: log.transactionHash.toLowerCase() as Hex,
     logIndex: anchor.logIndex,
-    topics: log.topics as Hex[],
+    topics: log.topics.map((topic: string) => topic.toLowerCase() as Hex),
     data: log.data as Hex,
   };
 }
@@ -275,7 +279,6 @@ async function snapshot(
     if (result.tokenRuntimeHash !== observedTokenRuntimeHash)
       throw new MetadataFailure("TOKEN_RUNTIME_OBSERVATION_MISMATCH");
     result.runtimeAnalysis = inspectRuntime(tokenCode, relationships);
-    retainRuntime?.(tokenCode);
     for (const getter of Object.keys(metadataCandidates) as Getter[]) {
       try {
         const raw = await rpc.request("eth_call", [
@@ -331,6 +334,7 @@ async function snapshot(
     } else result.consistency.push("getTokenInfo:unavailable");
     await header(rpc, blockNumber, blockHash);
     result.canonicality = "header_verified_before_and_after";
+    retainRuntime?.(tokenCode);
   } catch (error) {
     result.canonicality = metadataFailureCode(error);
     if (terminalCodes.has(result.canonicality))
@@ -359,7 +363,7 @@ export async function runMetadataProof(
     comparison?: string;
     logicalOperations: number;
   }[] = [];
-  const runtimes: { code: Hex; relationships: Record<string, Address> }[] = [];
+  const runtimes = new Map<Address, { code: Hex; relationships: Record<string, Address> }>();
   const report = {
     ...context,
     executionStatus: "failed",
@@ -449,7 +453,7 @@ export async function runMetadataProof(
             launchHash,
             relationships,
             anchor.observedTokenRuntimeHash,
-            (code) => runtimes.push({ code, relationships }),
+            (code) => runtimes.set(verified.token, { code, relationships }),
           ),
         );
         // Revalidate reviewed factory/curve relationships at the later observation.
@@ -503,36 +507,6 @@ export async function runMetadataProof(
         sample.logicalOperations = rpc.metrics.logicalOperations - operationsBefore;
       }
     }
-    const hashes = samples.flatMap((sample) =>
-      sample.snapshots.map((item) => item.tokenRuntimeHash).filter(Boolean),
-    );
-    report.runtimeComparison = hashes.length
-      ? new Set(hashes).size === 1
-        ? "equal_observed_bytes_semantics_unreviewed"
-        : "different_observed_bytes_requires_implementation_or_immutable_reference_review"
-      : "unavailable";
-    const maskedHashes = samples.flatMap((sample) =>
-      sample.snapshots.map((item) => item.runtimeAnalysis?.relationshipMaskedHash).filter(Boolean),
-    );
-    report.relationshipMaskedRuntimeComparison = maskedHashes.length
-      ? new Set(maskedHashes).size === 1
-        ? "equal_after_masking_only_verified_relationship_push32_words_not_source_equivalence"
-        : "differences_beyond_verified_relationship_words_require_review"
-      : "unavailable";
-    const baseline = runtimes[0];
-    if (baseline)
-      report.runtimeDifferences = runtimes
-        .slice(1)
-        .map((item) =>
-          compareRuntime(baseline.code, baseline.relationships, item.code, item.relationships),
-        );
-    const layouts = samples.flatMap((sample) =>
-      sample.snapshots.map((item) =>
-        JSON.stringify(item.runtimeAnalysis?.relationshipPush32References),
-      ),
-    );
-    if (new Set(layouts).size > 1)
-      report.relationshipMaskedRuntimeComparison = "relationship_layout_differs_not_comparable";
     const getterSuccess = samples.some(
       (sample) =>
         sample.snapshots[0]?.blockNumber === sample.anchor.blockNumber &&
@@ -615,6 +589,66 @@ export async function runMetadataProof(
   else {
     report.liveRecommendation = "BLOCKED";
     report.stage = metadataFailureStage(report.executionCode);
+  }
+  // Compare one launch-block runtime per reviewed token, only after the entire
+  // canonical population is complete. Partial evidence remains in snapshots.
+  if (
+    report.executionStatus === "succeeded" &&
+    structurallyComplete &&
+    new Set(samples.map((sample) => sample.token)).size === metadataSampleAnchors.length &&
+    new Set(
+      samples.map(
+        (sample) => `${sample.launchBlockHash}:${sample.transactionHash}:${sample.anchor.logIndex}`,
+      ),
+    ).size === metadataSampleAnchors.length &&
+    samples.every((sample, index) => {
+      const anchor = metadataSampleAnchors[index]!;
+      const historical = sample.snapshots[0]!;
+      return (
+        sample.token === anchor.token &&
+        sample.transactionHash === anchor.transactionHash &&
+        sample.launchBlockHash === anchor.blockHash &&
+        sample.anchor.blockNumber === anchor.blockNumber.toString() &&
+        sample.anchor.logIndex === anchor.logIndex &&
+        historical.blockNumber === sample.anchor.blockNumber &&
+        historical.blockHash === sample.launchBlockHash &&
+        typeof historical.tokenRuntimeHash === "string" &&
+        hashPattern.test(historical.tokenRuntimeHash) &&
+        historical.runtimeAnalysis?.originalRuntimeHash === historical.tokenRuntimeHash &&
+        runtimes.has(sample.token)
+      );
+    })
+  ) {
+    const historical = samples.map((sample) => sample.snapshots[0]!);
+    report.runtimeComparison =
+      new Set(historical.map((item) => item.tokenRuntimeHash)).size === 1
+        ? "equal_observed_bytes_semantics_unreviewed"
+        : "different_observed_bytes_requires_implementation_or_immutable_reference_review";
+    if (
+      historical.every(
+        (item) =>
+          typeof item.runtimeAnalysis?.relationshipMaskedHash === "string" &&
+          hashPattern.test(item.runtimeAnalysis.relationshipMaskedHash) &&
+          Array.isArray(item.runtimeAnalysis.relationshipPush32References),
+      )
+    ) {
+      report.relationshipMaskedRuntimeComparison =
+        new Set(historical.map((item) => item.runtimeAnalysis!.relationshipMaskedHash)).size === 1
+          ? "equal_after_masking_only_verified_relationship_push32_words_not_source_equivalence"
+          : "differences_beyond_verified_relationship_words_require_review";
+      const layouts = historical.map((item) =>
+        JSON.stringify(item.runtimeAnalysis!.relationshipPush32References),
+      );
+      if (new Set(layouts).size > 1)
+        report.relationshipMaskedRuntimeComparison = "relationship_layout_differs_not_comparable";
+      const population = samples.map((sample) => runtimes.get(sample.token!)!);
+      const baseline = population[0]!;
+      report.runtimeDifferences = population
+        .slice(1)
+        .map((item) =>
+          compareRuntime(baseline.code, baseline.relationships, item.code, item.relationships),
+        );
+    }
   }
   return report;
 }

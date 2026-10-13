@@ -31,6 +31,7 @@ vi.mock("viem", async (importOriginal) => {
   };
 });
 import { ponsV2Deployment, ponsV2Event, ponsV2AbiFragmentPayload } from "@market-pigeon/chain";
+import * as chain from "@market-pigeon/chain";
 import {
   decodeMetadata,
   inspectString,
@@ -50,6 +51,7 @@ import {
 import * as metadataProof from "./metadataProof.js";
 import { metadataCliFailure, metadataProofMain } from "./metadataProofCli.js";
 import { compareRuntime } from "./metadataRuntime.js";
+import * as metadataRuntime from "./metadataRuntime.js";
 
 function encoded(getter: Getter, result: unknown): Hex {
   const abi: Abi = parseAbi([metadataCandidates[getter]]);
@@ -80,6 +82,14 @@ function expectDiagnosticContext(report: Record<string, unknown>) {
       ),
     },
     retryable: false,
+  });
+}
+
+function expectRuntimeUnavailable(report: Record<string, unknown>) {
+  expect(report).toMatchObject({
+    runtimeComparison: "unavailable",
+    relationshipMaskedRuntimeComparison: "unavailable",
+    runtimeDifferences: [],
   });
 }
 
@@ -332,6 +342,13 @@ describe("bounded read-only metadata proof", () => {
       }
     }
     expect(report.liveRecommendation).toBe("NO-GO");
+    expect(report.runtimeComparison).toBe(
+      "different_observed_bytes_requires_implementation_or_immutable_reference_review",
+    );
+    expect(report.runtimeDifferences).toHaveLength(2);
+    expect(report.runtimeDifferences.map((item) => item.rightRuntimeHash)).toEqual(
+      metadataSampleAnchors.slice(1).map((anchor) => anchor.observedTokenRuntimeHash),
+    );
     expect(report.samples.every((sample) => sample.immutability === "inconclusive")).toBe(true);
     expect(ponsV2AbiFragmentPayload).toBe(originalAbiIdentity);
     expect(rpc.metrics.logicalOperations).toBe(rpc.metrics.physicalAttempts);
@@ -437,6 +454,7 @@ describe("bounded read-only metadata proof", () => {
                     )
                   : log.blockHash,
             address: emitterCase === "checksum" ? ponsV2Deployment.factory : log.address,
+            topics: [`0x${log.topics[0]!.slice(2).toUpperCase()}`, ...log.topics.slice(1)],
             transactionHash:
               hashCase === "mixed"
                 ? log.transactionHash.replace(/[a-f]/g, (digit, offset: number) =>
@@ -532,6 +550,169 @@ describe("bounded read-only metadata proof", () => {
       expect(methods).not.toContain("eth_getCode");
     },
   );
+  it.each([
+    ["different signature", [`0x${"f".repeat(64)}`, ...launchLog(fixtures[0]).topics.slice(1)]],
+    ["missing signature", [null, ...launchLog(fixtures[0]).topics.slice(1)]],
+    ["malformed signature", ["0x00", ...launchLog(fixtures[0]).topics.slice(1)]],
+    ["nonhex signature", [`0x${"g".repeat(64)}`, ...launchLog(fixtures[0]).topics.slice(1)]],
+    ["missing topics", undefined],
+    ["too few topics", launchLog(fixtures[0]).topics.slice(0, 3)],
+    ["too many topics", [...launchLog(fixtures[0]).topics, blockHash]],
+  ])("rejects %s before adapter verification or metadata reads", async (_case, topics) => {
+    const verify = vi.spyOn(chain, "verifyPonsV2Launch");
+    try {
+      const fetchFn = transport((request) => {
+        if (request.method !== "eth_getLogs") return;
+        const filter = request.params[0] as { fromBlock: string };
+        const fixture = fixtures.find(
+          (item) => toHex(item.anchor.blockNumber) === filter.fromBlock,
+        )!;
+        return [{ ...launchLog(fixture), topics }];
+      });
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid/private-key" },
+        [],
+        fetchFn,
+      );
+      const report = JSON.parse(result.output);
+      expect(result.exitCode).toBe(1);
+      expectDiagnosticContext(report);
+      expect(report).toMatchObject({
+        executionStatus: "failed",
+        executionCode: "RPC_PROVENANCE_INVALID",
+        stage: "rpc",
+        retryable: false,
+        liveRecommendation: "BLOCKED",
+        successfullyProcessed: 0,
+      });
+      for (const sample of report.samples) {
+        expect(sample.sourceStatus).toBe("blocked");
+        expect(sample.token).toBeUndefined();
+        expect(sample.transactionHash).toBeUndefined();
+        expect(sample.snapshots).toEqual([]);
+      }
+      expect(verify).not.toHaveBeenCalled();
+      const methods = fetchFn.mock.calls.map(
+        ([, init]) => (JSON.parse(String(init?.body)) as Request).method,
+      );
+      expect(methods).not.toContain("eth_call");
+      expect(methods).not.toContain("eth_getCode");
+      expect(result.output).not.toContain("private-key");
+      expectRuntimeUnavailable(report);
+    } finally {
+      verify.mockRestore();
+    }
+  });
+  it("compares equal runtimes only with the complete canonical reviewed population", async () => {
+    // Explicitly simulated identical runtime pins; never change the reviewed file.
+    const anchors = metadataSampleAnchors as unknown as { observedTokenRuntimeHash: Hex }[];
+    const original = anchors.map((anchor) => anchor.observedTokenRuntimeHash);
+    anchors.forEach((anchor) => {
+      anchor.observedTokenRuntimeHash = original[0];
+    });
+    try {
+      const report = await runMetadataProof(
+        createMetadataRpc(
+          "https://rpc.invalid",
+          transport((request) => {
+            if (
+              request.method === "eth_getCode" &&
+              fixtures.some(
+                (fixture) =>
+                  fixture.token.toLowerCase() === String(request.params[0]).toLowerCase(),
+              )
+            )
+              return "0x600100";
+          }),
+        ),
+      );
+      expect(report.executionStatus).toBe("succeeded");
+      expect(report.successfullyProcessed).toBe(3);
+      expect(report.runtimeComparison).toBe("equal_observed_bytes_semantics_unreviewed");
+      expect(report.relationshipMaskedRuntimeComparison).toBe(
+        "equal_after_masking_only_verified_relationship_push32_words_not_source_equivalence",
+      );
+      expect(report.runtimeDifferences).toHaveLength(2);
+      expect(report.runtimeDifferences.every((item) => item.differingBytes === 0)).toBe(true);
+      expect(report.liveRecommendation).toBe("NO-GO");
+    } finally {
+      anchors.forEach((anchor, index) => {
+        anchor.observedTokenRuntimeHash = original[index];
+      });
+    }
+  });
+  it.each([1, 2])(
+    "does not compare an incomplete population of %i canonical samples",
+    async (count) => {
+      const result = await metadataProofMain(
+        { ROBINHOOD_RPC_URL: "https://rpc.invalid" },
+        [],
+        transport((request) => {
+          if (
+            request.method === "eth_getLogs" &&
+            metadataSampleAnchors
+              .slice(count)
+              .some(
+                (anchor) =>
+                  toHex(anchor.blockNumber) ===
+                  (request.params[0] as { fromBlock: string }).fromBlock,
+              )
+          )
+            return [];
+        }),
+      );
+      const report = JSON.parse(result.output);
+      expect(result.exitCode).toBe(1);
+      expect(report.successfullyProcessed).toBe(count);
+      expect(report.executionStatus).toBe("failed");
+      expect(report.liveRecommendation).toBe("BLOCKED");
+      expectRuntimeUnavailable(report);
+    },
+  );
+  it.each([undefined, "0x00"])(
+    "does not claim masked equality with a missing/invalid masked hash %s",
+    async (hash) => {
+      const inspect = metadataRuntime.inspectRuntime;
+      const spy = vi
+        .spyOn(metadataRuntime, "inspectRuntime")
+        .mockImplementationOnce((code, relationships) => ({
+          ...inspect(code, relationships),
+          relationshipMaskedHash: hash as Hex,
+        }));
+      try {
+        const report = await runMetadataProof(
+          createMetadataRpc("https://rpc.invalid", transport()),
+        );
+        expect(report.executionStatus).toBe("succeeded");
+        expect(report.runtimeComparison).toBe(
+          "different_observed_bytes_requires_implementation_or_immutable_reference_review",
+        );
+        expect(report.relationshipMaskedRuntimeComparison).toBe("unavailable");
+        expect(report.runtimeDifferences).toEqual([]);
+      } finally {
+        spy.mockRestore();
+      }
+    },
+  );
+  it("excludes malformed runtime analysis from cross-token comparisons", async () => {
+    const inspect = metadataRuntime.inspectRuntime;
+    const spy = vi
+      .spyOn(metadataRuntime, "inspectRuntime")
+      .mockImplementationOnce((code, relationships) => ({
+        ...inspect(code, relationships),
+        originalRuntimeHash: "0x00",
+        relationshipPush32References: [{ field: "deployer", byteOffset: 1 }],
+      }));
+    try {
+      const report = await runMetadataProof(createMetadataRpc("https://rpc.invalid", transport()));
+      expect(report.samples[0].snapshots[0].tokenRuntimeHash).toBe(
+        metadataSampleAnchors[0].observedTokenRuntimeHash,
+      );
+      expectRuntimeUnavailable(report);
+    } finally {
+      spy.mockRestore();
+    }
+  });
   it.each([null, { number: "0x1", hash: blockHash }, { number: toHex(69_999_980), hash: "0x00" }])(
     "attributes malformed or conflicting provider headers %j to RPC provenance",
     async (header) => {
@@ -640,24 +821,33 @@ describe("bounded read-only metadata proof", () => {
     );
     expect(report.samples[0].code).toBe("CANONICALITY_MISMATCH");
   });
-  it("retains partial getter observations but rejects a changed closing header", async () => {
-    let historicalHeaders = 0;
-    const report = await runMetadataProof(
-      createMetadataRpc(
-        "https://rpc.invalid",
-        transport((request) => {
-          if (
-            request.method === "eth_getBlockByNumber" &&
-            request.params[0] === toHex(metadataSampleAnchors[0].blockNumber) &&
-            ++historicalHeaders === 4
-          )
-            return { number: request.params[0], hash: `0x${"f".repeat(64)}` };
-        }),
-      ),
-    );
-    expect(report.samples[0].snapshots[0].canonicality).toBe("CANONICALITY_MISMATCH");
-    expect(report.samples[0].snapshots[0].getters).toHaveLength(9);
-  });
+  it.each(["historical", "later"])(
+    "retains partial getter observations but rejects a changed %s closing header",
+    async (observation) => {
+      let historicalHeaders = 0;
+      const report = await runMetadataProof(
+        createMetadataRpc(
+          "https://rpc.invalid",
+          transport((request) => {
+            if (
+              request.method === "eth_getBlockByNumber" &&
+              request.params[0] ===
+                toHex(
+                  observation === "historical" ? metadataSampleAnchors[0].blockNumber : 69_999_980n,
+                ) &&
+              ++historicalHeaders === (observation === "historical" ? 4 : 3)
+            )
+              return { number: request.params[0], hash: `0x${"f".repeat(64)}` };
+          }),
+        ),
+      );
+      const snapshot = report.samples[0].snapshots[observation === "historical" ? 0 : 1];
+      expect(snapshot.canonicality).toBe("CANONICALITY_MISMATCH");
+      expect(snapshot.getters).toHaveLength(9);
+      expect(snapshot.tokenRuntimeHash).toBe(metadataSampleAnchors[0].observedTokenRuntimeHash);
+      expectRuntimeUnavailable(report);
+    },
+  );
   it("makes a token runtime change a visible implementation blocker", async () => {
     const report = await runMetadataProof(
       createMetadataRpc(
@@ -677,6 +867,7 @@ describe("bounded read-only metadata proof", () => {
     expect(report.samples[0].code).toBe("TOKEN_RUNTIME_OBSERVATION_MISMATCH");
     expect(report.samples[0].immutability).toBe("unsupported_implementation");
     expect(report.liveRecommendation).toBe("BLOCKED");
+    expectRuntimeUnavailable(report);
   });
   it("replays a pinned comparison block and rejects unconfirmed comparison state", async () => {
     const anchor = { blockNumber: 68_000_000n, blockHash };
@@ -814,6 +1005,8 @@ describe("bounded read-only metadata proof", () => {
       code: "RPC_RESPONSE_TOO_LARGE",
     });
     expect(report.metadataFailures).toBe(1);
+    expect(snapshot.tokenRuntimeHash).toBe(metadataSampleAnchors[0].observedTokenRuntimeHash);
+    expectRuntimeUnavailable(report);
   });
   it("reports unavailable historical state separately from ABI failures, never substitutes latest", async () => {
     const fetchFn = transport((request) =>
