@@ -21,11 +21,13 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 ## Now
 
-1. Finish Metadata / Source Design research: verify the deployed identity/read
-   surfaces, retain creator-declared onchain metadata provenance, bound untrusted
-   content, and preserve the no-automatic-server-fetch rule for arbitrary URLs.
-2. Decide whether to formally select candidate MP-007 — On-chain Launch Identity.
-   This documentation update does not select or implement it.
+1. MP-007A is implemented, offline-tested and live-executed against three reviewed
+   launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
+   observed at historical and later confirmed blocks. Token runtime/source
+   assurance and immutability remain inconclusive.
+2. MP-007B is NO-GO pending reviewed token runtime/source assurance and a separate
+   enrichment design/authorization. MP-007B/C remain deferred; preserve independent
+   metadata recovery and the no-automatic-server-fetch rule.
 3. Research MP-003B freshness/cost design in parallel. Compare bounded polling,
    WebSocket/subscription/event-driven, and hybrid approaches, including
    single-writer behavior, missed-event recovery, reorg reconciliation, archive
@@ -106,8 +108,8 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-The 2026-10-11 recommended sequence is candidate MP-007 — On-chain Launch
-Identity -> MP-003B freshness/live-ingestion research and, if approved, minimal
+The 2026-10-11 sequence now selects MP-007A only; MP-007B/C remain conditional.
+Next candidates include MP-003B freshness/live-ingestion research and, if approved, minimal
 ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
 enrichment -> evidence-based ranking/signals -> cohort/outcome intelligence.
 

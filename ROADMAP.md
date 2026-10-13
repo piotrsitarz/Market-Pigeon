@@ -151,10 +151,13 @@ for origin and deployer history; it was not required for the completed Discovery
 
 ### Later P1 slices
 
-Recommended sequence, with no new implementation capability selected here:
+MP-007A is selected as a bounded read-only deployment proof; MP-007B/C remain
+conditional and unselected. See [MP-007](tasks/MP-007.md) for evidence and gates.
+The recommended sequence after that proof is:
 
 ```text
-candidate MP-007 — On-chain Launch Identity
+MP-007A — Live On-chain Metadata Proof (selected)
+-> conditional MP-007B/C — independent enrichment / presentation
 -> MP-003B freshness/live-ingestion research and, if approved, minimal ingestion
 -> Market Context
 -> Creator / Deployer Intelligence
@@ -163,11 +166,11 @@ candidate MP-007 — On-chain Launch Identity
 -> cohort/outcome intelligence
 ```
 
-Finish Metadata / Source Design research, including deployed metadata interfaces,
-creator-declared provenance, bounded rendering, and the no-automatic-server-fetch
-rule, before deciding whether to formally select MP-007. Market Context and later
-capabilities remain unnumbered. Pons V1 is valuable for later historical and
-creator context; it is not necessarily the immediate next implementation.
+MP-007A implements and executes only a finite metadata verification harness.
+Observed getter support does not authorize persistence, presentation or URL
+fetching. Source correspondence/immutability remain qualified; MP-007B is NO-GO
+pending the documented runtime review. Market Context and later capabilities
+remain unnumbered. Pons V1 remains valuable later historical/creator context.
 
 ### MP-003B research priority — freshness
 

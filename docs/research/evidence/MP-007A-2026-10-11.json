@@ -1,0 +1,2411 @@
+{
+  "recordedDate": "2026-10-11",
+  "evidenceType": "read_only_configured_rpc_live_observations_not_source_equivalence",
+  "initialRun": {
+    "metrics": {
+      "logicalOperations": 126,
+      "physicalAttempts": 126,
+      "retries": 0,
+      "responseBytes": 856849,
+      "maxResponseBytesObserved": 48394,
+      "logicalMethods": {
+        "eth_chainId": 1,
+        "eth_blockNumber": 1,
+        "eth_getBlockByNumber": 19,
+        "eth_getLogs": 3,
+        "eth_getCode": 30,
+        "eth_call": 72
+      },
+      "physicalMethods": {
+        "eth_chainId": 1,
+        "eth_blockNumber": 1,
+        "eth_getBlockByNumber": 19,
+        "eth_getLogs": 3,
+        "eth_getCode": 30,
+        "eth_call": 72
+      },
+      "wallClockMs": 9163,
+      "providerBillingConsumption": "not measurable from available evidence"
+    },
+    "selectedSamples": 3,
+    "successfullyProcessed": 3
+  },
+  "replay": {
+    "runId": "3a21a386-eafb-4cf4-b98f-fd1aa6279b02",
+    "proofVersion": "mp-007a-1",
+    "chainId": 4663,
+    "factory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+    "adapterVersion": "mp-002a-1",
+    "providerAlias": "configured-rpc",
+    "stage": "metadata_proof",
+    "retryable": false,
+    "trustClasses": [
+      "canonical_onchain_fact",
+      "protocol_source_fact",
+      "creator_declared_onchain_metadata"
+    ],
+    "limits": {
+      "maxSamples": 3,
+      "maxLogicalOperations": 180,
+      "maxAttempts": 220,
+      "maxRetriesPerOperation": 1,
+      "maxRuntimeMs": 180000,
+      "requestTimeoutMs": 2900,
+      "maxResponseBytes": 262144,
+      "maxOutputBytes": 262144,
+      "maxLogsPerBlock": 4,
+      "concurrency": 1,
+      "historicalBlocks": 3
+    },
+    "selectedSamples": 3,
+    "successfullyProcessed": 3,
+    "completeCandidateInterfaceObservations": 3,
+    "metadataFailures": 0,
+    "sourceOrCanonicalityFailures": 0,
+    "liveRecommendation": "NO-GO",
+    "code": "TOKEN_RUNTIME_SOURCE_UNREVIEWED",
+    "samples": [
+      {
+        "anchor": {
+          "blockNumber": "67363698",
+          "logIndex": 6
+        },
+        "sourceStatus": "canonical_launch_reverified_metadata_independent",
+        "snapshots": [
+          {
+            "blockNumber": "67363698",
+            "blockHash": "0x56a939813643b19253a85381d23b5e33538150d5d00713aec619239be3f5a0ba",
+            "canonicality": "header_verified_before_and_after",
+            "getters": [
+              {
+                "getter": "name",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "CatBrain",
+                  "rawBytes": 96,
+                  "rawHash": "0x5d28cecca6076471e4a60bb41330cfb0fb1511419e4a2cbc6a812944a9a630ad",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function name() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "symbol",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "CATBRAIN",
+                  "rawBytes": 96,
+                  "rawHash": "0xc0973943877eacc6bb7abc61b2eb7ea5ff1dbf6f43c145b32a0e7e1cd92f6c04",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function symbol() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "getTokenInfo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+                    "https://j7m.io/m/9bTVPnF3sn",
+                    "",
+                    {
+                      "twitter": "https://x.com/prburman/status/2101392401180901705",
+                      "telegram": "",
+                      "discord": "",
+                      "website": "https://usepaid.app/",
+                      "farcaster": ""
+                    }
+                  ],
+                  "rawBytes": 640,
+                  "rawHash": "0x7126c8f4b33b8fcb41a5421b4bbf9e8fd14480f6f3cb4b1eff7bb93aa50c86b6",
+                  "strings": [
+                    {
+                      "bytes": 27,
+                      "codePoints": 27,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 49,
+                      "codePoints": 49,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, string tokenDescription, (string twitter, string telegram, string discord, string website, string farcaster) tokenSocials)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "socials",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "https://x.com/prburman/status/2101392401180901705",
+                    "",
+                    "",
+                    "https://usepaid.app/",
+                    ""
+                  ],
+                  "rawBytes": 416,
+                  "rawHash": "0x2b4f728d9327791cf5ecf1f39a7e30336126686c74d2bbf0c632aea55f88dd78",
+                  "strings": [
+                    {
+                      "bytes": 49,
+                      "codePoints": 49,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function socials() view returns (string twitter, string telegram, string discord, string website, string farcaster)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "logo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "https://j7m.io/m/9bTVPnF3sn",
+                  "rawBytes": 96,
+                  "rawHash": "0x7aecdbe8fc7f23bd43bca8f0e3c31061289b0805084c7ce8754bbf620429de98",
+                  "strings": [
+                    {
+                      "bytes": 27,
+                      "codePoints": 27,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function logo() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "description",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "",
+                  "rawBytes": 64,
+                  "rawHash": "0x569e75fc77c1a856f6daaf9e69d8a9566ca34aa47f9133711ce065a571af0cfd",
+                  "strings": [
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function description() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "deployer",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+                  "rawBytes": 32,
+                  "rawHash": "0x88312239f1d7d2ec74152965fb27df1929bc5dd47f21352c0c208b15a4384bd5",
+                  "strings": [],
+                  "returnShape": "function deployer() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "launchFactory",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+                  "rawBytes": 32,
+                  "rawHash": "0x3e38d0ed529384c21569fe3cf29253d5095036d9e7ee1c83e3d81a02da9f8aaa",
+                  "strings": [],
+                  "returnShape": "function launchFactory() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "curve",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x73Ac168D046F8Be2Db136741eC778736f001Eb21",
+                  "rawBytes": 32,
+                  "rawHash": "0x98925b76a590a6f1474dc2f42d8ab408b94744773ebbd7ad284dfb28c16c5470",
+                  "strings": [],
+                  "returnShape": "function curve() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              }
+            ],
+            "consistency": ["logo:equal", "description:equal", "socials:equal"],
+            "tokenRuntimeHash": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+            "runtimeAnalysis": {
+              "bytes": 3248,
+              "delegatecallObserved": false,
+              "callcodeObserved": false,
+              "storageWriteObserved": true,
+              "minimalProxyPattern": false,
+              "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+              "sourceCorrespondence": "unproven",
+              "relationshipPush32References": [
+                {
+                  "field": "deployer",
+                  "byteOffset": 379
+                },
+                {
+                  "field": "deployer",
+                  "byteOffset": 529
+                },
+                {
+                  "field": "curve",
+                  "byteOffset": 1094
+                },
+                {
+                  "field": "launchFactory",
+                  "byteOffset": 1357
+                }
+              ],
+              "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+              "selectorEqualityComparisons": [
+                "0x06fdde03",
+                "0x095ea7b3",
+                "0x18160ddd",
+                "0x23b872dd",
+                "0x313ce567",
+                "0x42966c68",
+                "0x536dac9b",
+                "0x53cd512a",
+                "0x70a08231",
+                "0x7165485d",
+                "0x7284e416",
+                "0x79cc6790",
+                "0x95d89b41",
+                "0xa9059cbb",
+                "0xabb1dc44",
+                "0xd5f39488",
+                "0xdd62ed3e",
+                "0xfb7f21eb"
+              ]
+            }
+          },
+          {
+            "blockNumber": "85768689",
+            "blockHash": "0x560173abfd33d4b92365691e2c8c7587be92f5e3ca9ef07d17bfa618fa654890",
+            "canonicality": "header_verified_before_and_after",
+            "getters": [
+              {
+                "getter": "name",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "CatBrain",
+                  "rawBytes": 96,
+                  "rawHash": "0x5d28cecca6076471e4a60bb41330cfb0fb1511419e4a2cbc6a812944a9a630ad",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function name() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "symbol",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "CATBRAIN",
+                  "rawBytes": 96,
+                  "rawHash": "0xc0973943877eacc6bb7abc61b2eb7ea5ff1dbf6f43c145b32a0e7e1cd92f6c04",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function symbol() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "getTokenInfo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+                    "https://j7m.io/m/9bTVPnF3sn",
+                    "",
+                    {
+                      "twitter": "https://x.com/prburman/status/2101392401180901705",
+                      "telegram": "",
+                      "discord": "",
+                      "website": "https://usepaid.app/",
+                      "farcaster": ""
+                    }
+                  ],
+                  "rawBytes": 640,
+                  "rawHash": "0x7126c8f4b33b8fcb41a5421b4bbf9e8fd14480f6f3cb4b1eff7bb93aa50c86b6",
+                  "strings": [
+                    {
+                      "bytes": 27,
+                      "codePoints": 27,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 49,
+                      "codePoints": 49,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, string tokenDescription, (string twitter, string telegram, string discord, string website, string farcaster) tokenSocials)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "socials",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "https://x.com/prburman/status/2101392401180901705",
+                    "",
+                    "",
+                    "https://usepaid.app/",
+                    ""
+                  ],
+                  "rawBytes": 416,
+                  "rawHash": "0x2b4f728d9327791cf5ecf1f39a7e30336126686c74d2bbf0c632aea55f88dd78",
+                  "strings": [
+                    {
+                      "bytes": 49,
+                      "codePoints": 49,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function socials() view returns (string twitter, string telegram, string discord, string website, string farcaster)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "logo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "https://j7m.io/m/9bTVPnF3sn",
+                  "rawBytes": 96,
+                  "rawHash": "0x7aecdbe8fc7f23bd43bca8f0e3c31061289b0805084c7ce8754bbf620429de98",
+                  "strings": [
+                    {
+                      "bytes": 27,
+                      "codePoints": 27,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function logo() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "description",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "",
+                  "rawBytes": 64,
+                  "rawHash": "0x569e75fc77c1a856f6daaf9e69d8a9566ca34aa47f9133711ce065a571af0cfd",
+                  "strings": [
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function description() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "deployer",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+                  "rawBytes": 32,
+                  "rawHash": "0x88312239f1d7d2ec74152965fb27df1929bc5dd47f21352c0c208b15a4384bd5",
+                  "strings": [],
+                  "returnShape": "function deployer() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "launchFactory",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+                  "rawBytes": 32,
+                  "rawHash": "0x3e38d0ed529384c21569fe3cf29253d5095036d9e7ee1c83e3d81a02da9f8aaa",
+                  "strings": [],
+                  "returnShape": "function launchFactory() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "curve",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x73Ac168D046F8Be2Db136741eC778736f001Eb21",
+                  "rawBytes": 32,
+                  "rawHash": "0x98925b76a590a6f1474dc2f42d8ab408b94744773ebbd7ad284dfb28c16c5470",
+                  "strings": [],
+                  "returnShape": "function curve() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              }
+            ],
+            "consistency": ["logo:equal", "description:equal", "socials:equal"],
+            "tokenRuntimeHash": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+            "runtimeAnalysis": {
+              "bytes": 3248,
+              "delegatecallObserved": false,
+              "callcodeObserved": false,
+              "storageWriteObserved": true,
+              "minimalProxyPattern": false,
+              "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+              "sourceCorrespondence": "unproven",
+              "relationshipPush32References": [
+                {
+                  "field": "deployer",
+                  "byteOffset": 379
+                },
+                {
+                  "field": "deployer",
+                  "byteOffset": 529
+                },
+                {
+                  "field": "curve",
+                  "byteOffset": 1094
+                },
+                {
+                  "field": "launchFactory",
+                  "byteOffset": 1357
+                }
+              ],
+              "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+              "selectorEqualityComparisons": [
+                "0x06fdde03",
+                "0x095ea7b3",
+                "0x18160ddd",
+                "0x23b872dd",
+                "0x313ce567",
+                "0x42966c68",
+                "0x536dac9b",
+                "0x53cd512a",
+                "0x70a08231",
+                "0x7165485d",
+                "0x7284e416",
+                "0x79cc6790",
+                "0x95d89b41",
+                "0xa9059cbb",
+                "0xabb1dc44",
+                "0xd5f39488",
+                "0xdd62ed3e",
+                "0xfb7f21eb"
+              ]
+            }
+          }
+        ],
+        "runtimeMs": 3006,
+        "immutability": "inconclusive",
+        "logicalOperations": 41,
+        "token": "0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B",
+        "curve": "0x73Ac168D046F8Be2Db136741eC778736f001Eb21",
+        "deployer": "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+        "transactionHash": "0x404f86c1628162b3e7a491c84ce945e5c3d429f5a4da48940a2a71636c6fa4c7",
+        "launchBlockHash": "0x56a939813643b19253a85381d23b5e33538150d5d00713aec619239be3f5a0ba",
+        "comparison": "equal_sampled_observations_not_immutability"
+      },
+      {
+        "anchor": {
+          "blockNumber": "67363588",
+          "logIndex": 4
+        },
+        "sourceStatus": "canonical_launch_reverified_metadata_independent",
+        "snapshots": [
+          {
+            "blockNumber": "67363588",
+            "blockHash": "0x13852472b7e071293a6b7026a5a371d76a32f06d66542ee59e3ceed2653c8966",
+            "canonicality": "header_verified_before_and_after",
+            "getters": [
+              {
+                "getter": "name",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "81K",
+                  "rawBytes": 96,
+                  "rawHash": "0xd2bbb1b66037a5971fcf799c1c8c79db57940c21023b24d163b9ca4aaca8b712",
+                  "strings": [
+                    {
+                      "bytes": 3,
+                      "codePoints": 3,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function name() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "symbol",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "$81K",
+                  "rawBytes": 96,
+                  "rawHash": "0x29c14c1a4396f5e412853d9523e846f847f066b84e534837263d057d160ce157",
+                  "strings": [
+                    {
+                      "bytes": 4,
+                      "codePoints": 4,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function symbol() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "getTokenInfo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+                    "ipfs://bafybeihxoynacybfhmwmbjzdt5uzotpdu6cskev44v65whpka2teiqbxpy",
+                    "BTC reclaimed 81K.",
+                    {
+                      "twitter": "https://x.com/XbtPika",
+                      "telegram": "",
+                      "discord": "",
+                      "website": "",
+                      "farcaster": ""
+                    }
+                  ],
+                  "rawBytes": 672,
+                  "rawHash": "0x3d5e59af23f3f2100c1666cd500c6e3808500da713fc065a117eb3e1e9422800",
+                  "strings": [
+                    {
+                      "bytes": 66,
+                      "codePoints": 66,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 18,
+                      "codePoints": 18,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 21,
+                      "codePoints": 21,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, string tokenDescription, (string twitter, string telegram, string discord, string website, string farcaster) tokenSocials)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "socials",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": ["https://x.com/XbtPika", "", "", "", ""],
+                  "rawBytes": 352,
+                  "rawHash": "0x4cc4cac896e188726d70bad2454ee68f1b6c653c6947885bec3ca0683029d4f3",
+                  "strings": [
+                    {
+                      "bytes": 21,
+                      "codePoints": 21,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function socials() view returns (string twitter, string telegram, string discord, string website, string farcaster)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "logo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "ipfs://bafybeihxoynacybfhmwmbjzdt5uzotpdu6cskev44v65whpka2teiqbxpy",
+                  "rawBytes": 160,
+                  "rawHash": "0x9694f18c9c27e8493b5a57670adedfbf3bec8b7637bc75a69d17e764a2231a3b",
+                  "strings": [
+                    {
+                      "bytes": 66,
+                      "codePoints": 66,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function logo() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "description",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "BTC reclaimed 81K.",
+                  "rawBytes": 96,
+                  "rawHash": "0x33e6fe95b6ac782bc50ae03e43f957b4c698b76fb7b2f0ae55bafdfb000ea367",
+                  "strings": [
+                    {
+                      "bytes": 18,
+                      "codePoints": 18,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function description() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "deployer",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+                  "rawBytes": 32,
+                  "rawHash": "0xd95283a6036a0201736a63634e2723c6bb99aff14b29f9372e07ce8749ca198f",
+                  "strings": [],
+                  "returnShape": "function deployer() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "launchFactory",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+                  "rawBytes": 32,
+                  "rawHash": "0x3e38d0ed529384c21569fe3cf29253d5095036d9e7ee1c83e3d81a02da9f8aaa",
+                  "strings": [],
+                  "returnShape": "function launchFactory() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "curve",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x31D9399dF5Bf96A6ffaA2467C5e1822A3cA9fd5f",
+                  "rawBytes": 32,
+                  "rawHash": "0x525ec511a28bf1e8eca378969ffdae058eba9697000fbf987d94b7d8e79fa795",
+                  "strings": [],
+                  "returnShape": "function curve() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              }
+            ],
+            "consistency": ["logo:equal", "description:equal", "socials:equal"],
+            "tokenRuntimeHash": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+            "runtimeAnalysis": {
+              "bytes": 3248,
+              "delegatecallObserved": false,
+              "callcodeObserved": false,
+              "storageWriteObserved": true,
+              "minimalProxyPattern": false,
+              "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+              "sourceCorrespondence": "unproven",
+              "relationshipPush32References": [
+                {
+                  "field": "deployer",
+                  "byteOffset": 379
+                },
+                {
+                  "field": "deployer",
+                  "byteOffset": 529
+                },
+                {
+                  "field": "curve",
+                  "byteOffset": 1094
+                },
+                {
+                  "field": "launchFactory",
+                  "byteOffset": 1357
+                }
+              ],
+              "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+              "selectorEqualityComparisons": [
+                "0x06fdde03",
+                "0x095ea7b3",
+                "0x18160ddd",
+                "0x23b872dd",
+                "0x313ce567",
+                "0x42966c68",
+                "0x536dac9b",
+                "0x53cd512a",
+                "0x70a08231",
+                "0x7165485d",
+                "0x7284e416",
+                "0x79cc6790",
+                "0x95d89b41",
+                "0xa9059cbb",
+                "0xabb1dc44",
+                "0xd5f39488",
+                "0xdd62ed3e",
+                "0xfb7f21eb"
+              ]
+            }
+          },
+          {
+            "blockNumber": "85768689",
+            "blockHash": "0x560173abfd33d4b92365691e2c8c7587be92f5e3ca9ef07d17bfa618fa654890",
+            "canonicality": "header_verified_before_and_after",
+            "getters": [
+              {
+                "getter": "name",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "81K",
+                  "rawBytes": 96,
+                  "rawHash": "0xd2bbb1b66037a5971fcf799c1c8c79db57940c21023b24d163b9ca4aaca8b712",
+                  "strings": [
+                    {
+                      "bytes": 3,
+                      "codePoints": 3,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function name() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "symbol",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "$81K",
+                  "rawBytes": 96,
+                  "rawHash": "0x29c14c1a4396f5e412853d9523e846f847f066b84e534837263d057d160ce157",
+                  "strings": [
+                    {
+                      "bytes": 4,
+                      "codePoints": 4,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function symbol() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "getTokenInfo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+                    "ipfs://bafybeihxoynacybfhmwmbjzdt5uzotpdu6cskev44v65whpka2teiqbxpy",
+                    "BTC reclaimed 81K.",
+                    {
+                      "twitter": "https://x.com/XbtPika",
+                      "telegram": "",
+                      "discord": "",
+                      "website": "",
+                      "farcaster": ""
+                    }
+                  ],
+                  "rawBytes": 672,
+                  "rawHash": "0x3d5e59af23f3f2100c1666cd500c6e3808500da713fc065a117eb3e1e9422800",
+                  "strings": [
+                    {
+                      "bytes": 66,
+                      "codePoints": 66,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 18,
+                      "codePoints": 18,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 21,
+                      "codePoints": 21,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, string tokenDescription, (string twitter, string telegram, string discord, string website, string farcaster) tokenSocials)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "socials",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": ["https://x.com/XbtPika", "", "", "", ""],
+                  "rawBytes": 352,
+                  "rawHash": "0x4cc4cac896e188726d70bad2454ee68f1b6c653c6947885bec3ca0683029d4f3",
+                  "strings": [
+                    {
+                      "bytes": 21,
+                      "codePoints": 21,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function socials() view returns (string twitter, string telegram, string discord, string website, string farcaster)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "logo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "ipfs://bafybeihxoynacybfhmwmbjzdt5uzotpdu6cskev44v65whpka2teiqbxpy",
+                  "rawBytes": 160,
+                  "rawHash": "0x9694f18c9c27e8493b5a57670adedfbf3bec8b7637bc75a69d17e764a2231a3b",
+                  "strings": [
+                    {
+                      "bytes": 66,
+                      "codePoints": 66,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function logo() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "description",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "BTC reclaimed 81K.",
+                  "rawBytes": 96,
+                  "rawHash": "0x33e6fe95b6ac782bc50ae03e43f957b4c698b76fb7b2f0ae55bafdfb000ea367",
+                  "strings": [
+                    {
+                      "bytes": 18,
+                      "codePoints": 18,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function description() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "deployer",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+                  "rawBytes": 32,
+                  "rawHash": "0xd95283a6036a0201736a63634e2723c6bb99aff14b29f9372e07ce8749ca198f",
+                  "strings": [],
+                  "returnShape": "function deployer() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "launchFactory",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+                  "rawBytes": 32,
+                  "rawHash": "0x3e38d0ed529384c21569fe3cf29253d5095036d9e7ee1c83e3d81a02da9f8aaa",
+                  "strings": [],
+                  "returnShape": "function launchFactory() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "curve",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x31D9399dF5Bf96A6ffaA2467C5e1822A3cA9fd5f",
+                  "rawBytes": 32,
+                  "rawHash": "0x525ec511a28bf1e8eca378969ffdae058eba9697000fbf987d94b7d8e79fa795",
+                  "strings": [],
+                  "returnShape": "function curve() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              }
+            ],
+            "consistency": ["logo:equal", "description:equal", "socials:equal"],
+            "tokenRuntimeHash": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+            "runtimeAnalysis": {
+              "bytes": 3248,
+              "delegatecallObserved": false,
+              "callcodeObserved": false,
+              "storageWriteObserved": true,
+              "minimalProxyPattern": false,
+              "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+              "sourceCorrespondence": "unproven",
+              "relationshipPush32References": [
+                {
+                  "field": "deployer",
+                  "byteOffset": 379
+                },
+                {
+                  "field": "deployer",
+                  "byteOffset": 529
+                },
+                {
+                  "field": "curve",
+                  "byteOffset": 1094
+                },
+                {
+                  "field": "launchFactory",
+                  "byteOffset": 1357
+                }
+              ],
+              "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+              "selectorEqualityComparisons": [
+                "0x06fdde03",
+                "0x095ea7b3",
+                "0x18160ddd",
+                "0x23b872dd",
+                "0x313ce567",
+                "0x42966c68",
+                "0x536dac9b",
+                "0x53cd512a",
+                "0x70a08231",
+                "0x7165485d",
+                "0x7284e416",
+                "0x79cc6790",
+                "0x95d89b41",
+                "0xa9059cbb",
+                "0xabb1dc44",
+                "0xd5f39488",
+                "0xdd62ed3e",
+                "0xfb7f21eb"
+              ]
+            }
+          }
+        ],
+        "runtimeMs": 3083,
+        "immutability": "inconclusive",
+        "logicalOperations": 41,
+        "token": "0x1bD5077c02e378403FDeF0B4c98C5d32763bFb6B",
+        "curve": "0x31D9399dF5Bf96A6ffaA2467C5e1822A3cA9fd5f",
+        "deployer": "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+        "transactionHash": "0xeba6d2b8d7a84412306e76f2639abeebf82f48666e4b350bb844f09c9fce7dc0",
+        "launchBlockHash": "0x13852472b7e071293a6b7026a5a371d76a32f06d66542ee59e3ceed2653c8966",
+        "comparison": "equal_sampled_observations_not_immutability"
+      },
+      {
+        "anchor": {
+          "blockNumber": "67363547",
+          "logIndex": 6
+        },
+        "sourceStatus": "canonical_launch_reverified_metadata_independent",
+        "snapshots": [
+          {
+            "blockNumber": "67363547",
+            "blockHash": "0x61da2a0f5c68bbead25e6b429415a2eb98de67010ff21907c7e44d676d002376",
+            "canonicality": "header_verified_before_and_after",
+            "getters": [
+              {
+                "getter": "name",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "Mintbook",
+                  "rawBytes": 96,
+                  "rawHash": "0x8e84a2fbade8e7ce40689d41cce059313adc75bb6e19ef713ba2dae9d3c60cc9",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function name() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "symbol",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "Mintbook",
+                  "rawBytes": 96,
+                  "rawHash": "0x8e84a2fbade8e7ce40689d41cce059313adc75bb6e19ef713ba2dae9d3c60cc9",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function symbol() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "getTokenInfo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+                    "https://pbs.twimg.com/profile_images/2101390811426430976/bihk8VFp_400x400.jpg",
+                    "The launchpad where every token gets an AI agent that lives on its fees and fights to make its coin go up.",
+                    {
+                      "twitter": "https://x.com/mintbookio",
+                      "telegram": "",
+                      "discord": "",
+                      "website": "https://mintbook.io/",
+                      "farcaster": ""
+                    }
+                  ],
+                  "rawBytes": 800,
+                  "rawHash": "0x68861b846adf69d2120d5db32b7d810822c8b8480612142f840cb916c9918a53",
+                  "strings": [
+                    {
+                      "bytes": 77,
+                      "codePoints": 77,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 106,
+                      "codePoints": 106,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 24,
+                      "codePoints": 24,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, string tokenDescription, (string twitter, string telegram, string discord, string website, string farcaster) tokenSocials)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "socials",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": ["https://x.com/mintbookio", "", "", "https://mintbook.io/", ""],
+                  "rawBytes": 384,
+                  "rawHash": "0x53220e09dc7717482f78e90b2a0314ece1ec87a6f0f83bac6b08bfe0423d2119",
+                  "strings": [
+                    {
+                      "bytes": 24,
+                      "codePoints": 24,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function socials() view returns (string twitter, string telegram, string discord, string website, string farcaster)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "logo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "https://pbs.twimg.com/profile_images/2101390811426430976/bihk8VFp_400x400.jpg",
+                  "rawBytes": 160,
+                  "rawHash": "0xa878bc141c71e840b94f4a5fc4e926274230c8e92a34d12c35f197cb10985f9e",
+                  "strings": [
+                    {
+                      "bytes": 77,
+                      "codePoints": 77,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function logo() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "description",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "The launchpad where every token gets an AI agent that lives on its fees and fights to make its coin go up.",
+                  "rawBytes": 192,
+                  "rawHash": "0x6a5f899e755d12dbc21bf05d299d413319e3c92b4ce886bac89586d96375987b",
+                  "strings": [
+                    {
+                      "bytes": 106,
+                      "codePoints": 106,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function description() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "deployer",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+                  "rawBytes": 32,
+                  "rawHash": "0x256674c245147276a80f6a07844d68519d62bb736503b76d54b28f9ab6463697",
+                  "strings": [],
+                  "returnShape": "function deployer() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "launchFactory",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+                  "rawBytes": 32,
+                  "rawHash": "0x3e38d0ed529384c21569fe3cf29253d5095036d9e7ee1c83e3d81a02da9f8aaa",
+                  "strings": [],
+                  "returnShape": "function launchFactory() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "curve",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x0cEd99520f8a3593ac0ea13F646F552f476F2C37",
+                  "rawBytes": 32,
+                  "rawHash": "0x7dc815fa59250f736ae0c786482525c64b157037afdd1abcf23b53d65e3397b5",
+                  "strings": [],
+                  "returnShape": "function curve() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              }
+            ],
+            "consistency": ["logo:equal", "description:equal", "socials:equal"],
+            "tokenRuntimeHash": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+            "runtimeAnalysis": {
+              "bytes": 3248,
+              "delegatecallObserved": false,
+              "callcodeObserved": false,
+              "storageWriteObserved": true,
+              "minimalProxyPattern": false,
+              "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+              "sourceCorrespondence": "unproven",
+              "relationshipPush32References": [
+                {
+                  "field": "deployer",
+                  "byteOffset": 379
+                },
+                {
+                  "field": "deployer",
+                  "byteOffset": 529
+                },
+                {
+                  "field": "curve",
+                  "byteOffset": 1094
+                },
+                {
+                  "field": "launchFactory",
+                  "byteOffset": 1357
+                }
+              ],
+              "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+              "selectorEqualityComparisons": [
+                "0x06fdde03",
+                "0x095ea7b3",
+                "0x18160ddd",
+                "0x23b872dd",
+                "0x313ce567",
+                "0x42966c68",
+                "0x536dac9b",
+                "0x53cd512a",
+                "0x70a08231",
+                "0x7165485d",
+                "0x7284e416",
+                "0x79cc6790",
+                "0x95d89b41",
+                "0xa9059cbb",
+                "0xabb1dc44",
+                "0xd5f39488",
+                "0xdd62ed3e",
+                "0xfb7f21eb"
+              ]
+            }
+          },
+          {
+            "blockNumber": "85768689",
+            "blockHash": "0x560173abfd33d4b92365691e2c8c7587be92f5e3ca9ef07d17bfa618fa654890",
+            "canonicality": "header_verified_before_and_after",
+            "getters": [
+              {
+                "getter": "name",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "Mintbook",
+                  "rawBytes": 96,
+                  "rawHash": "0x8e84a2fbade8e7ce40689d41cce059313adc75bb6e19ef713ba2dae9d3c60cc9",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function name() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "symbol",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "Mintbook",
+                  "rawBytes": 96,
+                  "rawHash": "0x8e84a2fbade8e7ce40689d41cce059313adc75bb6e19ef713ba2dae9d3c60cc9",
+                  "strings": [
+                    {
+                      "bytes": 8,
+                      "codePoints": 8,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function symbol() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "getTokenInfo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": [
+                    "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+                    "https://pbs.twimg.com/profile_images/2101390811426430976/bihk8VFp_400x400.jpg",
+                    "The launchpad where every token gets an AI agent that lives on its fees and fights to make its coin go up.",
+                    {
+                      "twitter": "https://x.com/mintbookio",
+                      "telegram": "",
+                      "discord": "",
+                      "website": "https://mintbook.io/",
+                      "farcaster": ""
+                    }
+                  ],
+                  "rawBytes": 800,
+                  "rawHash": "0x68861b846adf69d2120d5db32b7d810822c8b8480612142f840cb916c9918a53",
+                  "strings": [
+                    {
+                      "bytes": 77,
+                      "codePoints": 77,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 106,
+                      "codePoints": 106,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 24,
+                      "codePoints": 24,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, string tokenDescription, (string twitter, string telegram, string discord, string website, string farcaster) tokenSocials)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "socials",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": ["https://x.com/mintbookio", "", "", "https://mintbook.io/", ""],
+                  "rawBytes": 384,
+                  "rawHash": "0x53220e09dc7717482f78e90b2a0314ece1ec87a6f0f83bac6b08bfe0423d2119",
+                  "strings": [
+                    {
+                      "bytes": 24,
+                      "codePoints": 24,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 20,
+                      "codePoints": 20,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    },
+                    {
+                      "bytes": 0,
+                      "codePoints": 0,
+                      "empty": true,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function socials() view returns (string twitter, string telegram, string discord, string website, string farcaster)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "logo",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "https://pbs.twimg.com/profile_images/2101390811426430976/bihk8VFp_400x400.jpg",
+                  "rawBytes": 160,
+                  "rawHash": "0xa878bc141c71e840b94f4a5fc4e926274230c8e92a34d12c35f197cb10985f9e",
+                  "strings": [
+                    {
+                      "bytes": 77,
+                      "codePoints": 77,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function logo() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "description",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "The launchpad where every token gets an AI agent that lives on its fees and fights to make its coin go up.",
+                  "rawBytes": 192,
+                  "rawHash": "0x6a5f899e755d12dbc21bf05d299d413319e3c92b4ce886bac89586d96375987b",
+                  "strings": [
+                    {
+                      "bytes": 106,
+                      "codePoints": 106,
+                      "empty": false,
+                      "nfcDiffers": false,
+                      "control": false,
+                      "nul": false,
+                      "bidi": false,
+                      "invisible": false,
+                      "nonAscii": false,
+                      "impersonationAssessment": "not_assessed"
+                    }
+                  ],
+                  "returnShape": "function description() view returns (string)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "deployer",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+                  "rawBytes": 32,
+                  "rawHash": "0x256674c245147276a80f6a07844d68519d62bb736503b76d54b28f9ab6463697",
+                  "strings": [],
+                  "returnShape": "function deployer() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "launchFactory",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e",
+                  "rawBytes": 32,
+                  "rawHash": "0x3e38d0ed529384c21569fe3cf29253d5095036d9e7ee1c83e3d81a02da9f8aaa",
+                  "strings": [],
+                  "returnShape": "function launchFactory() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              },
+              {
+                "getter": "curve",
+                "status": "observed_live_candidate_shape",
+                "decoded": {
+                  "value": "0x0cEd99520f8a3593ac0ea13F646F552f476F2C37",
+                  "rawBytes": 32,
+                  "rawHash": "0x7dc815fa59250f736ae0c786482525c64b157037afdd1abcf23b53d65e3397b5",
+                  "strings": [],
+                  "returnShape": "function curve() view returns (address)",
+                  "assurance": "decoded_candidate_source_correspondence_unproven"
+                }
+              }
+            ],
+            "consistency": ["logo:equal", "description:equal", "socials:equal"],
+            "tokenRuntimeHash": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+            "runtimeAnalysis": {
+              "bytes": 3248,
+              "delegatecallObserved": false,
+              "callcodeObserved": false,
+              "storageWriteObserved": true,
+              "minimalProxyPattern": false,
+              "proxyBeaconUpgradeability": "inconclusive_requires_reviewed_runtime_and_storage_analysis",
+              "sourceCorrespondence": "unproven",
+              "relationshipPush32References": [
+                {
+                  "field": "deployer",
+                  "byteOffset": 379
+                },
+                {
+                  "field": "deployer",
+                  "byteOffset": 529
+                },
+                {
+                  "field": "curve",
+                  "byteOffset": 1094
+                },
+                {
+                  "field": "launchFactory",
+                  "byteOffset": 1357
+                }
+              ],
+              "relationshipMaskedHash": "0xfaa55f9f9b0db66181468400d0609ed9b9499520e5c0dbb04561042781ef391f",
+              "selectorEqualityComparisons": [
+                "0x06fdde03",
+                "0x095ea7b3",
+                "0x18160ddd",
+                "0x23b872dd",
+                "0x313ce567",
+                "0x42966c68",
+                "0x536dac9b",
+                "0x53cd512a",
+                "0x70a08231",
+                "0x7165485d",
+                "0x7284e416",
+                "0x79cc6790",
+                "0x95d89b41",
+                "0xa9059cbb",
+                "0xabb1dc44",
+                "0xd5f39488",
+                "0xdd62ed3e",
+                "0xfb7f21eb"
+              ]
+            }
+          }
+        ],
+        "runtimeMs": 3744,
+        "immutability": "inconclusive",
+        "logicalOperations": 41,
+        "token": "0x66d98C41FA0c977dB9B947485a2FAF6bc542936a",
+        "curve": "0x0cEd99520f8a3593ac0ea13F646F552f476F2C37",
+        "deployer": "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+        "transactionHash": "0xb74d40effb01ad4dccea69ab18d24eba5a5c5bb5c459291e218b3556ca8851b7",
+        "launchBlockHash": "0x61da2a0f5c68bbead25e6b429415a2eb98de67010ff21907c7e44d676d002376",
+        "comparison": "equal_sampled_observations_not_immutability"
+      }
+    ],
+    "metrics": {
+      "logicalOperations": 126,
+      "physicalAttempts": 126,
+      "retries": 0,
+      "responseBytes": 856849,
+      "maxResponseBytesObserved": 48394,
+      "logicalMethods": {
+        "eth_chainId": 1,
+        "eth_blockNumber": 1,
+        "eth_getBlockByNumber": 19,
+        "eth_getLogs": 3,
+        "eth_getCode": 30,
+        "eth_call": 72
+      },
+      "physicalMethods": {
+        "eth_chainId": 1,
+        "eth_blockNumber": 1,
+        "eth_getBlockByNumber": 19,
+        "eth_getLogs": 3,
+        "eth_getCode": 30,
+        "eth_call": 72
+      },
+      "wallClockMs": 10364,
+      "providerBillingConsumption": "not measurable from available evidence"
+    },
+    "runtimeComparison": "different_observed_bytes_requires_implementation_or_immutable_reference_review",
+    "relationshipMaskedRuntimeComparison": "equal_after_masking_only_verified_relationship_push32_words_not_source_equivalence",
+    "estimatedLogicalOperationsPerCompleteCandidateToken": 41,
+    "estimateIncludesSourceVerification": true,
+    "billingStatement": "Provider billing consumption: not measurable from available evidence.",
+    "archiveSupport": "historical_observations_available_see_individual_failures"
+  }
+}

@@ -1,7 +1,7 @@
 # ADR-003 — Treat All On-chain Data as Untrusted Input
 
 Status: ACCEPTED
-Updated: 2026-09-19
+Updated: 2026-10-11
 Scope: Market Pigeon repository
 Decision type: Security and data integrity
 
@@ -189,6 +189,23 @@ redirects, processing time, and supported media types.
 The UI may display safely processed names, symbols, descriptions, logos, and
 social links, but must keep the token address prominent and label metadata as
 unverified unless separately verified.
+
+## Non-blocking metadata enrichment
+
+Metadata enrichment is non-authoritative and non-blocking. Canonical launch
+ingestion, verification and persistence must never depend on metadata
+availability, validity or enrichment success.
+
+A canonical launch can exist and remain verified without metadata. Enrichment is
+a separate capability: getter reverts, invalid/malformed values and unavailable
+metadata cannot corrupt canonical facts, block ingestion/persistence, or turn a
+verified launch into a failed launch. Metadata retries and recovery remain
+separate from canonical ingestion recovery. Creator-declared onchain metadata
+does not establish external ownership or control.
+
+MP-007A is an independent read-only proof of candidate interfaces. It changes no
+MP-003A processing identity, checkpoint, quarantine, verification or persistence
+behavior. MP-007B/C require separate review and authorization.
 
 ## URL fetching and SSRF
 
