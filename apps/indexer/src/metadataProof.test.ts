@@ -848,6 +848,94 @@ describe("bounded read-only metadata proof", () => {
       expectRuntimeUnavailable(report);
     },
   );
+  it.each(["normalized undefined", "literal empty hex", "oversized hex"])(
+    "rejects token snapshot code %s with its stable contract-state classification",
+    async (kind) => {
+      const comparisonBlock = toHex(69_999_980);
+      const expectedCode = kind === "oversized hex" ? "RETURN_TOO_LARGE" : "CONTRACT_CODE_MISSING";
+      const fetchFn = transport((request) => {
+        if (
+          request.method === "eth_getCode" &&
+          request.params[1] === comparisonBlock &&
+          fixtures.some(
+            (fixture) => fixture.token.toLowerCase() === String(request.params[0]).toLowerCase(),
+          )
+        )
+          return kind === "oversized hex" ? `0x${"00".repeat(32_769)}` : "0x";
+      });
+      const rpc = createMetadataRpc("https://rpc.invalid/private-key", fetchFn);
+      const getCode = rpc.client.getCode.bind(rpc.client);
+      const codeSpy = vi.spyOn(rpc.client, "getCode").mockImplementation((args) => {
+        if (
+          kind === "literal empty hex" &&
+          args.blockNumber === 69_999_980n &&
+          fixtures.some((fixture) => fixture.token === args.address)
+        )
+          return Promise.resolve("0x");
+        return getCode(args);
+      });
+      const createSpy = vi.spyOn(metadataRpc, "createMetadataRpc").mockReturnValueOnce(rpc);
+      try {
+        const result = await metadataProofMain(
+          { ROBINHOOD_RPC_URL: "https://rpc.invalid/private-key" },
+          [],
+          fetchFn,
+        );
+        const report = JSON.parse(result.output);
+        expect(result.exitCode).toBe(1);
+        expectDiagnosticContext(report);
+        expect(report).toMatchObject({
+          executionStatus: "failed",
+          executionCode: expectedCode,
+          stage: "metadata_proof",
+          retryable: false,
+          liveRecommendation: "BLOCKED",
+          successfullyProcessed: 0,
+        });
+        expectRuntimeUnavailable(report);
+        for (const [index, sample] of report.samples.entries()) {
+          expect(sample.sourceStatus).toBe("canonical_launch_reverified_metadata_independent");
+          expect(sample.snapshots[0].canonicality).toBe("header_verified_before_and_after");
+          expect(sample.snapshots[0].tokenRuntimeHash).toBe(
+            metadataSampleAnchors[index].observedTokenRuntimeHash,
+          );
+          expect(sample.snapshots[0].getters).toHaveLength(9);
+          expect(sample.snapshots[1]).toMatchObject({ canonicality: expectedCode, getters: [] });
+          expect(sample.snapshots[1].tokenRuntimeHash).toBeUndefined();
+          expect(sample.snapshots[1].runtimeAnalysis).toBeUndefined();
+        }
+        const tokenComparisonCalls = codeSpy.mock.calls.flatMap(([args], index) =>
+          args.blockNumber === 69_999_980n &&
+          fixtures.some((fixture) => fixture.token === args.address)
+            ? [codeSpy.mock.results[index].value]
+            : [],
+        );
+        expect(tokenComparisonCalls).toHaveLength(3);
+        if (kind !== "oversized hex")
+          expect(await Promise.all(tokenComparisonCalls)).toEqual(
+            Array(3).fill(kind === "normalized undefined" ? undefined : "0x"),
+          );
+        expect(
+          fetchFn.mock.calls.some(([, init]) => {
+            const request = JSON.parse(String(init?.body)) as Request;
+            return (
+              request.method === "eth_call" &&
+              request.params[1] === comparisonBlock &&
+              fixtures.some(
+                (fixture) =>
+                  fixture.token.toLowerCase() ===
+                  (request.params[0] as { to: string }).to.toLowerCase(),
+              )
+            );
+          }),
+        ).toBe(false);
+        expect(result.output).not.toContain("private-key");
+      } finally {
+        createSpy.mockRestore();
+        codeSpy.mockRestore();
+      }
+    },
+  );
   it("makes a token runtime change a visible implementation blocker", async () => {
     const report = await runMetadataProof(
       createMetadataRpc(

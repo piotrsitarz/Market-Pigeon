@@ -273,7 +273,9 @@ async function snapshot(
       blockNumber,
     });
     assertPonsV2FactoryRuntime(factoryCode, blockNumber);
-    const tokenCode = byteData(await rpc.client.getCode({ address: token, blockNumber }), 32_768);
+    const returnedTokenCode = await rpc.client.getCode({ address: token, blockNumber });
+    if (returnedTokenCode === undefined) throw new MetadataFailure("CONTRACT_CODE_MISSING");
+    const tokenCode = byteData(returnedTokenCode, 32_768);
     if (tokenCode === "0x") throw new MetadataFailure("CONTRACT_CODE_MISSING");
     result.tokenRuntimeHash = keccak256(tokenCode);
     if (result.tokenRuntimeHash !== observedTokenRuntimeHash)
