@@ -10,6 +10,12 @@ and security decisions are recorded in the ADR files in this directory.
 - [`ADR-003-UNTRUSTED-ONCHAIN-DATA.md`](ADR-003-UNTRUSTED-ONCHAIN-DATA.md) — trust boundary and data safety
 - [`ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md`](ADR-004-OBSERVABILITY-AND-COST-CONTROLS.md) — staged diagnostics, reliability, and cost controls
 
+## Draft planning
+
+- [`MP-OPT-001-DATA-FRESHNESS.md`](MP-OPT-001-DATA-FRESHNESS.md) — product-wide
+  freshness/tier and resource policy; pure offline foundation only. No worker,
+  schema or live-execution approval; MP-007B remains NO-GO and MP-003B/C deferred.
+
 ## Chain source boundary
 
 ```text
