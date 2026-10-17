@@ -1,0 +1,341 @@
+{
+  "reviewVersion": "mp-007a.1-closure-review-v1",
+  "reviewedAt": "2026-10-17T19:31:24.422Z",
+  "method": "Fresh offline recomputation from raw retained responses and original MP-007A evidence; manual source/inheritance and storage-write trace reviewed separately. No stored success flag substitutes for byte checks.",
+  "newNetworkRequests": 0,
+  "newRpcRequests": 0,
+  "inputManifestSha256": "4fab2c3693850d82cb9d270dfcf1fdd5ed0ce29758c75c75721aef98375eccd0",
+  "inputs": [
+    {
+      "path": "docs/research/MP-007A.1-RUNTIME-FAMILY-AND-METADATA.md",
+      "bytes": 19116,
+      "sha256": "59e4924fe3b7d63f91fb6efb069df279d31779b681b0966ccaf66451ed7dbd9d"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x11B70d0243baf75E85CE03201A92b5B7C33BEB59.retrieval.json",
+      "bytes": 691,
+      "sha256": "7ee80670f85f3afcc523d3349189e847b015fa539232be0839ea96b71a9f8d5a"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x11B70d0243baf75E85CE03201A92b5B7C33BEB59.sourcify.json",
+      "bytes": 105701,
+      "sha256": "ce5db8a5632b25a9ace5ba164c390dd13dcf8fce272f507d8d37471c40243317"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d.retrieval.json",
+      "bytes": 691,
+      "sha256": "570207fc88d96566eb79439a47c7fd08e6f937cea2fe215b5cf6c980eb78fe3e"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d.sourcify.json",
+      "bytes": 107452,
+      "sha256": "1616018d7dd7d909c338d0becadf31ab7ee65273f330653cf3f3f096e88236fa"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json",
+      "bytes": 42532,
+      "sha256": "456dcc37cce0f38fa3aee94eee43dde012bee03700baef4f77b9ce401ef47a4c"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/offline-comparison.json",
+      "bytes": 40641,
+      "sha256": "f7471685ac40be62f6273f81c705758820531ccbc0079021d60d677ba83d3309"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/runtime-disassembly.json",
+      "bytes": 342180,
+      "sha256": "40aa8779809ab7cfd76e08403205743843966445e672c2c586467899fe411755"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/source-ids.json",
+      "bytes": 801,
+      "sha256": "a1112a0fe72dc5b72ca62a0edb679ef6178066175093979194c636a83494617a"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/source-ids.retrieval.json",
+      "bytes": 278,
+      "sha256": "b2b5a75ee07b44caf4ce8446f2588beddfb07908c465610d41c9f6bdf72e66c8"
+    }
+  ],
+  "historical": [
+    {
+      "path": "docs/research/evidence/MP-007A-2026-10-11.json",
+      "sha256": "26d4c1ce2f82998766ecb33502790cdfe8408a6c7eb7cc027351cc812e27cb4b",
+      "byteIdenticalToGitHEAD": true,
+      "independentlyComparedToGitHEAD": true
+    },
+    {
+      "path": "docs/research/evidence/MP-007A-runtime-review-2026-10-11.json",
+      "sha256": "f6e9a2b1e28522a09eccd9bde8bb1f906417781f596b0ee767b14dfe11f338ab",
+      "byteIdenticalToGitHEAD": true,
+      "independentlyComparedToGitHEAD": true
+    }
+  ],
+  "samples": [
+    {
+      "address": "0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B",
+      "runtimeHash": "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+      "originalMP007AHashMatches": true,
+      "fullBufferMatch": true,
+      "nonImmutableBytesCompared": 3120,
+      "relationships": {
+        "deployer": "0xe63C2198D78AdcB9BA02C1bBA35510ae03AC0DA3",
+        "curve": "0x73Ac168D046F8Be2Db136741eC778736f001Eb21",
+        "launchFactory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"
+      },
+      "cbor": {
+        "start": 3195,
+        "encodedBytes": 51,
+        "bytesIncludingSuffix": 53,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522"
+      }
+    },
+    {
+      "address": "0x1bD5077c02e378403FDeF0B4c98C5d32763bFb6B",
+      "runtimeHash": "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+      "originalMP007AHashMatches": true,
+      "fullBufferMatch": true,
+      "nonImmutableBytesCompared": 3120,
+      "relationships": {
+        "deployer": "0x160116c1AEedEF5DA83Fb20cabE47861d53A33e5",
+        "curve": "0x31D9399dF5Bf96A6ffaA2467C5e1822A3cA9fd5f",
+        "launchFactory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"
+      },
+      "cbor": {
+        "start": 3195,
+        "encodedBytes": 51,
+        "bytesIncludingSuffix": 53,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522"
+      }
+    },
+    {
+      "address": "0x66d98C41FA0c977dB9B947485a2FAF6bc542936a",
+      "runtimeHash": "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+      "originalMP007AHashMatches": true,
+      "fullBufferMatch": true,
+      "nonImmutableBytesCompared": 3120,
+      "relationships": {
+        "deployer": "0xcae17bB8926a805F83Ef52Cb42B4315a07A4b78A",
+        "curve": "0x0cEd99520f8a3593ac0ea13F646F552f476F2C37",
+        "launchFactory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"
+      },
+      "cbor": {
+        "start": 3195,
+        "encodedBytes": 51,
+        "bytesIncludingSuffix": 53,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522"
+      }
+    },
+    {
+      "address": "0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d",
+      "runtimeHash": "0xe7b13cd3f8d015dd02a426ba6db5b73058d053b2495ba9b933e53399c2dfee77",
+      "originalMP007AHashMatches": null,
+      "fullBufferMatch": true,
+      "nonImmutableBytesCompared": 3120,
+      "relationships": {
+        "deployer": "0x86514e45293fcf111ED8A6bDA7c8bca4A64Dd9E5",
+        "curve": "0xFEd2332f6650747Af8250314C76F43aE08abC137",
+        "launchFactory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"
+      },
+      "cbor": {
+        "start": 3195,
+        "encodedBytes": 51,
+        "bytesIncludingSuffix": 53,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522"
+      }
+    },
+    {
+      "address": "0x11B70d0243baf75E85CE03201A92b5B7C33BEB59",
+      "runtimeHash": "0x4ccb4eddcc530b25904c8b6333a050daadf2366a5c9a4ad7dead29800bfa6d91",
+      "originalMP007AHashMatches": null,
+      "fullBufferMatch": true,
+      "nonImmutableBytesCompared": 3120,
+      "relationships": {
+        "deployer": "0x6B3Bc1324039c1e08C1c086994Af8260C27F8093",
+        "curve": "0x35d70c47752F666765B667803CB24Cc1BA885134",
+        "launchFactory": "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e"
+      },
+      "cbor": {
+        "start": 3195,
+        "encodedBytes": 51,
+        "bytesIncludingSuffix": 53,
+        "hash": "0x786e7e2c64d64f90f09bdc44c4178f0ac9db59fb3cbfdb347fff88b0d198d522"
+      }
+    }
+  ],
+  "compilerReferenceSpans": [
+    {
+      "id": "857",
+      "field": "deployer",
+      "start": 379,
+      "length": 32
+    },
+    {
+      "id": "857",
+      "field": "deployer",
+      "start": 529,
+      "length": 32
+    },
+    {
+      "id": "861",
+      "field": "curve",
+      "start": 1094,
+      "length": 32
+    },
+    {
+      "id": "859",
+      "field": "launchFactory",
+      "start": 1357,
+      "length": 32
+    }
+  ],
+  "nonImmutableByteCount": 3120,
+  "allTenPairwiseDifferingOffsetArraysRecomputed": true,
+  "sourceHashChecks": 14,
+  "sourceFilesIdenticalAcrossReferences": 7,
+  "creationAndRuntimeTransformationReconstructions": 4,
+  "constructorAbiRoundtrips": 2,
+  "retainedDisassemblyAndSourceMapsRecomputed": true,
+  "dispatchSelectorsMatched": 18,
+  "sstorePcs": [1620, 2829, 2974, 2990, 3151, 3159],
+  "negativeCheck": {
+    "singleByteChangesRejected": 16240,
+    "perRuntime": 3248,
+    "includesAllImmutableWordsPaddingAndCbor": true,
+    "extraAndMissingBytesRejected": 10,
+    "r2RecompiledCborVariantRejected": true,
+    "limitation": "Offline demonstration of proposed full-buffer equality rule; no application eligibility check implemented."
+  },
+  "discrepancies": [
+    {
+      "finding": "Report described all strings as bounded although deployed source has no explicit metadata length checks.",
+      "resolution": "Clarify future application limits; retain protocol-unbounded input status."
+    },
+    {
+      "finding": "R1 transformation IDs differ from returned compiler immutable-reference IDs.",
+      "resolution": "Previously disclosed; offsets, lengths, getter dispatch and constructor/runtime values agree; cause remains unproven."
+    }
+  ],
+  "recommendation": "GO for specifically reviewed runtime family and read-once metadata design only; MP-007B remains NO-GO pending separate design/security review and authorization.",
+  "localCompilationReproduced": false,
+  "sampleCreationEquivalenceProven": false,
+  "sourceAndMutationReview": {
+    "method": "Manual review of all seven exact source files, complete inheritance and dispatch, and SHA3/MSTORE/SSTORE instruction sequences; not formal verification.",
+    "stateChangingMethods": ["approve", "transfer", "transferFrom", "burn", "burnFrom"],
+    "sstoreTargets": [
+      {
+        "pc": 1620,
+        "target": "allowance mapping rooted at slot 1"
+      },
+      {
+        "pc": 2829,
+        "target": "allowance mapping rooted at slot 1"
+      },
+      {
+        "pc": 2974,
+        "target": "sender balance mapping rooted at slot 0"
+      },
+      {
+        "pc": 2990,
+        "target": "recipient balance mapping rooted at slot 0"
+      },
+      {
+        "pc": 3151,
+        "target": "burned account balance mapping rooted at slot 0"
+      },
+      {
+        "pc": 3159,
+        "target": "total supply slot 2"
+      }
+    ],
+    "metadata": [
+      {
+        "field": "name",
+        "slot": "3",
+        "initialization": "ERC20 constructor",
+        "classification": "effective_write_once_storage",
+        "reachablePostDeploymentMetadataWrites": false,
+        "recommendation": "GO for reviewed runtime family/read-once design only"
+      },
+      {
+        "field": "symbol",
+        "slot": "4",
+        "initialization": "ERC20 constructor",
+        "classification": "effective_write_once_storage",
+        "reachablePostDeploymentMetadataWrites": false,
+        "recommendation": "GO for reviewed runtime family/read-once design only"
+      },
+      {
+        "field": "logo",
+        "slot": "5",
+        "initialization": "PonsV2LauncherToken constructor",
+        "classification": "effective_write_once_storage",
+        "reachablePostDeploymentMetadataWrites": false,
+        "recommendation": "GO for reviewed runtime family/read-once design only"
+      },
+      {
+        "field": "description",
+        "slot": "6",
+        "initialization": "PonsV2LauncherToken constructor",
+        "classification": "effective_write_once_storage",
+        "reachablePostDeploymentMetadataWrites": false,
+        "recommendation": "GO for reviewed runtime family/read-once design only"
+      },
+      {
+        "field": "socials",
+        "slot": "7-11",
+        "initialization": "PonsV2LauncherToken constructor",
+        "order": ["twitter", "telegram", "discord", "website", "farcaster"],
+        "classification": "effective_write_once_storage",
+        "reachablePostDeploymentMetadataWrites": false,
+        "recommendation": "GO for reviewed runtime family/read-once design only"
+      }
+    ],
+    "noDelegatecallProxyUpgradeArbitraryExecutionPathFound": true,
+    "explicitProtocolMetadataLengthLimits": false,
+    "cryptographicAssumption": "Ordinary Keccak storage-address separation; no feasible collision/preimage alias into metadata."
+  },
+  "validation": {
+    "focusedOfflineTests": {
+      "command": "pnpm.cmd exec vitest run src/metadataProof.test.ts src/freshnessPolicy.test.ts",
+      "workdir": "apps/indexer",
+      "result": "PASS",
+      "testFiles": 2,
+      "tests": 184,
+      "metadataTests": 142,
+      "freshnessTests": 42
+    },
+    "localLinks": {
+      "result": "PASS",
+      "markdownFiles": 3,
+      "links": 14,
+      "headingAnchors": 1,
+      "externalUrlSyntaxChecks": 4,
+      "externalNetworkRequests": 0
+    },
+    "applicationLintTypecheckBuild": "Not applicable: documentation/evidence-only edits; no application source, configuration or schema change.",
+    "formatting": {
+      "result": "PASS",
+      "command": "pnpm.cmd exec prettier --check docs/research/MP-007A.1-RUNTIME-FAMILY-AND-METADATA.md tasks/MP-007.md tasks/NEXT.md docs/research/evidence/MP-007A.1-2026-10-17/closure-review.json docs/research/evidence/MP-007A.1-2026-10-17/manifest.json",
+      "rawResponses": "Excluded intentionally to preserve original bytes"
+    },
+    "gitDiffCheck": {
+      "result": "PASS",
+      "command": "git -c safe.directory=C:/Users/Administrator/Desktop/playground/Market_Pigeon diff --check"
+    },
+    "finalChecks": [
+      "Changed Markdown and derived review/manifest JSON formatting",
+      "Local links, heading anchors, manifest paths and hashes",
+      "git diff --check",
+      "Documentation-only scope and preservation of historical/raw/derived evidence"
+    ]
+  },
+  "remainingRisks": [
+    "No independent local compiler reproduction.",
+    "Original three samples creation/constructor equivalence remains unproven.",
+    "Retained chain evidence is single-provider and historical; no new canonicality observation.",
+    "R1 transformation/compiler-reference ID discrepancy cause remains unproven.",
+    "Future runtime variants require exact family eligibility and independently verified relationships.",
+    "Creator declarations remain untrusted and confer no external URL/account ownership or content immutability."
+  ]
+}

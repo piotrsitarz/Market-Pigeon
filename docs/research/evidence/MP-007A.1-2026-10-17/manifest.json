@@ -1,0 +1,132 @@
+{
+  "version": "mp-007a.1-research-v1",
+  "scope": "Research artifacts only; no execution approval",
+  "artifacts": [
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x11B70d0243baf75E85CE03201A92b5B7C33BEB59.retrieval.json",
+      "bytes": 691,
+      "sha256": "7ee80670f85f3afcc523d3349189e847b015fa539232be0839ea96b71a9f8d5a"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x11B70d0243baf75E85CE03201A92b5B7C33BEB59.sourcify.json",
+      "bytes": 105701,
+      "sha256": "ce5db8a5632b25a9ace5ba164c390dd13dcf8fce272f507d8d37471c40243317"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d.retrieval.json",
+      "bytes": 691,
+      "sha256": "570207fc88d96566eb79439a47c7fd08e6f937cea2fe215b5cf6c980eb78fe3e"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d.sourcify.json",
+      "bytes": 107452,
+      "sha256": "1616018d7dd7d909c338d0becadf31ab7ee65273f330653cf3f3f096e88236fa"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json",
+      "bytes": 42532,
+      "sha256": "456dcc37cce0f38fa3aee94eee43dde012bee03700baef4f77b9ce401ef47a4c"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/closure-review.json",
+      "bytes": 13508,
+      "sha256": "4b006a4f2b43a272475a5f77ae9be92bda238b0c12bcc6dfbad848e37858b946"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/offline-comparison.json",
+      "bytes": 40641,
+      "sha256": "f7471685ac40be62f6273f81c705758820531ccbc0079021d60d677ba83d3309"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/runtime-disassembly.json",
+      "bytes": 342180,
+      "sha256": "40aa8779809ab7cfd76e08403205743843966445e672c2c586467899fe411755"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/source-ids.json",
+      "bytes": 801,
+      "sha256": "a1112a0fe72dc5b72ca62a0edb679ef6178066175093979194c636a83494617a"
+    },
+    {
+      "path": "docs/research/evidence/MP-007A.1-2026-10-17/source-ids.retrieval.json",
+      "bytes": 278,
+      "sha256": "b2b5a75ee07b44caf4ce8446f2588beddfb07908c465610d41c9f6bdf72e66c8"
+    },
+    {
+      "path": "docs/research/MP-007A.1-RUNTIME-FAMILY-AND-METADATA.md",
+      "bytes": 24730,
+      "sha256": "e42ca7b38282f610fe41fb1d2ec5314ae58d71bce5429111a9a22a0c4c26ecaa"
+    },
+    {
+      "path": "tasks/MP-007.md",
+      "bytes": 53165,
+      "sha256": "af0b486fe8e4e6425fde99f9f89d91736af18f1b6691457edd57dda623123288"
+    },
+    {
+      "path": "tasks/NEXT.md",
+      "bytes": 7842,
+      "sha256": "5ab7aa79d339d90b8e46e044ed6a8a74e32e2e6d0f4fc6c08081339960de4372"
+    }
+  ],
+  "historical": [
+    {
+      "path": "docs/research/evidence/MP-007A-2026-10-11.json",
+      "sha256": "26d4c1ce2f82998766ecb33502790cdfe8408a6c7eb7cc027351cc812e27cb4b",
+      "byteIdenticalToGitHEAD": true
+    },
+    {
+      "path": "docs/research/evidence/MP-007A-runtime-review-2026-10-11.json",
+      "sha256": "f6e9a2b1e28522a09eccd9bde8bb1f906417781f596b0ee767b14dfe11f338ab",
+      "byteIdenticalToGitHEAD": true
+    }
+  ],
+  "documentationChanges": [
+    {
+      "path": "docs/research/MP-007A.1-RUNTIME-FAMILY-AND-METADATA.md",
+      "changeType": "added; refined during closure",
+      "what": "Preserve original research, correct absent protocol length limits, record independent offline review, checks and scope",
+      "why": "Close assurance research while retaining exact_match/template/local-build distinctions and MP-007B NO-GO"
+    },
+    {
+      "path": "tasks/MP-007.md",
+      "changeType": "modified",
+      "what": "Add scoped closure reference and qualify historical findings",
+      "why": "Record family/read-once research GO without enabling implementation"
+    },
+    {
+      "path": "tasks/NEXT.md",
+      "changeType": "modified",
+      "what": "Link completed review and separate next design/authorization decision",
+      "why": "Replace pending research next action without granting execution approval"
+    }
+  ],
+  "verification": {
+    "rpcOperations": 8,
+    "physicalAttempts": 8,
+    "retries": 0,
+    "codeReads": 5,
+    "blockHeaderReads": 2,
+    "chainIdReads": 1,
+    "offlineAssertions": "source hashes, immutable offsets and values, exact full-byte comparisons, creation reconstruction and constructor ABI roundtrips passed",
+    "historicalArtifacts": "byte-identical to Git HEAD",
+    "repositoryApplicationChanges": false,
+    "closure": {
+      "sourceHashChecks": 14,
+      "nonImmutableBytesPerRuntime": 3120,
+      "singleBytePerturbationsRejected": 16240,
+      "focusedOfflineTests": 184,
+      "localLinks": 14,
+      "headingAnchors": 1,
+      "applicationSourceChanges": false
+    }
+  },
+  "closureReview": {
+    "record": "docs/research/evidence/MP-007A.1-2026-10-17/closure-review.json",
+    "inputManifestSha256": "4fab2c3693850d82cb9d270dfcf1fdd5ed0ce29758c75c75721aef98375eccd0",
+    "inputReportSha256": "59e4924fe3b7d63f91fb6efb069df279d31779b681b0966ccaf66451ed7dbd9d",
+    "networkRequests": 0,
+    "rpcRequests": 0,
+    "result": "GO for specifically reviewed runtime family/read-once metadata design; MP-007B remains NO-GO",
+    "evidenceFilesPreserved": "Both historical MP-007A files and all previously retained raw responses/derived evidence remain byte-identical; report and manifest deliberately revised for closure."
+  }
+}
