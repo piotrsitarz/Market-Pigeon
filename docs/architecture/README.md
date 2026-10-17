@@ -15,6 +15,12 @@ and security decisions are recorded in the ADR files in this directory.
 - [`MP-OPT-001-DATA-FRESHNESS.md`](MP-OPT-001-DATA-FRESHNESS.md) — product-wide
   freshness/tier and resource policy; pure offline foundation only. No worker,
   schema or live-execution approval; MP-007B remains NO-GO and MP-003B/C deferred.
+- [`MP-007B-READ-ONCE-DESIGN.md`](MP-007B-READ-ONCE-DESIGN.md) — MP-007B0
+  documentation-only design review: exact runtime-family matching, persisted
+  eligibility, field-level observations, durable deduplication, detection-only
+  canonicality and complete finite RPC limits. Design ready for separate
+  authorization review; MP-007B1/B2/B3 implementation, migrations, staging execution
+  and MP-007C presentation remain separately gated. MP-007B remains NO-GO.
 
 ## Chain source boundary
 
