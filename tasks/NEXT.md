@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-10-11
+Updated: 2026-10-17
 
 ## Public Preview homepage
 
@@ -20,6 +20,15 @@ and unused review/marketing exports are removed. The X account link remains
 pending; no OG artwork, PWA or animated Observer is introduced.
 
 ## Now
+
+MP-OPT-001 adds an offline-only policy foundation and
+[draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
+supplied evidence/coverage determines tier advice, and separate capability gates
+produce read advice with bounded resource estimates. No live integration, market
+signal acquisition, worker, schema change, scheduler or RPC admission is added.
+Recommended next PR is MP-007A.1 runtime/source and field-mutability research;
+MP-007B is still NO-GO and MP-003B/C remain deferred. The plan does not accept a
+new ADR or select a later ingestion stage.
 
 1. MP-007A is implemented, offline-tested and live-executed against three reviewed
    launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
