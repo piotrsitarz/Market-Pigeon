@@ -29,8 +29,11 @@ signal acquisition, worker, schema change, scheduler or RPC admission is added.
 MP-007A.1 runtime/source and field-mutability research has passed
 [offline closure review](../docs/research/MP-007A.1-RUNTIME-FAMILY-AND-METADATA.md)
 and retains scoped research GO. The documentation-only
-[MP-007B0 design review](../docs/architecture/MP-007B-READ-ONCE-DESIGN.md) is ready
-for a separate authorization decision; it approves no implementation or execution.
+[MP-007B0 design review](../docs/architecture/MP-007B-READ-ONCE-DESIGN.md) is B0 READY
+under the explicitly adopted historical-observation contract. Pending observations,
+reconciled outcomes and same-row generation fencing replace the physical-COMMIT
+deadline proposal; no current-canonicality or timely-durability claim is made.
+This approves no implementation or execution.
 Research GO covers the specifically reviewed runtime family and read-once metadata
 design. MP-007B remains NO-GO until separately authorized; MP-003B/C remain deferred.
 No code, schema, worker, RPC admission or product presentation is enabled, and no
@@ -43,9 +46,14 @@ new ADR or later ingestion stage is selected.
    retain their original inconclusive classifications unchanged.
 2. MP-007B remains NO-GO. B0 now specifies eligibility/deduplication, exact runtime
    matching, per-field validation, immutable snapshots, bounded claims/recovery,
-   canonicality limitations and full RPC admission limits. Next candidate is a
-   separately authorized **MP-007B1 pure descriptor/matcher with offline tests**.
-   B2 persistence and B3 operator worker follow only after their own authorization;
+   canonicality limitations and full RPC admission estimates. Corrections cover
+   terminal/retryable historical anchors and structural-vs-contradictory deployer
+   behavior. B0 now specifies Tobs/Tconfirm, bounded unknown-outcome reconciliation
+   and persisted read-time invalidation vetoes. The five-second guard is retained
+   for acquisition/persistence admission, not physical COMMIT. RPC caps are unchanged.
+   **MP-007B1 pure descriptor/matcher with offline
+   tests** remains a candidate requiring its own authorization. B2 persistence and
+   B3 worker require their own authorization and PostgreSQL/driver safety validation;
    migration and finite staging RPC execution require separate approval. MP-007C
    presentation remains deferred. Preserve independent metadata recovery,
    creator-declared trust labels and no automatic URL fetching. Research/design

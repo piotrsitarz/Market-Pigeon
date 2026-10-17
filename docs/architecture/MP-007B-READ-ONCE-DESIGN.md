@@ -1,6 +1,6 @@
 # MP-007B0 — Minimal read-once metadata enrichment design
 
-Status: **DESIGN READY FOR SEPARATE AUTHORIZATION REVIEW; MP-007B NO-GO**.
+Status: **B0 READY — HISTORICAL OBSERVATION CONTRACT; MP-007B NO-GO**.
 
 Date: 2026-10-17. Documentation only. This is a proposed implementation contract,
 not an accepted ADR, executable runbook, adopted runtime baseline, or execution GO.
@@ -11,9 +11,12 @@ adapter for this capability.
 
 The smallest defensible slice is persisted eligible launch evidence → exact token
 runtime-family match → three metadata getters → immutable PostgreSQL observation.
-The supplied draft is viable after resolving its identities, partial-result rules,
-canonicality limitations and complete request budget as below. No architectural
-deviation from the accepted ADRs is proposed. This design deliberately adds no
+The user-selected metadata policy replaces physical COMMIT-before-deadline with
+historical observations, reconciled persistence and serialized generation fencing.
+This is an explicit change to the earlier B0 proposal, not a weakening of canonical
+launch verification or a claim that PostgreSQL timeouts bound COMMIT. Ordinary
+PostgreSQL 16 primitives support the ordering contract in section 6. Implementation,
+target-capability validation and staging authorization remain separate. This adds no
 live ingestion, reconciliation, distributed admission or public read path.
 
 Authority, in order:
@@ -32,7 +35,7 @@ Authority, in order:
 | Decision level                              | Current result                                                      |
 | ------------------------------------------- | ------------------------------------------------------------------- |
 | Runtime-family/mutability research          | Scoped GO from MP-007A.1; no general ERC-20/Pons approval           |
-| Architecture/design readiness               | Ready for a separate authorization decision under this contract     |
+| Architecture/design readiness               | B0 READY under the explicit historical-observation reuse contract   |
 | MP-007B1/B2/B3 implementation               | NO-GO; each slice needs explicit documented selection/authorization |
 | Migration or staging RPC/database execution | NO-GO; separate concrete operator plan and permission               |
 | MP-007C presentation                        | Deferred; separate review and authorization                         |
@@ -40,20 +43,21 @@ Authority, in order:
 
 ### Ranked risks and disposition
 
-| Severity | Risk                                                                        | Decision / remaining gate                                                                  |
-| -------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Critical | Research evidence silently becomes executable trust or authorization        | B1 pins reviewed bytes/identities offline; all execution stays NO-GO                       |
-| High     | Old canonical-at-verification flags are treated as current canonicality     | Bracket launch, observation and reused partial anchors; detection only; section 4          |
-| High     | Ambiguity, changed processing identity or lease loss permits a stale commit | Full eligibility recheck, bounded serializable commit and fenced state claim; sections 2/6 |
-| High     | Malformed combined ABI permits misattributed sibling values                 | Prove whole byte layout first; field isolation only afterward; section 5                   |
-| High     | Incomplete plan, nested retries or manual crash recovery amplifies cost     | One retry layer, persistent acquisition count, full-plan admission; section 7              |
-| Medium   | Partial snapshots suppress missing fields or repeat successful getters      | Nine field dispositions, bounded history resolution, no synthetic single-block merge       |
-| Medium   | URL references or declarations gain unintended trust                        | Inert references; no fetch, media execution or ownership claim                             |
-| Medium   | Manual staging assumptions are reused for live/multiple writers             | Explicit quiescent operator window and single worker; later coordination is deferred       |
+| Severity | Risk                                                                    | Decision / remaining gate                                                                                            |
+| -------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Critical | Research evidence silently becomes executable trust or authorization    | B1 pins reviewed bytes/identities offline; all execution stays NO-GO                                                 |
+| High     | Old canonical-at-verification flags are treated as current canonicality | Bracket launch, observation and reused partial anchors; detection only; section 4                                    |
+| High     | Ambiguity, stale generation or unknown outcome permits unsafe reuse     | Same-row serialized fencing, pending observations, committed confirmation and fresh persisted read vetoes; section 6 |
+| High     | Malformed combined ABI permits misattributed sibling values             | Prove whole byte layout first; field isolation only afterward; section 5                                             |
+| High     | Incomplete plan, nested retries or manual crash recovery amplifies cost | One retry layer, persistent acquisition count, full-plan admission; section 7                                        |
+| Medium   | Partial snapshots suppress missing fields or repeat successful getters  | Nine field dispositions, bounded history resolution, no synthetic single-block merge                                 |
+| Medium   | URL references or declarations gain unintended trust                    | Inert references; no fetch, media execution or ownership claim                                                       |
+| Medium   | Manual staging assumptions are reused for live/multiple writers         | Explicit quiescent operator window and single worker; later coordination is deferred                                 |
 
-No unresolved architecture choice blocks a B1 authorization review. Descriptor
-acceptance, implementation/security checks, migration review and measured staging
-results are still gates, not outcomes asserted by this document. Historical
+The pure B1 descriptor/matcher can receive its own authorization review.
+B0 readiness does not approve B1/B2/B3 implementation, a migration or RPC execution.
+Descriptor acceptance, implementation/security checks, migration review and
+measured staging results remain gates. Historical
 runtime/ABI caveats in MP-007 and MP-OPT-001 describe their earlier evidence state;
 the dated MP-007A.1 closure supersedes only that scoped research uncertainty.
 
@@ -161,7 +165,9 @@ For a new acquisition:
    defers the token; never silently substitute `latest`. Persist policy/version,
    confirmation depth, H and B/hash as observation assurance.
 2. Read opening `eth_getBlockByNumber(height, false)` headers for B, every unique
-   launch height L and any reused partial snapshot height R. Deduplicate identical
+   launch height L and every historical snapshot height R contributing a retained
+   disposition, including terminal or retryable failures. `not_requested` creates
+   no independent observation. Deduplicate identical
    heights within a phase. Require requested number, well-formed hash, parent hash
    and state root; compare launch/prior-observation hashes with persisted values.
    One height with conflicting expected hashes is an immediate canonicality hold.
@@ -174,11 +180,19 @@ For a new acquisition:
    then B last. Compare every opening/closing/expected hash. Closing reads cannot
    be satisfied from opening cache. Cache sharing applies only inside each phase
    of this one bounded batch. Any mismatch blocks the entire uncommitted batch.
-5. Immediately enter the bounded persistence transaction. Recheck all eligibility
-   receipts, source incident vetoes, observation validity and claim fences; commit
-   only with a successful closing guard no older than 5 seconds at transaction
-   completion. Expired guard causes rollback and a manual retry, not extra hidden
-   header RPC. CPU, pool wait, SQL and commit all consume the original run budget.
+5. Admit Tobs only while its closing receipt is at most five seconds old and its
+   current claim/lease/generation is valid. Repeat the local guard before final
+   DML dispatch and the DB-clock ownership checks at statement execution.
+   Use the earliest closing-header dispatch as the conservative receipt
+   origin; provider delay counts. Recheck eligibility and all contributing
+   dispositions. Pool wait/SQL and a finite client completion window consume the
+   original work budget. RPC age uses the controller's monotonic clock; lease
+   admission uses DB time. Do not compare them as one absolute server deadline.
+   These are pre-transaction/pre-COMMIT admission checks,
+   not proof of timely durability. Failure before COMMIT aborts; an unknown COMMIT
+   stops further work until reconciliation. A late valid Tobs stores pending
+   historical evidence only. Reuse requires Tconfirm and the read predicate in
+   section 6. No new header phase or automatic SQL/RPC replay is introduced.
 
 These are **single-provider bracketed canonical-at-observation checks**. Equal
 headers at distant heights do not constitute a parent-by-parent ancestry proof;
@@ -200,6 +214,10 @@ the admitted plan. Mark retryable only if explicitly classified transient.
 Never alter ingestion facts, raw evidence, checkpoints,
 quarantine or canonical anchors. Previously stored observations remain immutable
 history; an affected enrichment state is blocked and excluded from reuse.
+An orphaned, missing or conflicting contributing historical anchor prevents
+resolution and new persistence, including transitions based on terminal failures.
+Unestablished historical canonicality requires explicit review/recovery; do not
+silently drop a terminal disposition and then declare the state settled.
 
 No continuous reorg watcher is introduced. Complete snapshots skip routine RPC
 based on persisted eligibility, assurance and absence of known invalidation; this
@@ -231,10 +249,34 @@ function getTokenInfo() view returns (address tokenDeployer, string tokenLogo, s
 There are nine string observations: name, symbol, description, logoReference and
 five individually labelled socials. `tokenDeployer` is a required relationship
 check against the eligibility receipt, not creator metadata or another identity.
-Invalid/zero/padding-conflicting or mismatched deployer rejects all new metadata
-for that token; record a source-assurance hold without rewriting its canonical
-launch. Other tokens can continue only if the issue is demonstrably token-local;
-descriptor-wide failures stop the run and discard the uncommitted batch.
+Prove the entire combined ABI structure, including address-word padding, before
+interpreting its deployer. Use the following single policy for this pass; every
+permitted retention is also conditional on the confirmed historical-persistence protocol in
+section 6. A token-local hold need not stop unrelated tokens, but descriptor-wide
+failures stop the run and discard the uncommitted batch.
+
+| Response class                                                                                                 | New observations allowed in an otherwise authorized persistence path                                                                                | State / recovery                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Structurally malformed `getTokenInfo()` (offsets, tuple, address padding, noncanonical encoding)               | None from the combined getter; independent valid name/symbol may survive only with runtime, provenance, all canonicality and persistence assurances | Combined fields terminal `invalid`; `settled_partial` only when no retryable fields remain; no fallback getters                                     |
+| Structurally valid combined ABI with zero or unexpected nonzero `tokenDeployer`                                | Reject **all** newly acquired metadata for that token in this pass, including independent name/symbol                                               | Relationship/source-assurance contradiction: `blocked`, explicit review; no new snapshot for that token                                             |
+| Structurally valid combined ABI and expected nonzero deployer, but invalid UTF-8/length/text policy in a field | Preserve independently valid combined siblings and name/symbol; mark only the bad field invalid                                                     | Partial/settled according to remaining retryable fields; preserve source social labels                                                              |
+| Provider/envelope/hex failure, response limit, archive denial or transport error                               | Never reinterpret it as a creator declaration, ABI field value or deployer contradiction; only separately assured observations can be considered    | Stable provider/transport classification; only explicit transient failures retry, within the same caps; missing required guards prevent persistence |
+
+Address padding failure is structural and does **not** establish a contradictory
+deployer. A canonically encoded zero address is structurally valid but violates
+the verified relationship. Prior immutable snapshots survive a contradiction as
+history; block their use in this state's resolution pending review. Neither case
+rewrites canonical launch facts, infers a creator identity or verifies URL ownership.
+
+Within the provider/transport row, exhausted **transient getter** failures may
+produce retryable `unavailable` beside successful independent observations only
+when runtime and every required guard succeed. Malformed envelopes/raw hex,
+streamed response overflow or unsupported content encoding stop the run without
+new batch snapshots. Archive-state denial blocks the affected acquisition without
+a new token snapshot. These provider failures cannot become terminal creator-field
+`invalid` results or cause `settled_partial`; unknown deterministic provider errors
+require review. The smaller metadata-return/ABI policy cap remains a separate
+getter-validation rule, not the streamed transport cap.
 
 ### Two-stage decoder decision
 
@@ -249,8 +291,10 @@ assurance. Reuse its defensive concepts; B3 needs separately tested decoding:
    canonical encoding at the **byte-slice** level before string decoding, so
    invalid UTF-8 cannot be repaired by a library decoder. Exact address-word
    encoding is part of this proof. Invalid structure rejects the whole getter;
-   none of its apparent strings is salvaged. Name/symbol from separate valid
-   getters may still be retained after the token's runtime assurance succeeds.
+   none of its apparent strings is salvaged. Independent name/symbol retention
+   follows the response-class table above and requires all its assurances; runtime
+   equality alone is insufficient. After structural success, validate deployer
+   equality before accepting any of this pass's metadata for the token.
 2. Only with proven independent slices: validate each field separately using fatal
    UTF-8 decoding, preserving BOM rather than silently stripping it; never use
    replacement characters. Apply UTF-8 byte limits below. Invalid UTF-8, field
@@ -300,140 +344,339 @@ transient transport/429/timeout failures retry in v1; deterministic ABI, UTF-8,
 source, state and canonicality failures do not. This is a separate enrichment
 policy, not a change to MP-003A's malformed-provider-result handling.
 
-## 6. Proposed persistence and idempotency contract
+## 6. Historical-observation persistence and reuse contract
 
-Two additive models only; no migrations in B0. Core identity/status concepts are
-source-agnostic. The adapter resolves the generic eligibility outcome to the
-specific Pons launch fact; no Pons fields enter Asset or product DTOs.
+**Metadata policy decision: `metadata-historical-observation-v1`.** This explicitly
+replaces the former durable-before-D requirement. A snapshot says what was observed
+at B/hash under its recorded launch/runtime/ABI/validation policy. It does not
+assert perpetual current canonicality, current factory authority or physical
+COMMIT before a wall-clock deadline. This follows MP-003A's historical
+`canonical_at_verification` interpretation without changing its ingestion behavior.
 
-| Model                     | Proposed fields and relationships                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MetadataEnrichmentState` | `id`; `assetId` FK; `eligibilityOutcomeId` FK to ProcessingOutcome; fixed capability `token_metadata`; complete `assuranceId` + bounded immutable descriptor payload; `operationKey` (`initial-v1` normally); status; acquisition count; nextEligibleAt; stable terminal reason; owner run UUID, monotonically increasing claim generation, DB-clock lease expiry; created/updated timestamps; bounded last-run summary |
-| `TokenMetadataSnapshot`   | `id`; `stateId` FK; acquisition ordinal; B number/hash, startup H, confirmation policy evidence, observation/opening/closing timestamps; full runtime hash; three getter dispositions and bounded result hashes/byte counts; nine typed field values/statuses/reasons/flags; content hash of versioned canonical field serialization; producing run UUID, provider alias, observedAt                                    |
+A delayed COMMIT of correctly fenced historical evidence is not itself a failed
+observation. A missing guard, invalid assurance, unknown persistence outcome,
+relationship contradiction or known orphan is different and cannot authorize
+reuse. Metadata remains non-authoritative creator-declared evidence, separate
+from canonical launch facts, outcomes, checkpoints and quarantine. No launch
+verification invariant or canonical-ingestion recovery rule is changed.
 
-`assetId` remains explicit because generic ProcessingOutcome does not identify an
-asset without adapter interpretation. Validate its equality to the selected
-fact's token asset in every state transaction. Source deployment, raw evidence,
-processing identity, ABI and launch fact follow the outcome/FK chain; do not copy
-their columns into snapshots. This pins launch interpretation as well as canonical
-asset identity. Runtime/ABI/field assurance is immutable metadata provenance, not
-the ingestion ABI. Snapshot code/result hashes and B/hash are independent new
-observations and must be stored even when content is unchanged.
+### Models, keys and immutable evidence
 
-Proposed scalar/shape contract: IDs are strings; block heights and H use PostgreSQL
-BIGINT/Prisma BigInt with lossless bounds; counts/ordinals are bounded Int; times
-are DateTime; hashes are normalized 32-byte hex strings. State/field/getter statuses
-use closed enums. The nine fixed field observations and three getter records use
-bounded versioned JSON with exact allowlisted keys, status/value consistency,
-byte lengths, raw-slice hashes and stable reason codes; enforce those invariants
-at the repository boundary before writes and after reads. Arbitrary JSON payloads
-are forbidden. Asset/outcome/state links are real FKs, not IDs hidden in JSON.
-Each snapshot records the code read and exactly the attempted getter dispositions;
-unattempted getters have no invented response hash.
+Two additive model proposals; no schema implementation or migrations in B0:
 
-Keys and constraints:
+| Model                     | Proposed fields and relationships                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MetadataEnrichmentState` | Asset FK; eligibility ProcessingOutcome FK; immutable complete metadata assurance ID/payload; fixed capability; operation key; acquisition count and active/pending ordinal; phase; resolution status; owner run UUID, claim generation, revision, DB-clock lease; confirmed-through ordinal and confirming generation; known invalidation/hold reason; bounded counters/summary and timestamps |
+| `TokenMetadataSnapshot`   | State FK; acquisition ordinal; producing claim generation/run; B/hash and H/finality; acquisition/header timestamps and successful closing receipt; original full runtime hash; three getter records; nine bounded field observations/statuses/byte hashes/reasons; versioned content hash and static provider alias                                                                            |
 
-- Existing Asset identity stays unique `(chainId, tokenAddress)`.
+Source deployment, raw evidence, ingestion processing identity/ABI and specific
+launch fact follow the eligibility outcome's existing FK chain. Asset stays
+explicit because generic ProcessingOutcome has no asset identity by itself; every
+write checks it against the adapter-resolved token asset. Do not duplicate source
+columns or put metadata in Asset/PonsV2LaunchFact. The assurance payload includes
+this new metadata reuse policy and pre-DML guard semantics, so observations cannot
+silently acquire the new assurance identity by changing a version string.
+
+- Asset uniqueness remains `(chainId, tokenAddress)`.
 - State unique `(assetId, eligibilityOutcomeId, assuranceId, operationKey)`;
-  capability is fixed to this metadata group in v1. The outcome already includes
-  raw-evidence and ingestion-processing identity. A changed eligible launch,
-  metadata assurance or explicit audit operation cannot reuse this state.
-- Snapshot unique `(stateId, acquisitionOrdinal)`; ordinal is allocated durably
-  under the state claim **before RPC**, maximum 3 per ordinary operation. Replay
-  of that write compares all immutable payload/provenance; conflicting content
-  fails as `METADATA_SNAPSHOT_CONFLICT`, never overwrites. `id` is also unique.
-- B/hash alone is deliberately not unique: a later bounded pass at the same B may
-  fill a previously unavailable getter. Equal content hashes cannot erase
-  distinct observation provenance. Explicit audits use a different authorized
-  operation key, not a random key on every normal invocation.
-- FKs use restrictive deletion for evidence/history. State's asset, outcome,
-  assurance payload and operation key cannot be edited after creation. Snapshot
-  payloads are append-only; no mutable canonical boolean inside the observation.
-  State holds known validity/incident exclusion; historical snapshots remain.
+  normal operation key `initial-v1`, fixed metadata capability.
+- Snapshot unique `(stateId, acquisitionOrdinal)`. Allocate ordinals durably before
+  RPC, at most three ordinary passes including crashes. Equal-key replay compares
+  the full immutable payload; disagreement is `METADATA_SNAPSHOT_CONFLICT`.
+- B/hash and content hash are not unique: partial acquisitions/audits retain
+  distinct provenance. Explicit audits require a separately authorized operation
+  key; normal starts cannot manufacture new keys to bypass deduplication.
+- FK deletion is restrictive. State's asset/outcome/assurance/operation identity
+  and snapshot content never change. Exclusion and confirmation live in state;
+  supersession never deletes or rewrites observation history.
 
-Create state lazily after exact eligibility resolution. Normal selection checks
-all compatible initial-state history before creating work: no automatic fan-out
-on launch ingestion. A new policy/family version triggers review first; prove
-compatibility and reuse offline where possible, rather than automatically reread
-all assets. If identity semantics changed, create a new state only under a finite
-authorized operation. Previous observations remain attributable to their original
-identity and cannot be relabelled as newly assured without a reviewed derivation.
+IDs are strings; heights/H use bounded PostgreSQL BIGINT/Prisma BigInt; ordinals
+are bounded Int; generation/revision use lossless monotonic integers; times are
+DateTime; hashes are normalized 32-byte hex. Field/getter JSON has fixed versioned
+allowlisted shapes, status/value consistency, byte lengths and bounded reasons.
+Use the existing field/return/serialized-size caps. Missing calls have no invented
+return hash. Foreign keys are real relations, not arbitrary JSON IDs.
 
-### Completion and partial acquisition
+### State axes and field resolution
 
-`complete` means all nine fields resolve to valid/empty, possibly across at most
-three immutable snapshots of the **same** state. `settled_partial` means all
-remaining unresolved fields are terminal invalid/unavailable; it also suppresses
-routine retry. If terminal and retryable failures coexist, `retryable_partial`
-retains terminal dispositions while allowing only unresolved transient fields.
-`retryable` applies when no field succeeded and transient recovery remains possible.
-`blocked` requires operator review. `claimed` is temporary; a claim retains its
-prior recovery status. Do not use one success boolean for all of these meanings.
+Separate mutable `phase` (`idle`, `claimed`, `observation_pending`, `blocked`) from
+`resolutionStatus` (`pending`, `complete`, `settled_partial`, `retryable_partial`,
+`retryable`). Initial phase is idle with no confirmed ordinal. A controller's
+`outcome_unknown` diagnosis is not an assertion that a durable row has that value.
 
-Resolve fields from at most three snapshots ordered by acquisition ordinal;
-there is no need for a per-field table or mutable copy of accepted strings in
-state. Preserve the earliest still-valid success for each field. A retry requests
-only getters with unresolved retryable fields, plus one fresh runtime check at
-its new B. A combined getter necessarily returns already settled siblings too:
-validate them, compare prior successful byte hashes/values, and block on a
-contradiction under write-once assurance. Do not call standalone fallback getters.
-Revalidate prior successful snapshot anchors when completing a partial state.
-The resolved view retains each field's snapshot ID/B/hash; it is never labelled
-as one observation at the newest B. New failures never erase previous successes.
+`complete` resolves all nine fields to valid/empty. `settled_partial` means all
+remaining failures are terminal. Mixed terminal and transient failures remain
+retryable-partial; no successful fields with transient recovery is retryable.
+These statuses alone never authorize a read: phase and confirmed provenance must
+also satisfy the persisted reuse predicate below. An active acquisition hides this
+state's resolved metadata until reconciled; previous immutable snapshots survive.
 
-A fully complete/settled state skips network I/O after the database eligibility,
-assurance and known-invalidation checks. A crash-before-commit can require repeat
-RPC; exactly-once network acquisition is not promised. Allocate each acquisition
-slot durably before I/O so repeated manual starts/crashes cannot reset the
-three-pass ceiling. One pass per token per invocation; maximum one transient
-retry per logical call. At the ceiling hold for explicit review, never auto-reset.
+Resolve at most three snapshots. Every retained valid, empty, terminal invalid,
+terminal unavailable or retryable disposition contributes its original snapshot
+ID/B/hash. `not_requested` contributes no observation of its own. A new acquisition
+revalidates **all** contributing historical anchors in both existing header phases,
+within R <= 2; it never invents one newest block for a composite field view.
+An absent/orphaned/conflicting required anchor blocks new resolution/commit.
 
-### Ownership, transaction and bounded selection
+Example: pass 1 has valid name, terminal-invalid description and transient symbol;
+pass 2 obtains symbol but detects pass 1's orphaned block. Neither its name nor its
+terminal description can make the state complete/settled. Keep history, block the
+state and require explicit recovery. Previously settled failures cannot suppress
+recovery using an orphaned observation.
 
-One operator worker/provider is enforced by an enrichment-wide PostgreSQL
-session advisory lock on a **dedicated direct connection**, held outside any SQL
-transaction for the finite invocation. Use a fixed reviewed lock key and fail
-fast if busy; never use transaction-pooled/session-unstable ownership. This is a
-local exclusion mechanism, not a distributed billing ledger. A session failure
-aborts work. Do not hold a SQL transaction or row lock over RPC.
+Read only unresolved getters on a new pass, plus one fresh runtime read. Combined
+getter siblings are unavoidable: compare already successful values and block a
+write-once contradiction. Preserve the structural-vs-deployer policies in section 5. Valid/empty fields get no routine refresh; deterministic failures are settled
+only after confirmed persistence and in the absence of known invalidation.
 
-Each candidate additionally has a DB-clock lease/CAS on state, owner run UUID and
-claim generation. Lease covers at most the admitted run plus 5 seconds; no
-unbounded renewal. Claim, ordinal allocation, release, takeover and every mutation
-are conditional on current ownership/generation. An expired claim may be taken
-over atomically by a later manual invocation; an old worker is fenced out even
-if its delayed RPC succeeds. Previous consumed ordinals are never refunded.
+### Ownership, lock ordering and admission
 
-After closing guards, a single short serializable transaction re-resolves the
-batch's global interpretation cardinality, checks immutable receipts/incidents,
-state leases/generations and prior observations, inserts snapshots, and updates
-all completion/retry states. Check leases and the 5-second guard age again at the
-last write; timeout/serialization/CAS failure rolls back the entire new batch.
-No automatic replay of RPC on SQL conflict. A separate bounded fenced transaction
-may persist failure status only; it may not commit new facts after lost ownership.
+One finite operator invocation/provider is guarded by an enrichment-wide session
+advisory lock on a dedicated **direct** database connection, outside transactions.
+Loss stops new RPC/SQL dispatch and triggers bounded outcome handling; it does not
+prove an already dispatched COMMIT rolled back. Per-state fencing supplies data
+correctness even when a later invocation acquires the global lock after a session
+failure. No SQL transaction/row lock spans RPC, and no claim is renewed forever.
 
-Staging requires an operator window without concurrent canonical ingestion,
-recovery, or manual fact edits. Check for active ingestion leases before dispatch
-and at commit and defer enrichment when ingestion is active. This does not pause
-or change ingestion. Current ingestion does not participate in the new lock, so
-these checks alone cannot prevent an uncoordinated writer starting between them;
-operator coordination is an explicit prerequisite, not a concurrency proof.
-Later live ingestion needs reviewed shared validity/ambiguity coordination before
-concurrent enrichment can be enabled.
+Every metadata state mutation uses a short SERIALIZABLE transaction, locks the
+same state row with `SELECT ... FOR UPDATE` **before any snapshot/state DML**, and
+checks owner, generation, revision, phase and ordinal against the expected receipt.
+For batches, lock state IDs in one deterministic order. Every modifying path,
+including claim, recovery adoption, confirmation, release, invalidation and
+supersession, follows this rule. New state creation uses the unique key and then
+locks the winning row; conflict is not permission to merge interpretations.
 
-Indexes: existing asset/outcome unique indexes serve point selection; add the
-state unique key, state `(assetId, assuranceId)` history lookup and snapshot
-`(stateId, acquisitionOrdinal)` unique index. Initial input is at most three
-assets and history is at most three snapshots per selected state: no global queue
-scan, speculative status/time index or copied launch projection. B2 must inspect
-bounded eligibility query plans; add a fact/incident lookup index only for a
-demonstrated bounded query requirement. Candidate/status filtering must not hide
-other eligible interpretations.
+Use `clock_timestamp()` after lock acquisition for live-lease admission, not
+transaction-start `now()`. Final conditional DML repeats the applicable owner,
+generation, revision, phase, ordinal and live-lease checks; zero affected rows
+roll back. Increment revision on every transition and generation on each new claim
+or invalidating/superseding ownership change. No blind upsert/update, stale-object
+save, counter reset or automatic retry after serialization/lock failure is allowed.
+A transaction encountering a changed serializable snapshot aborts and defers.
+
+**Lease meaning:** it admits guarded statements and takeover attempts, not an
+absolute COMMIT cancellation deadline. After a valid fenced write, its row lock
+remains until transaction end; nominal expiry during COMMIT cannot let a new
+writer commit a higher generation ahead of it on that row. All later work must
+obtain the lock and inspect the committed result. If a newer generation committed
+first, an old writer's predicates fail (or SERIALIZABLE aborts). This explicitly
+changes metadata's temporal contract; it does not assert timely physical COMMIT
+or permit stale-generation writes to canonical ingestion tables.
+
+### Persistence protocol and explicit transitions
+
+The following are bounded per-batch transactions; no RPC occurs inside:
+
+1. **Claim/reserve:** resolve exactly one eligible launch, create state lazily,
+   lock/recheck it and admit a claim. Allocate the next ordinal, set claimed phase
+   and a finite DB-clock lease of at most 215,000 ms (controller cap plus safety
+   margin), without comparing an absolute DB timestamp to a monotonic clock. Complete
+   state skips this step. Unknown prior work must follow reconciliation first.
+   RPC starts only after this claim/reservation outcome is established.
+2. **Acquire:** outside SQL, execute the existing shared opening/read/closing plan.
+   No new RPC/header phase is introduced. Preserve its finite assurance receipt.
+3. **Persist observation (Tobs):** lock/recheck all selected state rows and global
+   eligibility/incident predicates; prove live claim and matching ordinal. Require
+   the closing receipt no older than five seconds before transaction admission,
+   after pool acquisition and before final DML dispatch on the controller's
+   monotonic clock; the final SQL ownership predicate uses DB time. Insert
+   immutable snapshots and atomically set
+   `observation_pending` with their ordinal and intended field-resolution result.
+   **Do not** advance confirmed-through ordinal or expose a reusable completion.
+   If a fence fails before COMMIT, abort. A COMMIT already dispatched may finish
+   later: this stores historical evidence only, and remains non-usable pending
+   confirmation. Snapshot and pending state can never commit separately.
+4. **Confirm known persistence (Tconfirm):** only after Tobs success is established,
+   use a separate short transaction. Lock/reload state and the exact persisted
+   snapshot payload; recheck complete assurance identities, unique eligibility,
+   all recorded successful acquisition guards and all persisted known-invalidation
+   vetoes. Require the current live claim, generation, revision, pending ordinal
+   and no outstanding unresolved mutation. Advance confirmed-through ordinal,
+   record confirming generation, set idle phase plus the computed resolution
+   status, and clear owner/lease atomically. Confirmation does not assert a new
+   chain observation and needs no fresh RPC or five-second acquisition guard.
+   It authorizes only the recorded historical evidence. Its guarded statements
+   still require live ownership; its COMMIT has the historical ordering semantics
+   above. Do not insert unrelated observations or hide ambiguous interpretations.
+
+Confirmed-through is a bounded watermark over the actual snapshots inspected by
+Tconfirm, not permission for later backfill into old slots. An abandoned slot
+stays consumed; an old transaction cannot insert into it later because every
+insertion also needs matching current phase/ordinal/generation under the state
+lock. Tconfirm compares all existing contributor dispositions, including failures,
+and only advances after their immutable payloads and historical receipts match.
+
+A delayed Tconfirm COMMIT does not recreate the abandoned deadline requirement:
+its input observation was already committed and reconciled; every required
+acquisition check is historical evidence. There is no requirement that this
+confirmation become durable before the old RPC guard expires. A competing claim,
+revocation or invalidation cannot overtake its locked state row. Confirmation that
+serializes first may be reused until a later committed exclusion; one that
+serializes after exclusion cannot pass its predicates. This is a transaction-order
+argument, **not** a claim that locks/CAS/SERIALIZABLE prove wall-clock durability.
+
+### Unknown outcomes, bounded reconciliation and restart
+
+Stop a run's further acquisition on ambiguous claim/Tobs/Tconfirm outcome. No
+blind new ordinal, RPC replay, lease-expiry shortcut or default-to-idle release.
+A local missing acknowledgment is uncertainty to that controller, not an oracle
+that a committed database row is uncertain to every independent reader.
+
+A later explicit invocation may perform **one** bounded reconciliation transaction
+for at most three states, before any new acquisition. It acquires the same row
+locks with bounded wait and inspects fresh committed state, slot and immutable
+payload. If an old transaction has already locked a row, wait only within the
+budget; otherwise defer. Do not interpret a missing snapshot observed without
+that synchronization as rollback. Under SERIALIZABLE, a concurrent change may
+instead abort; no same-run retry loop.
+
+- Committed pending snapshot, exact payload and valid assurance: Tobs outcome is
+  established. An expired claim may be adopted under a new generation by the
+  recovery transaction; it records the existing pending ordinal and original
+  producing generation, allocates **no new acquisition** and performs no RPC.
+  After that claim outcome is known, Tconfirm may confirm under the new generation.
+  Original snapshot provenance is never relabelled. Adoption is forbidden on a
+  known invalidation, conflict, revoked assurance or missing historical receipt.
+- Committed idle state with matching confirming generation and confirmed ordinal:
+  Tconfirm succeeded even if its acknowledgment/run summary was lost. Return the
+  existing result; do not insert, promote again or reread metadata.
+- No snapshot for the reserved ordinal while holding its state row: fence that
+  slot/old generation before any subsequent acquisition and terminalize its
+  reservation. This proves no old **metadata effect** can later appear for that
+  slot, not that an entire database session physically aborted. Any old writer
+  not yet holding the lock must fail generation/ordinal CAS. No new acquisition
+  starts until this fenced reconciliation transaction is known committed.
+- Still-running lock holder, unknown transaction status, inconsistent pointer,
+  conflicting payload, source incident or failed reconciliation: keep the result
+  non-usable, release no uncertain accounting, stop and require operator review.
+
+A known transaction ID may aid diagnosis via `pg_xact_status()`, but retained row
+identity/locking and exact comparison are the protocol, not an assumed transaction
+status retention period. Unknown/NULL status is never itself success. Snapshot
+existence proves neither current canonicality nor a physical commit deadline.
+Use the verified target's synchronous durability semantics; asynchronous commit
+or unsafe durability settings cannot be substituted to make acknowledgment fast.
+
+### Persisted read-time reuse predicate
+
+An operator/indexer skip decision and future MP-007C DTO resolver use one fresh
+SQL statement/consistent persisted snapshot, with no page-triggered RPC. Separate
+unguarded reads must not mix state generations and payloads. A field is reusable only
+if all these predicates hold:
+
+1. Canonical asset identity resolves to exactly one supported eligible launch
+   interpretation, with the exact source, ingestion and metadata assurance
+   identities; no blocked covering source stream or revoked policy applies.
+2. State phase is idle; its owner/lease are clear; confirming generation equals
+   current generation. Resolution is complete, settled-partial or retryable-partial
+   as appropriate to the requested field. Claimed, pending, blocked, unconfirmed
+   and superseded state is excluded, even if an old resolution flag says complete.
+3. Every contributing snapshot exists at/below the confirmed-through ordinal with
+   exact immutable identities, valid runtime assurance and successful required
+   historical guard receipts. Runtime/relationship failure cannot masquerade as
+   a field observation. A field's invalid/unavailable status is an attributable
+   absence/error, never a successful value; it can contribute only to a confirmed
+   partial disposition with its original provenance.
+4. No persisted orphaned launch, invalidated metadata anchor, state hold,
+   relationship contradiction, source incident, evidence revocation or conflicting
+   generation excludes a contributor. A previously confirmed result is not immune
+   to this veto. A retryable-partial field preserves its snapshot ID/B/hash.
+
+Uncommitted Tconfirm remains invisible: readers see pending/claimed and exclude
+it. Once its atomic idle/confirmation transition is visible on the authoritative
+primary under verified durability settings, its committed outcome is established
+for that reader even if the initiating client lost its acknowledgment. No third
+publication transaction is needed. Conversely, stale replicas, cached `usable`
+booleans, a controller's success message or a previous long-lived SQL snapshot
+cannot establish this predicate. No unreviewed cache may bypass invalidation.
+
+Invalidation/revocation/supersession is a monotonic veto under the same state lock:
+increment generation/revision, set blocked and clear reuse authority without
+editing snapshot content. A blocked operation cannot be reactivated by a generic
+claim/confirmation; recovery needs an explicitly reviewed operation/new assurance.
+Existing canonical source/evidence vetoes remain joined in the read query, even
+before per-state metadata maintenance. Every persisted metadata-anchor incident
+must exclude its affected states; bounded operator recovery identifies that finite
+set. No watcher or partial canonical-chain rewind is implemented here.
+
+Unknown reorgs, revocations or provider dishonesty cannot be detected by a persisted
+read. Reuse is historical, single-provider canonical-at-acquisition evidence with
+**no known invalidation**, not a claim of present chain canonicality. This limit
+must remain in the DTO and must not become an MP-OPT-001 current-state assertion.
+Here known means committed predicate inputs visible to the fresh database read.
+A read can serialize before a concurrent invalidation; subsequent fresh reads
+after that invalidation commits exclude it. This is not instantaneous revocation
+of data already delivered to clients or an uncommitted operator-memory incident.
+Likewise, before a new claim commits a reader can still see the preceding confirmed
+idle state; it reuses only that historical result, never the new candidate. RPC
+cannot start on that new claim until its committed outcome is established. Once
+the claim is visible, claimed phase hides the state's metadata until resolution.
+
+### Failure matrix and proof obligations
+
+| Case                                         | Ordering and allowed outcome                                                                                                                                                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tobs COMMIT finishes after five-second guard | Allowed historical persistence if its guarded DML was valid; pending is non-usable until known outcome and confirmation. Missing/expired guard at its required DML check aborts.                                       |
+| Lease expires during COMMIT                  | No new statements admitted under expired ownership. An already fenced transaction may finish; its row lock prevents a higher generation overtaking it. Pending requires adopted live ownership for later confirmation. |
+| Second invocation attempts takeover          | Acquire the same row lock or boundedly defer. Re-read state; normal complete state skips; pending state is reconciled; eligible takeover increments generation. No lease-only overwrite.                               |
+| Old/new transactions contend                 | Old lock first: old commits/aborts before new proceeds. New generation first: old CAS fails or serialization aborts. No stale overwrite/reactivation.                                                                  |
+| Tobs acknowledgment lost                     | Controller stops; pending or absent state is reconciled under the lock before any new acquisition/promotion. Missing unlocked row is insufficient.                                                                     |
+| Tconfirm acknowledgment lost                 | Before commit, readers exclude pending. Visible exact confirmed state establishes completion for a fresh authoritative read; retry returns it without another promotion.                                               |
+| Confirmed observation later known orphaned   | Read-time source/anchor/state veto excludes it; invalidation blocks and increments generation, preserving all immutable content. No automatic chain repair.                                                            |
+| Snapshot committed, local completion crashes | Pending is reconciled/confirmed or already confirmed state reused; summary/cleanup is not the source of truth. Same ordinal/key is never duplicated.                                                                   |
+| Read during claimed/pending/unknown work     | Exclude that state. A committed confirmation is not globally uncertain solely because its former client lost an acknowledgment.                                                                                        |
+| Commit/lock/serialization outcome unresolved | Stop within controller limits; leave non-usable pending work for a later bounded manual reconciliation. No automatic SQL/RPC replay.                                                                                   |
+
+B2 must test the two lock orderings, expiry after final DML, delayed Tobs/Tconfirm,
+acknowledgment loss, slot fencing without assuming abort, recovery adoption,
+confirmed-through holes, stale generation, invalidation racing confirmation,
+read predicates and atomic rollback against isolated PostgreSQL 16. These are
+implementation acceptance gates, not claims that a wall-clock COMMIT bound was
+proved. Direct data edits or nonparticipating metadata writers violate the
+protocol and are outside the operator-controlled staging window.
+
+### PostgreSQL/Neon assumptions and bounds
+
+The local optional profile is PostgreSQL 16. Neon staging's exact server build,
+role permissions and effective durability settings remain unverified; no DB was
+contacted. A direct hostname alone does not pin a backend session: B2 must prove
+the dedicated advisory-lock lifetime and actual ORM transaction connection
+ownership. Netlify keeps its pooled runtime connection; it acquires no worker lock.
+
+PostgreSQL row locks last until transaction end; SERIALIZABLE may reject a row
+changed since transaction start. These support ordering, not a deadline. Primary
+references: [row locking](https://www.postgresql.org/docs/16/explicit-locking.html#LOCKING-ROWS),
+[isolation](https://www.postgresql.org/docs/16/transaction-iso.html),
+[transaction status](https://www.postgresql.org/docs/16/functions-info.html#FUNCTIONS-PG-SNAPSHOT),
+[durability settings](https://www.postgresql.org/docs/16/runtime-config-wal.html#GUC-SYNCHRONOUS-COMMIT),
+[Neon pooling](https://neon.com/docs/connect/connection-pooling) and
+[Neon durability architecture](https://neon.com/docs/introduction/architecture-overview).
+Timeouts bound admission, interruptible SQL and client waiting. They do not
+physically cancel every COMMIT/WAL/quorum wait. A server transaction may outlive
+the finite controller; unknown outcomes stop dispatch and remain subject to the
+bounded reconciliation protocol above. Do not turn this into an unattended poll.
+
+Staging still requires an operator window without concurrent canonical ingestion,
+recovery or direct fact edits. Check active ingestion leases before dispatch and
+persistence and defer enrichment, without pausing ingestion. These checks alone
+are not coordination with an uncooperative ingestion writer; later live operation
+requires separately reviewed shared validity/reorg coordination. No source
+processing identity, checkpoint, quarantine or canonical fact is modified here.
+
+Indexes: existing Asset/outcome identities; the state unique key and
+`(assetId, assuranceId)` history lookup; snapshot unique
+`(stateId, acquisitionOrdinal)`. Candidate input <=3, history <=3 per state,
+reconciliation <=3 states; no unbounded queue scan. B2 measures predicate plans
+before adding speculative indexes. Read selection never hides ambiguity through
+work-state filtering.
 
 ## 7. Full RPC plan, admission and limits
 
 Let N ≤ 3 be acquired tokens, L ≤ N unique launch heights, R ≤ 2 distinct prior
-partial-observation heights, and Gᵢ ≤ 3 unresolved getter calls per token. A batch
+observation heights contributing **any retained disposition**, and Gᵢ ≤ 3
+unresolved getter calls per token. Include valid/empty, terminal invalid/unavailable
+and retained retryable dispositions in R; `not_requested` adds no anchor itself.
+A batch
 with more than two prior heights is split/deferred **before dispatch**; a run
 still executes only one batch. Overlapping heights may reduce actual calls.
 
@@ -452,31 +695,83 @@ Recovery plan: `4 + 2L + 2R + Σ(1 + Gᵢ)`, conservatively ≤26. No logs, rece
 storage, standalone relationship, factory-code or URL requests are included or
 permitted. Deduplicate within each header phase, never across opening/closing.
 
+This corrects the definition of R, not the cap: mixed terminal/success histories
+must fit the existing ≤2 historical-height allowance. If three tokens collectively
+need more heights, select a smaller independent batch or defer before dispatch;
+never omit an anchor, drop a disposition or start a second batch in this run.
+There are no post-COMMIT header calls. Pending-outcome reconciliation and Tconfirm
+use persisted historical receipts and known-invalidation state, not another chain
+observation. A recovery-only invocation performs zero RPC. A subsequent actual
+partial acquisition still revalidates every contributing anchor within R <= 2.
+
+DB overhead compared with the original single snapshot/completion transaction:
+normal acquisition now has claim/reserve, Tobs and Tconfirm (three short write
+transactions, **one extra confirmation transaction**). Tconfirm loads at most three
+states and nine existing snapshots, plus bounded eligibility/incident results.
+One explicit reconciliation transaction may precede a later confirmation; it never
+spins or creates an automatic SQL retry. Controller unknown outcomes stop the run.
+
+Proposed local admission ceilings: at most six DB transaction attempts and 96 SQL
+statement dispatches per invocation, including BEGIN/COMMIT/ROLLBACK, isolation/
+timeout setup and cleanup. Ordinary SQL/pool wait/CPU share the existing 20,000 ms
+reserve; terminal handling has the separate 5,000 ms reserve, not an extension.
+Individual pool wait is at most 1,000 ms and short transaction/client windows at
+most 5,000 ms, further reduced by remaining reserves and the Tobs admission guard.
+Statement/lock timeouts are load controls inside the same remaining window. B2
+must expand the actual Prisma/driver statement plan and instrument it; if it
+cannot fit, defer/fail instead of silently raising these caps. Same-key SQL
+reconciliation is permitted; replaying RPC or a failed transaction automatically
+is not. Backend COMMIT may outlive client waiting; that costs an unresolved outcome,
+not fresh budget or a successful invocation. No per-RPC DB telemetry table is added.
+
+Conservative partition of the 20,000 ms ordinary reserve (unused portions are not
+new retry allowances):
+
+| Phase                             |                          Maximum client/pool/SQL/CPU allocation |
+| --------------------------------- | --------------------------------------------------------------: |
+| Claim/reserve                     |                                                        3,000 ms |
+| Tobs                              | 4,000 ms, also limited by remaining acquisition admission guard |
+| Tconfirm                          |                                                        4,000 ms |
+| Optional single reconciliation    |                                                        4,000 ms |
+| Setup/cleanup combined            |                                                        2,000 ms |
+| Validation, mapping and other CPU |                                                        3,000 ms |
+| Total ordinary reserve            |                                                       20,000 ms |
+
+Each transaction divides its single window between pool wait and execution as
+MP-003A does; never grant both the full window. The separate terminal reserve
+does not add transaction/statement slots beyond the global caps. If those slots
+are exhausted, report bounded sanitized failure without another DB attempt.
+
 Proposed conservative fixed B3 profile, to be tested before authorization:
 
-| Resource                                                 |                                                              Ceiling |
-| -------------------------------------------------------- | -------------------------------------------------------------------: |
-| Distinct requested/acquired tokens                       |                        3; first staging exercise should start with 1 |
-| Batches / workers / providers / request concurrency      |                                                        1 / 1 / 1 / 1 |
-| Logical operations                                       |                              26; actual admitted plan may be smaller |
-| Physical attempts                                        |                                        52; all methods/retries count |
-| Retry layers / retries per operation                     |                                     1 / 1, explicitly transient only |
-| Backoff including valid Retry-After                      |                                      ≤1,000 ms per retried operation |
-| Active request total timeout                             |                                                             2,900 ms |
-| Total invocation duration                                |                                 210,000 ms, including DB/CPU/cleanup |
-| DB/CPU/success reserve / terminal reserve                |                                       20,000 / 5,000 ms within total |
-| Streamed response body per attempt                       |                                262,144 bytes, identity encoding only |
-| Aggregate admitted response-body bytes                   |                                    13,631,488 (52 × 262,144; 13 MiB) |
-| Metadata ABI return per getter                           |                                                         16,384 bytes |
-| Runtime code accepted                                    |                                                  Exactly 3,248 bytes |
-| Decoded accepted string total per snapshot               | ≤8,384 UTF-8 bytes from field caps; combined return cap also applies |
-| Serialized snapshot / assurance descriptor               |                                         131,072 / 65,536 UTF-8 bytes |
-| Structured diagnostic event / aggregate output           |                                     4,096 / 65,536 bytes; ≤64 events |
-| Log ranges / admitted logs / quarantine                  |                                                            0 / 0 / 0 |
-| Ordinary acquisition passes per state across manual runs |                                          3, including crashed passes |
+| Resource                                                 |                                                                  Ceiling |
+| -------------------------------------------------------- | -----------------------------------------------------------------------: |
+| Distinct requested/acquired tokens                       |                            3; first staging exercise should start with 1 |
+| Batches / workers / providers / request concurrency      |                                                            1 / 1 / 1 / 1 |
+| Logical operations                                       |                                  26; actual admitted plan may be smaller |
+| Physical attempts                                        |                                            52; all methods/retries count |
+| Retry layers / retries per operation                     |                                         1 / 1, explicitly transient only |
+| Backoff including valid Retry-After                      |                                          ≤1,000 ms per retried operation |
+| Active request total timeout                             |                                                                 2,900 ms |
+| Total invocation duration                                | 210,000 ms controller/admission bound; no physical COMMIT-time guarantee |
+| DB/CPU/success reserve / terminal reserve                |                                           20,000 / 5,000 ms within total |
+| Streamed response body per attempt                       |                                    262,144 bytes, identity encoding only |
+| Aggregate admitted response-body bytes                   |                                        13,631,488 (52 × 262,144; 13 MiB) |
+| Metadata ABI return per getter                           |                                                             16,384 bytes |
+| Runtime code accepted                                    |                                                      Exactly 3,248 bytes |
+| Decoded accepted string total per snapshot               |     ≤8,384 UTF-8 bytes from field caps; combined return cap also applies |
+| Serialized snapshot / assurance descriptor               |                                             131,072 / 65,536 UTF-8 bytes |
+| Structured diagnostic event / aggregate output           |                                         4,096 / 65,536 bytes; ≤64 events |
+| Log ranges / admitted logs / quarantine                  |                                                                0 / 0 / 0 |
+| Ordinary acquisition passes per state across manual runs |                                              3, including crashed passes |
 
 Worst serial network model is `52 × 2,900 + 26 × 1,000 = 176,800 ms`;
-with reserves, 201,800 ms fits inside 210,000 ms. For an isolated recovery token
+with reserves, 201,800 ms fits inside the 210,000 ms admission model. This arithmetic
+does not bound backend COMMIT or guarantee that the closing phase fits the
+five-second Tobs admission guard. Six closing headers alone have a conservative
+`6 × (2 × 2,900 + 1,000) = 40,800 ms` ceiling; two have 13,600 ms. Slow cases
+fail/defer before new Tobs DML, without an extra header phase. Historical reuse
+does not require a physical-COMMIT bound. For an isolated recovery token
 with L=1, R=2, G=3, the plan is ≤14 logical/28 physical attempts; shared control
 cost is not charged anew per token in a batch. Per-token contract work is ≤4
 logical/8 physical operations per pass; prior/launch-header attribution is
@@ -524,7 +819,9 @@ last-run summary; exported structured run diagnostics supply aggregate history.
 
 All five field groups (name, symbol, description, logo, socials) are read once for
 this family; all five social positions have individual acquisition status. Empty
-is acquired. Invalid or deterministic-unavailable is settled, not retried forever.
+is acquired. Invalid or deterministic-unavailable is settled only with valid
+contributing anchors and established usable persistence, not retried forever.
+An orphan-derived terminal disposition or uncertain commit cannot suppress recovery.
 HOT/WARM/COLD cannot force a refresh or gate canonical ingestion. Unknown activity
 is not COLD; no market-data source is created by this task.
 
@@ -562,12 +859,12 @@ controls. They are not dormant implementation branches in B1–B3.
 
 ## 9. Implementation slices and verification gates
 
-| Slice    | Small reviewable deliverable                                                                                  | Dependencies / authorization                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| MP-007B1 | Pure bundled runtime/ABI assurance descriptor and exact matcher; no IO or persistence                         | Separate explicit B1 GO; reviewed MP-007A.1 evidence; pin template hash/offsets                                      |
-| MP-007B2 | Additive state/snapshot schema, bounded operator eligibility, claims/CAS and idempotent repository operations | B1 accepted; separate B2 GO; migration review; isolated PostgreSQL tests only                                        |
-| MP-007B3 | Strict two-stage field decoder and finite operator worker using the full guarded/admitted plan                | B1/B2 accepted; separate B3 GO; start with mocked transport/dry plan; separately approved one-token staging exercise |
-| MP-007C  | Server-only persisted DTO resolution and safe Discovery/X-Ray presentation                                    | Separate product/security GO; preserve per-field observation provenance; no page-triggered RPC                       |
+| Slice    | Small reviewable deliverable                                                                       | Dependencies / authorization                                                                               |
+| -------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| MP-007B1 | Pure bundled runtime/ABI assurance descriptor and exact matcher; no IO or persistence              | Separate explicit B1 GO; reviewed MP-007A.1 evidence; pin template hash/offsets                            |
+| MP-007B2 | Additive schema, eligibility, two-stage historical persistence, reconciliation and read predicates | Separate B2 GO; B1 accepted; schema/ORM/durability review and isolated PostgreSQL 16 ordering tests        |
+| MP-007B3 | Strict two-stage decoder and finite operator worker                                                | Separate B3 GO; B1/B2 accepted; mocked verification, then separately authorized migration/staging exercise |
+| MP-007C  | Server-only persisted DTO resolution and safe Discovery/X-Ray presentation                         | Separate product/security GO; preserve per-field observation provenance; no page-triggered RPC             |
 
 B1 is the first proposed implementation PR and stays descriptor/matcher-only.
 No worker stub, database dependency, scheduler or migration belongs in it. Before
@@ -584,17 +881,25 @@ Required offline acceptance cases:
   mismatch; missing or orphaned provenance; blocked covering streams; native zero
   sentinel; immutable conflict and equal replay; lazy creation; SQL parameterization;
   complete/settled skip; partial history; expired takeover and stale-writer fences.
-  Prove batch snapshot/state rollback, bounded query plans and ordinal consumption
-  on crash. Run these only against an explicitly isolated local test database.
+  Verify pending/confirmed atomic transitions, both row-lock orderings,
+  delayed Tobs/Tconfirm, expiry during COMMIT, lost acknowledgments, claimed/pending
+  read exclusion, same-key recovery adoption, abandoned-slot fencing, confirmed
+  watermark holes, monotonic invalidation and actual driver/statement caps.
+  Run only against an explicitly authorized isolated local test database.
 - B3: canonical ABI layout fuzz/negative fixtures, invalid UTF-8 in one proven
   sibling slice, oversized strings/returns, NUL/bidi/control, empty declarations,
   inert hostile URLs, mismatch deployer, deterministic revert vs transport error;
   no standalone getter fallback or URL access. Assert malformed structure salvages
-  no sibling, successful fields survive independent failure and contradictions hold.
+  no combined sibling, while independent name/symbol may survive; canonically
+  encoded zero/wrong deployer rejects all new token values; valid deployer permits
+  isolated field failures. Earlier immutable snapshots remain history on a hold.
 - B3 transport/canonicality: exact 10/22-call normal plans and ≤26-call recovery;
   phase-specific shared headers; wrong chain/height/hash; reorg before closing;
-  prior partial-anchor mismatch; archive denial; no latest substitution; guard
-  expiry; no commit after lease/session loss; crash after reads/before commit;
+  all contributing prior anchors, including terminal/retryable failures;
+  the two-pass orphaned-description example; missing/conflicting anchors and
+  pre-dispatch R overflow; archive denial; no latest substitution; guard expiry;
+  uncertain COMMIT/lease/session loss excluded from usable resolution;
+  crash after reads/before commit;
   cooldown/three-pass ceiling; every attempt/byte/time/response/retry limit;
   in-flight abort and no secret/provider-body leakage. Tests must not run the live
   metadata proof or depend on RPC credentials.
@@ -607,18 +912,24 @@ Required offline acceptance cases:
 
 - [ ] Explicit separate written authorization for B1, identifying accepted descriptor evidence.
 - [ ] B1 security review accepts exact descriptor/ABI/assurance identities and negative tests.
+- [ ] B2 validates historical-reuse state/transaction ordering, pending-outcome reconciliation, fresh persisted reads, actual server/driver durability and dedicated advisory-lock behavior; no wall-clock COMMIT guarantee is asserted.
 - [ ] Explicit B2 authorization, schema/unique-key review and isolated PostgreSQL validation.
 - [ ] Explicit B3 authorization and offline decoding/admission/canonicality/crash verification.
 - [ ] Separately approved migration target/recovery plan and finite staging RPC exercise.
 - [ ] Separate MP-007C authorization before metadata reaches a public product read boundary.
 - [ ] Later unattended/production gates, if ever selected; MP-003B/C remain deferred.
 
-**Recommendation: design ready for separate authorization review. MP-007B remains
-NO-GO.** A positive design assessment enables none of these actions by itself.
+**Recommendation: B0 READY for documentation merge under the explicitly adopted
+historical-observation contract.** Its former physical-COMMIT cutoff is replaced,
+not claimed solved by a timeout. No critical design contradiction remains under
+the bounded operator and participating-writer assumptions. B1/B2/B3, migration,
+staging RPC/database work and MP-007C still require their separate authorization
+and implementation/security gates. **MP-007B remains NO-GO.**
 
 ## 10. B0 review validation and documentation changes
 
-Documentation-only validation on 2026-10-17:
+Original B0 validation on 2026-10-17 (historical; section 12 records the current
+contract/readiness and this adoption's validation):
 
 - Existing offline metadata/freshness suites: **184 tests passed** via
   `pnpm.cmd --filter @market-pigeon/indexer exec vitest run src/metadataProof.test.ts src/freshnessPolicy.test.ts`.
@@ -640,3 +951,85 @@ The original untracked `docs/architecture/MP-007B-READ-ONCE-DESIGN.md.md` review
 input is preserved unchanged. The named Downloads draft was absent; the repository
 copy supplied the proposal. No other Markdown, ADR, task, Skill or instruction
 file was changed.
+
+## 11. Historical PR #21 correction review — 2026-10-17
+
+This records the earlier deadline-based review. Its B2/B3 blocker/readiness
+conclusion is superseded by the explicit contract adoption in section 12.
+The three review findings were read from PR #21; their remote thread resolution
+status does not establish architectural correctness. This correction changes no
+GitHub state and supersedes the original B0 readiness assessment.
+
+| Finding                                                                                                       | Assessment and correction                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [P1 historical terminal anchors](https://github.com/piotrsitarz/Market-Pigeon/pull/21#discussion_r4304430250) | Valid; corrected. Every retained disposition contributes its original anchor, including terminal/retryable failures. Missing/orphaned/conflicting anchors block resolution and new persistence. R remains capped at two.                 |
+| [P1 COMMIT fence](https://github.com/piotrsitarz/Market-Pigeon/pull/21#discussion_r4304430259)                | Valid; prior guarantee withdrawn. Common D, server capability limits, unknown outcomes, failure matrix and restart requirements documented. No accepted durability fence: architecture still requires revision and B2/B3 remain blocked. |
+| [P2 deployer policy](https://github.com/piotrsitarz/Market-Pigeon/pull/21#discussion_r4304430264)             | Valid; corrected. Malformed address encoding is a getter-structural failure; a canonically encoded zero/wrong deployer is a token-wide relationship contradiction; valid deployer permits isolated field validation.                     |
+
+Current validation: affected Markdown formatting, 27 local links/anchors,
+18 bounded acquisition/recovery-plan combinations, response/time/field arithmetic,
+closing-guard timing arithmetic and `git diff --check` passed. Consistency was
+reviewed against AGENTS.md, ADR-003/004, MP-007A.1, MP-OPT-001 and MP-003A's actual
+lease/statement-timeout/final-CAS implementation. PostgreSQL primary documentation
+and source supplied the external capability research; no database capability was
+inferred from a live target. Existing application tests/lint/typecheck/build were
+not rerun for this documentation correction; the earlier 184-test result above
+is historical, not a test run of a COMMIT fence or these revised requirements.
+
+| Exact path                                      | Change type | What changed and why                                                                                                                                                                    |
+| ----------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/architecture/MP-007B-READ-ONCE-DESIGN.md` | Modified    | Correct contributing-anchor and deployer semantics; replace the unsupported COMMIT claim with researched limits, deadline requirements, a failure matrix and an explicit B2/B3 blocker. |
+| `tasks/MP-007.md`                               | Modified    | Align B0 readiness, recovery-height accounting and B2/B3 dependencies with the corrected guarantees.                                                                                    |
+| `tasks/NEXT.md`                                 | Modified    | Record the unresolved design revision before persistence/worker selection, retaining separate pure B1 authorization.                                                                    |
+| `docs/architecture/README.md`                   | Modified    | Remove the stale design-ready summary and expose the COMMIT blocker in the architecture index.                                                                                          |
+
+No application code, tests, Prisma schema, migrations, dependencies, infrastructure,
+other Markdown/ADR/Skill/instruction files, RPC or database state changed. No commit,
+push, merge or remote GitHub modification was performed. That earlier review
+required revision before approval; section 12 supersedes its readiness conclusion.
+
+## 12. Historical-observation contract adoption — 2026-10-17
+
+The user's explicit metadata policy decision replaces the former physical
+COMMIT-before-guard/lease deadline. It is not an assertion that the old guarantee
+was proved. The reviewed contract is coherent and implementable using PostgreSQL
+16 transactions, row locks, conditional generation/revision updates, immutable
+observation identities and fresh persisted eligibility reads. It changes no
+canonical launch verification, MP-003A stream or accepted ADR text.
+
+The proof boundary is transaction ordering: a committed newer generation cannot
+be overwritten by an older confirmation; a known exclusion vetoes historical
+reuse; pending/claimed/unconfirmed state never authorizes metadata. A delayed
+valid commit can be historical evidence rather than a time-invalid observation.
+Fresh readers can establish a committed confirmation even when its former client
+lost acknowledgment. No final transition depends on the abandoned physical deadline,
+so no third acknowledgment/publication transaction is required.
+
+Historical partial-anchor and deployer-failure corrections remain. Acquisition
+still brackets all required anchors and uses the five-second Tobs admission guard.
+There is no new RPC phase or periodic refresh. Normal RPC estimates remain 10/22;
+recovery remains <=26 logical / 52 attempts, R <= 2. Tconfirm adds one short DB
+transaction; proposed per-run DB caps are six transaction attempts and 96 statement
+dispatches within the original 20,000/5,000 ms reserves. Backend COMMIT is not
+claimed to obey a physical controller deadline; uncertainty stops new work and
+uses a later finite, synchronized reconciliation.
+
+Validation: affected Markdown formatting, local links/anchors and heading/path
+consistency, RPC/response/runtime/DB-envelope arithmetic, invariant review against
+AGENTS.md, ADR-003/004, MP-003A and MP-OPT-001, and `git diff --check`. No application
+tests/lint/typecheck/build or database ordering tests were run for this documentation
+decision. The earlier 184-test result is historical. B2 must verify actual SQL,
+ORM/session ownership, supported target durability and all failure-matrix cases
+against an explicitly isolated PostgreSQL instance before staging authorization.
+
+| Exact path                                      | Change type | What changed and why                                                                                                                                                                            |
+| ----------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/architecture/MP-007B-READ-ONCE-DESIGN.md` | Modified    | Adopt the historical policy; replace the deadline blocker with Tobs/Tconfirm, serialized claims/reconciliation, persisted reuse/invalidation predicates, failure proof and bounded DB overhead. |
+| `docs/architecture/README.md`                   | Modified    | Index the adopted contract/readiness while preserving all implementation and execution gates.                                                                                                   |
+| `tasks/MP-007.md`                               | Modified    | Align B0 decision, historical guarantees, budgets, persistence protocol and separately authorized B1/B2/B3/C.                                                                                   |
+| `tasks/NEXT.md`                                 | Modified    | Replace the obsolete physical-deadline blocker with the adopted contract and implementation/security verification gates.                                                                        |
+
+**Recommendation: B0 READY for documentation merge; MP-007B remains NO-GO.**
+No application code, tests, schema, migrations, dependencies, infrastructure,
+other Markdown/ADR/Skill/instruction files, RPC or database state were changed.
+No commit, push, merge or remote GitHub/PR modification was performed.

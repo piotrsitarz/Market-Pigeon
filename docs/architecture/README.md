@@ -18,9 +18,12 @@ and security decisions are recorded in the ADR files in this directory.
 - [`MP-007B-READ-ONCE-DESIGN.md`](MP-007B-READ-ONCE-DESIGN.md) — MP-007B0
   documentation-only design review: exact runtime-family matching, persisted
   eligibility, field-level observations, durable deduplication, detection-only
-  canonicality and complete finite RPC limits. Design ready for separate
-  authorization review; MP-007B1/B2/B3 implementation, migrations, staging execution
-  and MP-007C presentation remain separately gated. MP-007B remains NO-GO.
+  canonicality and finite RPC admission estimates. B0 READY under the explicitly
+  adopted historical-observation contract: pending observations, reconciled
+  persistence, same-row generation fencing and confirmed persisted reuse with
+  known-invalidation vetoes. It replaces the physical-COMMIT deadline requirement;
+  no timeout-based durability proof is claimed. B1/B2/B3, migrations, staging
+  execution and MP-007C presentation remain separately gated. MP-007B is NO-GO.
 
 ## Chain source boundary
 
