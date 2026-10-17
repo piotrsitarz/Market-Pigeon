@@ -1,0 +1,8 @@
+{
+  "retrievedAt": "2026-10-17T19:18:57.227Z",
+  "url": "https://sourcify.dev/server/v2/contract/4663/0x11B70d0243baf75E85CE03201A92b5B7C33BEB59?fields=creationMatch,runtimeMatch,verifiedAt,compilation,sources,metadata,abi,storageLayout,transientStorageLayout,deployment,runtimeBytecode,creationBytecode.onchainBytecode,creationBytecode.recompiledBytecode,creationBytecode.transformations,creationBytecode.transformationValues,creationBytecode.cborAuxdata,creationBytecode.linkReferences",
+  "status": 200,
+  "bytes": 105701,
+  "sha256": "ce5db8a5632b25a9ace5ba164c390dd13dcf8fce272f507d8d37471c40243317",
+  "transformations": "none: original HTTP JSON body retained; no source rewriting"
+}

@@ -26,17 +26,24 @@ MP-OPT-001 adds an offline-only policy foundation and
 supplied evidence/coverage determines tier advice, and separate capability gates
 produce read advice with bounded resource estimates. No live integration, market
 signal acquisition, worker, schema change, scheduler or RPC admission is added.
-Recommended next PR is MP-007A.1 runtime/source and field-mutability research;
-MP-007B is still NO-GO and MP-003B/C remain deferred. The plan does not accept a
-new ADR or select a later ingestion stage.
+MP-007A.1 runtime/source and field-mutability research has passed
+[offline closure review](../docs/research/MP-007A.1-RUNTIME-FAMILY-AND-METADATA.md)
+and is ready for a documentation-only review/PR when explicitly requested.
+Research GO covers the specifically reviewed runtime family and read-once metadata
+design. MP-007B remains NO-GO until separately authorized; MP-003B/C remain deferred.
+No code, schema, worker, RPC admission or product presentation is enabled, and no
+new ADR or later ingestion stage is selected.
 
 1. MP-007A is implemented, offline-tested and live-executed against three reviewed
    launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
-   observed at historical and later confirmed blocks. Token runtime/source
-   assurance and immutability remain inconclusive.
-2. MP-007B is NO-GO pending reviewed token runtime/source assurance and a separate
-   enrichment design/authorization. MP-007B/C remain deferred; preserve independent
-   metadata recovery and the no-automatic-server-fetch rule.
+   observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
+   and write-once metadata research for the reviewed family; historical artifacts
+   retain their original inconclusive classifications unchanged.
+2. MP-007B remains NO-GO pending separate bounded enrichment design/security review
+   and explicit authorization. The scoped research GO does not approve future
+   runtime variants or implementation. MP-007B/C remain deferred; preserve independent
+   metadata recovery, creator-declared trust classification and the
+   no-automatic-server-fetch rule.
 3. Research MP-003B freshness/cost design in parallel. Compare bounded polling,
    WebSocket/subscription/event-driven, and hybrid approaches, including
    single-writer behavior, missed-event recovery, reorg reconciliation, archive
