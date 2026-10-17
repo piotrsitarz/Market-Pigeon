@@ -405,11 +405,32 @@ Separate mutable `phase` (`idle`, `claimed`, `observation_pending`, `blocked`) f
 `outcome_unknown` diagnosis is not an assertion that a durable row has that value.
 
 `complete` resolves all nine fields to valid/empty. `settled_partial` means all
-remaining failures are terminal. Mixed terminal and transient failures remain
-retryable-partial; no successful fields with transient recovery is retryable.
+remaining failures are terminal. With successful valid/empty fields and any
+transient/unobserved unresolved field, resolution remains retryable-partial,
+including mixed terminal/transient failures. With no successful fields and
+nonterminal unresolved work it is retryable.
 These statuses alone never authorize a read: phase and confirmed provenance must
 also satisfy the persisted reuse predicate below. An active acquisition hides this
 state's resolved metadata until reconciled; previous immutable snapshots survive.
+
+`confirmingGeneration` identifies the latest valid confirmation **decision**, not
+the generation that produced a snapshot. Tconfirm may advance it for new persisted
+observations; empty-slot reconciliation may advance it for a revalidated, unchanged
+prior confirmed set. Claim/reserve retains the prior confirmed-through ordinal,
+confirming generation and resolution inputs while incrementing claim generation
+and hiding reuse. This retained basis makes restoration possible; it is not reuse
+authority while phase is claimed. No new state field/phase is needed. Bind this
+transition to the versioned reconciliation/state-machine policy in the complete
+assurance descriptor; never reinterpret a deployed identity silently.
+
+Ordinary acquisition eligibility is separate from field semantics: it requires
+fewer than three consumed passes, unresolved retryable/unobserved work, ordinary
+eligibility/assurance/cooldown/resource admission and no pending mutation or hold.
+At three consumed passes it is false even if `resolutionStatus` remains
+`retryable_partial`. Do not change transient/unobserved fields into successes or
+terminal failures, set phase blocked, clear confirmation, or introduce a reuse veto
+merely because the acquisition ceiling was reached. Preserve reusable confirmed
+values; report `acquisition_limit_reached` as an acquisition-admission reason only.
 
 Resolve at most three snapshots. Every retained valid, empty, terminal invalid,
 terminal unavailable or retryable disposition contributes its original snapshot
@@ -471,7 +492,8 @@ The following are bounded per-batch transactions; no RPC occurs inside:
    lock/recheck it and admit a claim. Allocate the next ordinal, set claimed phase
    and a finite DB-clock lease of at most 215,000 ms (controller cap plus safety
    margin), without comparing an absolute DB timestamp to a monotonic clock. Complete
-   state skips this step. Unknown prior work must follow reconciliation first.
+   state skips this step. Three consumed passes also skip ordinary acquisition
+   without suppressing valid confirmed fields. Unknown prior work must follow reconciliation first.
    RPC starts only after this claim/reservation outcome is established.
 2. **Acquire:** outside SQL, execute the existing shared opening/read/closing plan.
    No new RPC/header phase is introduced. Preserve its finite assurance receipt.
@@ -541,14 +563,101 @@ instead abort; no same-run retry loop.
   Tconfirm succeeded even if its acknowledgment/run summary was lost. Return the
   existing result; do not insert, promote again or reread metadata.
 - No snapshot for the reserved ordinal while holding its state row: fence that
-  slot/old generation before any subsequent acquisition and terminalize its
-  reservation. This proves no old **metadata effect** can later appear for that
-  slot, not that an entire database session physically aborted. Any old writer
-  not yet holding the lock must fail generation/ordinal CAS. No new acquisition
-  starts until this fenced reconciliation transaction is known committed.
+  slot and atomically revalidate/reconfirm the prior confirmed set as specified
+  below. Closing the reservation without restoring valid prior confirmation would
+  strand confirmed values behind a stale confirming generation. No new acquisition
+  or optimistic restoration may precede the known reconciliation outcome.
 - Still-running lock holder, unknown transaction status, inconsistent pointer,
   conflicting payload, source incident or failed reconciliation: keep the result
   non-usable, release no uncertain accounting, stop and require operator review.
+
+### Atomic empty-slot reconciliation and prior-confirmation restoration
+
+This is one restoration branch of the existing single bounded reconciliation
+transaction, not a new acquisition or a second Tobs/Tconfirm cycle. It performs
+no RPC. Let `a` be the abandoned reserved ordinal, `g`/`r` the locked current
+generation/revision, `c` the retained prior confirmed-through ordinal and `f` its
+retained confirming generation. For a restorable prior set, `0 < c < a <= 3`,
+`f < g`, and the consumed acquisition count remains `a`; holes below c must already
+be terminally fenced according to the existing watermark contract.
+
+1. Acquire the same state-row lock and inspect its committed version under the
+   established SERIALIZABLE/lock-wait limits. Require the exact claimed phase,
+   reserved ordinal, old owner/lease, generation/revision and no pending snapshot
+   pointer. A foreign **live** lease prevents takeover; an expired lease admits
+   recovery, or the same owner may reconcile under its own live claim. No generic
+   path may clear a blocked/invalidated/superseded state.
+2. Establish absence while holding that lock: no snapshot exists at `(stateId, a)`
+   and no inconsistent pointer/record contradicts it. An old Tobs that has passed
+   its fenced mutation holds this same lock until transaction end: boundedly wait
+   or defer; if it commits, use pending-snapshot reconciliation instead. If it has
+   not yet acquired the lock, it has not been allowed to insert metadata and will
+   be fenced by the generation change below. This establishes the absent **metadata
+   effect** safely, not an assumption that an unknown database transaction aborted.
+   Lock failure, serialization conflict or unresolved evidence authorizes nothing.
+3. Revalidate the retained confirmation basis at/below c: its actual snapshots,
+   producing identities, immutable payload/content hashes, complete launch and
+   metadata assurance identities, required historical runtime/decoding/guard
+   receipts, every contributing disposition and original field provenance. Resolve
+   the fields again under the same policy and verify consistency with the retained
+   confirmed inputs/status. Check unique eligible launch and **all persisted**
+   source, anchor, revocation, invalidation and conflicting-generation vetoes.
+   This is historical persisted revalidation, not a fresh chain read; terminal and
+   retryable dispositions receive the same checks as valid/empty fields.
+4. Make one atomic fenced restoration decision under that lock: advance generation
+   to `g + 1` and revision to `r + 1`; permanently close reserved ordinal a; leave
+   acquisition count/highest allocated ordinal unchanged at a; clear active/pending
+   ordinal pointers; leave confirmed-through **exactly c**; set
+   `confirmingGeneration = g + 1`; restore idle phase and the revalidated semantic
+   resolution; clear owner and lease. Record a bounded restoration reason/run
+   context in existing diagnostics. A final conditional transition must still
+   match g, r, claimed phase, a, the expected owner/lease and allowed recovery
+   admission at DB statement time, with no intervening veto. Zero affected rows or
+   any error rolls back the whole transition. No snapshot is inserted, changed,
+   relabelled or fabricated at a.
+
+The recovery admission above is a narrowly scoped atomic takeover-and-confirmation:
+it checks the old claim's permitted recovery condition and installs the successor
+generation already idle/unclaimed in the same transaction. It does not require a
+separate persisted claim/reservation, reset a counter, or perform an unfenced write
+under an expired foreign owner. `confirmingGeneration` changes because a new
+confirmation decision was made after revalidation; immutable producing generations,
+snapshot IDs, original B/hash and field provenance remain unchanged.
+
+An old transaction holding the row serializes first and must finish before absence
+can be established. Otherwise this restoration serializes first and its new
+generation/revision plus cleared active ordinal reject every delayed old insertion
+or confirmation (or cause SERIALIZABLE abort). No later backfill into abandoned a
+is permitted. The same proof applies if restoration COMMIT is delayed: the row lock
+prevents takeover overtaking it; no physical COMMIT deadline is asserted.
+
+If c/its prior confirmation is absent, ambiguous, inconsistent, unverifiable or
+excluded by a known orphan/revoked assurance/incident, **do not** set a matching
+confirming generation or restore reuse. A proven absent slot may still be fenced
+and consumed without confirmation: clear active ownership/pointers, keep prior
+immutable evidence and the watermark as history, and clear `confirmingGeneration`
+to null. With no prior set, idle/unconfirmed plus the genuine pending/retryable
+semantics permits only separately admitted future acquisition when count < 3;
+known invalidity/ambiguity requires blocked state and explicit review. Failure to
+establish absence or reconciliation outcome means no successful recovery at all.
+
+If the restoration loses its acknowledgment, the controller stops. A fresh
+authoritative read/locked reconciliation can establish the exact committed idle
+state: unchanged a/c, restored field inputs, cleared ownership and matching new
+generation/revision/confirmation. Return that existing result without another
+generation increment, new ordinal or RPC. If the old claimed state is still
+visible but restoration may be in flight, its row lock/outcome must first be
+resolved; never repeat the transition blindly or assume absence from a timeout.
+If a higher generation, new claim or invalidation is now committed, honor that
+current state instead; a lost acknowledgment never authorizes replay of an obsolete
+restoration receipt or reactivation of excluded evidence.
+New acquisition requires established recovery outcome and separate normal admission.
+
+At `a = 3`, this decision still restores eligible prior values and preserves
+`retryable_partial` when unresolved fields are transient/unobserved. Ordinary
+acquisition remains disabled; there is no pass four, counter refund, fabricated
+terminal result or automatic new operation key. Any exceptional audit/new operation
+continues to require the already defined explicit review and authorization.
 
 A known transaction ID may aid diagnosis via `pg_xact_status()`, but retained row
 identity/locking and exact comparison are the protocol, not an assumed transaction
@@ -568,7 +677,9 @@ if all these predicates hold:
    interpretation, with the exact source, ingestion and metadata assurance
    identities; no blocked covering source stream or revoked policy applies.
 2. State phase is idle; its owner/lease are clear; confirming generation equals
-   current generation. Resolution is complete, settled-partial or retryable-partial
+   current generation, whether confirmed by Tconfirm or the atomic revalidated
+   empty-slot restoration above. Acquisition-budget exhaustion is not a reuse
+   veto. Resolution is complete, settled-partial or retryable-partial
    as appropriate to the requested field. Claimed, pending, blocked, unconfirmed
    and superseded state is excluded, even if an old resolution flag says complete.
 3. Every contributing snapshot exists at/below the confirmed-through ordinal with
@@ -634,6 +745,29 @@ read predicates and atomic rollback against isolated PostgreSQL 16. These are
 implementation acceptance gates, not claims that a wall-clock COMMIT bound was
 proved. Direct data edits or nonparticipating metadata writers violate the
 protocol and are outside the operator-controlled staging window.
+
+### Required B2 empty-slot recovery scenarios
+
+These are required isolated PostgreSQL acceptance tests for the future B2
+implementation, not database activity or application tests performed by B0.
+Every success assertion includes the fresh persisted reuse predicate, unchanged
+snapshot hashes/IDs/producing generations/B/hash, monotonic counters and no RPC.
+
+| Scenario                                                 | Required assertion                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pass 1 confirms name/symbol; pass 2 crashes before Tobs  | With c=1, a=2 and a safely absent slot, the single recovery transition fences the claimed generation, restores idle confirmation in its successor generation and makes the prior fields reusable. Count stays 2, confirmed-through stays 1 and snapshot 2 does not exist.                                    |
+| Pass 3 crashes before Tobs with earlier confirmed fields | Restore prior values with count 3 and unchanged confirmed-through; retain genuine `retryable_partial`/unresolved dispositions. Ordinary pass 4 is rejected before claim/reservation/RPC, without turning the ceiling into a metadata reuse veto.                                                             |
+| Old Tobs still runs or its outcome is ambiguous          | An unlocked empty-slot read proves nothing. A lock holder is waited on only within bounds or deferred; its committed snapshot selects the pending branch. An old writer not past the shared lock can be fenced only by the synchronized atomic transition; never assert physical rollback.                   |
+| Old worker inserts/confirms after restoration            | Old generation/revision/active-ordinal predicates fail or serialization aborts; no delayed snapshot at a and no overwrite of restored confirmation. Exercise both competing lock orders.                                                                                                                     |
+| Previous contributing anchor is known orphaned           | Prior confirmation is not restored even if its old fields were valid; retain immutable history and block/exclude according to the persisted veto. Include a retained terminal-failure contributor.                                                                                                           |
+| Prior metadata assurance is revoked                      | Identity/policy checks fail closed; no matching confirming generation is written and no prior values become reusable.                                                                                                                                                                                        |
+| Restoration COMMIT acknowledgment is lost                | Before commit readers still exclude claimed state; after commit the exact idle confirmed result is independently established. Reconciliation does not increment again, allocate a slot or repeat RPC. Also test a subsequent invalidation/new generation: an obsolete recovery receipt cannot reactivate it. |
+| No earlier confirmed snapshot exists                     | Fence/consume only a proven abandoned slot, with no fabricated snapshot, watermark advance or confirmation authority. No reusable success; remaining acquisition, if any, needs separate normal admission.                                                                                                   |
+
+Restoration uses the existing one reconciliation transaction and its 4,000 ms
+allocation, at most three states/nine prior snapshots and the existing global
+transaction/SQL caps. Abort/defer if full revalidation does not fit. There is no
+extra transaction, header phase, retry allowance or acquisition-counter reset.
 
 ### PostgreSQL/Neon assumptions and bounds
 
@@ -885,6 +1019,8 @@ Required offline acceptance cases:
   delayed Tobs/Tconfirm, expiry during COMMIT, lost acknowledgments, claimed/pending
   read exclusion, same-key recovery adoption, abandoned-slot fencing, confirmed
   watermark holes, monotonic invalidation and actual driver/statement caps.
+  Include every required B2 empty-slot scenario in section 6, especially restored
+  confirmation at the three-pass ceiling and unknown restoration outcomes.
   Run only against an explicitly authorized isolated local test database.
 - B3: canonical ABI layout fuzz/negative fixtures, invalid UTF-8 in one proven
   sibling slice, oversized strings/returns, NUL/bidi/control, empty declarations,
@@ -1033,3 +1169,32 @@ against an explicitly isolated PostgreSQL instance before staging authorization.
 No application code, tests, schema, migrations, dependencies, infrastructure,
 other Markdown/ADR/Skill/instruction files, RPC or database state were changed.
 No commit, push, merge or remote GitHub/PR modification was performed.
+
+## 13. P2 empty-slot confirmation restoration — 2026-10-17
+
+The [P2 finding](https://github.com/piotrsitarz/Market-Pigeon/pull/21#discussion_r4304581658)
+is valid and resolved in this design. The old absent-slot branch advanced fencing
+without reconfirming prior evidence, leaving `confirmingGeneration` stale and
+stranding valid metadata, particularly after the third pass.
+
+Section 6 now defines one atomic recovery takeover/confirmation decision: prove
+slot absence under the shared state lock, fence the abandoned generation/ordinal,
+revalidate the complete prior confirmed set and persisted vetoes, and restore
+current-generation confirmation with the original watermark/content unchanged.
+Semantic field status and ordinary acquisition eligibility stay separate. Unknown
+outcomes and invalid/missing confirmation fail closed. The eight required B2
+scenarios cover restoration, ceiling behavior, concurrent/late writers, orphaning,
+revocation, acknowledgment loss and no prior snapshot.
+
+Only `docs/architecture/MP-007B-READ-ONCE-DESIGN.md` was modified for this correction:
+restore prior reuse safely without weakening generation fencing or adding a new
+phase, state field, RPC, transaction allowance or infrastructure. Task/index
+summaries remain accurate and were left unchanged. The transition must be pinned
+in the complete versioned assurance/state-machine policy before B2 implementation.
+
+Validation: affected Markdown formatting, local links/anchors and heading/path
+consistency, unchanged budget arithmetic, transition/status invariant review
+against AGENTS.md, ADR-003/004 and MP-OPT-001, and `git diff --check`. No application
+or database tests/queries, code, migrations, RPC, commit, push or remote GitHub
+modification were performed. B2 must implement and test this protocol separately.
+**B0 remains READY at design level; MP-007B remains NO-GO.**
