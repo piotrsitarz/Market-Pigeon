@@ -33,26 +33,31 @@ and retains scoped research GO. The documentation-only
 under the explicitly adopted historical-observation contract. Pending observations,
 reconciled outcomes and same-row generation fencing replace the physical-COMMIT
 deadline proposal; no current-canonicality or timely-durability claim is made.
-This approves no implementation or execution.
+That B0 decision approved no implementation or execution. The user subsequently
+authorized **MP-007B1 only**, implemented locally as a pure bundled exact descriptor
+and runtime matcher with offline tests; see the dated [B1 record](MP-007.md#mp-007b1-implementation--2026-10-17).
 Research GO covers the specifically reviewed runtime family and read-once metadata
-design. MP-007B remains NO-GO until separately authorized; MP-003B/C remain deferred.
-No code, schema, worker, RPC admission or product presentation is enabled, and no
-new ADR or later ingestion stage is selected.
+design. B1 implementation/security acceptance awaits user review. MP-007B2/B3,
+staging and MP-007C remain NO-GO; MP-003B/C remain deferred. No schema, worker,
+RPC admission or product presentation is enabled, and no new ADR or later
+ingestion stage is selected.
 
 1. MP-007A is implemented, offline-tested and live-executed against three reviewed
    launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. MP-007B remains NO-GO. B0 now specifies eligibility/deduplication, exact runtime
+2. Review the local MP-007B1 descriptor/matcher implementation. B2/B3 remain NO-GO.
+   B0 specifies eligibility/deduplication, exact runtime
    matching, per-field validation, immutable snapshots, bounded claims/recovery,
    canonicality limitations and full RPC admission estimates. Corrections cover
    terminal/retryable historical anchors and structural-vs-contradictory deployer
    behavior. B0 now specifies Tobs/Tconfirm, bounded unknown-outcome reconciliation
    and persisted read-time invalidation vetoes. The five-second guard is retained
    for acquisition/persistence admission, not physical COMMIT. RPC caps are unchanged.
-   **MP-007B1 pure descriptor/matcher with offline
-   tests** remains a candidate requiring its own authorization. B2 persistence and
+   **MP-007B1 pure descriptor/matcher with offline tests** was separately authorized
+   and implemented; the five retained deployed runtimes match R1's exact compiler
+   template, and R2's recompiled CBOR remains unsupported. B2 persistence and
    B3 worker require their own authorization and PostgreSQL/driver safety validation;
    migration and finite staging RPC execution require separate approval. MP-007C
    presentation remains deferred. Preserve independent metadata recovery,
@@ -138,7 +143,8 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-The 2026-10-11 sequence now selects MP-007A only; MP-007B/C remain conditional.
+The historical 2026-10-11 sequence selected MP-007A; the 2026-10-17 authorization
+adds B1 offline only. MP-007B2/B3/C and staging remain separately gated.
 Next candidates include MP-003B freshness/live-ingestion research and, if approved, minimal
 ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
 enrichment -> evidence-based ranking/signals -> cohort/outcome intelligence.
