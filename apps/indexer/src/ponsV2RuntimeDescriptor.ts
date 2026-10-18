@@ -55,9 +55,60 @@ const payload = {
     closureArtifact: "closure-review.json",
     closureSha256: "4b006a4f2b43a272475a5f77ae9be92bda238b0c12bcc6dfbad848e37858b946",
     manifest: "manifest.json",
+    manifestSha256: "e7908d716cb3098edfae3b5d380d3e1f05c82badadb4b1d6f39f9fd33f5c4f6d",
     observationBlock: "85768689",
     observationBlockHash: "0x560173abfd33d4b92365691e2c8c7587be92f5e3ca9ef07d17bfa618fa654890",
   },
+  // Ordered historical examples on the descriptor's chainId, never a token
+  // allowlist. References are repository paths plus JSON field coordinates.
+  // These deployed hashes are distinct from either compiler template identity.
+  reviewedSpecimens: [
+    {
+      id: "S1",
+      tokenAddress: "0x6c6b290C84eFe7531b76BeAc4623Dc4A6CfcFa1B",
+      runtimeHash: "0x2974dcc959078eb17197774b50632dc14aa6ff7aaedb2c06eef8fecc9a5bfd52",
+      evidenceReferences: [
+        "docs/research/evidence/MP-007A-2026-10-11.json#replay.samples[0]",
+        "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json#codes[0]",
+      ],
+    },
+    {
+      id: "S2",
+      tokenAddress: "0x1bD5077c02e378403FDeF0B4c98C5d32763bFb6B",
+      runtimeHash: "0xb400bfa948cb686666d40acd0994b2147197009679b31d3431fabe027595d0b3",
+      evidenceReferences: [
+        "docs/research/evidence/MP-007A-2026-10-11.json#replay.samples[1]",
+        "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json#codes[1]",
+      ],
+    },
+    {
+      id: "S3",
+      tokenAddress: "0x66d98C41FA0c977dB9B947485a2FAF6bc542936a",
+      runtimeHash: "0xe0fb6cbbdf03162ca1f044bb4d294b20a122b75aca26107a09b081a16950e5d9",
+      evidenceReferences: [
+        "docs/research/evidence/MP-007A-2026-10-11.json#replay.samples[2]",
+        "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json#codes[2]",
+      ],
+    },
+    {
+      id: "R1",
+      tokenAddress: "0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d",
+      runtimeHash: "0xe7b13cd3f8d015dd02a426ba6db5b73058d053b2495ba9b933e53399c2dfee77",
+      evidenceReferences: [
+        "docs/research/evidence/MP-007A.1-2026-10-17/0x7163aE1B5AeA2f09EBc609C52b4dcAc0a7a4bC2d.sourcify.json#runtimeBytecode.onchainBytecode",
+        "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json#codes[3]",
+      ],
+    },
+    {
+      id: "R2",
+      tokenAddress: "0x11B70d0243baf75E85CE03201A92b5B7C33BEB59",
+      runtimeHash: "0x4ccb4eddcc530b25904c8b6333a050daadf2366a5c9a4ad7dead29800bfa6d91",
+      evidenceReferences: [
+        "docs/research/evidence/MP-007A.1-2026-10-17/0x11B70d0243baf75E85CE03201A92b5B7C33BEB59.sourcify.json#runtimeBytecode.onchainBytecode",
+        "docs/research/evidence/MP-007A.1-2026-10-17/bounded-rpc.json#codes[4]",
+      ],
+    },
+  ],
   assurance: {
     scope: "exact_direct_runtime_family_and_supplied_relationships_only",
     mutationAnalysis: "effective_write_once_metadata_for_this_family_manual_review",
@@ -76,7 +127,7 @@ const payload = {
 // without whitespace/newline. Covers template bytes and all assurance/provenance.
 // Independently pinned, not recomputed as an automatically accepted baseline.
 const descriptorFingerprint: Hex =
-  "0x8651ff0d3dc1c731a67300b9b506c8c1d425a20b2a14f4cad9f81d3daed554ec";
+  "0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016";
 
 export const ponsV2RuntimeDescriptor = freeze({ ...payload, fingerprint: descriptorFingerprint });
 export type PonsV2RuntimeDescriptor = typeof ponsV2RuntimeDescriptor;

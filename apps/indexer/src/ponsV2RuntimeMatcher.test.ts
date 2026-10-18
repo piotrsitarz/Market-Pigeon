@@ -27,6 +27,8 @@ function read<T>(path: string): T {
 }
 type Relationships = PonsV2RuntimeMatchInput["expectedRelationships"];
 type Reference = {
+  chainId: string;
+  address: Address;
   abi: { type: string; inputs: AbiParameter[]; name?: string }[];
   runtimeBytecode: {
     recompiledBytecode: Hex;
@@ -43,6 +45,7 @@ const r1 = read<Reference>(r1Path);
 const r2 = read<Reference>(r2Path);
 const original = read<{
   replay: {
+    chainId: number;
     samples: {
       token: Address;
       deployer: Address;
@@ -57,8 +60,15 @@ const historical = read<{
     analysis: { originalRuntimeHash: Hex; sourceCorrespondence: string };
   }[];
 }>("MP-007A-runtime-review-2026-10-11.json");
-const retained = read<{ codes: { address: Address; code: Hex; runtimeHash: Hex }[] }>(
-  researchRoot + "bounded-rpc.json",
+const retained = read<{
+  chainId: number;
+  codes: { address: Address; code: Hex; runtimeHash: Hex }[];
+}>(researchRoot + "bounded-rpc.json");
+const closure = read<{ samples: { address: Address; runtimeHash: Hex }[] }>(
+  researchRoot + "closure-review.json",
+);
+const comparison = read<{ sampleChecks: { address: Address; runtimeHash: Hex }[] }>(
+  researchRoot + "offline-comparison.json",
 );
 const factory = "0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e";
 // Known values from original independently verified launch evidence and retained
@@ -117,6 +127,77 @@ function tampered(patch: Record<string, unknown>) {
 }
 
 describe("pinned evidence and descriptor integrity (real keccak256, offline files only)", () => {
+  it("pins the exact historical manifest bytes without refreshing its documentation snapshots", () => {
+    const path = descriptor.provenance.evidenceRoot + descriptor.provenance.manifest;
+    expect(path).toBe("docs/research/evidence/MP-007A.1-2026-10-17/manifest.json");
+    const bytes = readFileSync(new URL("../../../" + path, import.meta.url));
+    expect(bytes.byteLength).toBe(5452);
+    expect(descriptor.provenance.manifestSha256).toBe(
+      "e7908d716cb3098edfae3b5d380d3e1f05c82badadb4b1d6f39f9fd33f5c4f6d",
+    );
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      descriptor.provenance.manifestSha256,
+    );
+    // The manifest binds historical task snapshots, not their current contents.
+    // Verify only retained evidence entries, avoiding a documentation/hash cycle.
+    const manifest = JSON.parse(bytes.toString("utf8")) as {
+      artifacts: { path: string; sha256: string }[];
+      historical: { path: string; sha256: string }[];
+    };
+    for (const artifact of [...manifest.artifacts, ...manifest.historical]) {
+      if (!artifact.path.startsWith("docs/research/evidence/")) continue;
+      const raw = readFileSync(new URL("../../../" + artifact.path, import.meta.url));
+      expect(createHash("sha256").update(raw).digest("hex")).toBe(artifact.sha256);
+    }
+  });
+  it("binds exactly five ordered historical specimen identities to independent retained artifacts", () => {
+    expect(descriptor.reviewedSpecimens.map((item) => item.id)).toEqual([
+      "S1",
+      "S2",
+      "S3",
+      "R1",
+      "R2",
+    ]);
+    expect(original.replay.chainId).toBe(descriptor.chainId);
+    expect(retained.chainId).toBe(descriptor.chainId);
+    for (const [index, specimen] of descriptor.reviewedSpecimens.entries()) {
+      expect(specimen.runtimeHash).toBe(hashes[index]);
+      const code = retained.codes[index];
+      expect(code.address).toBe(specimen.tokenAddress);
+      expect(code.runtimeHash).toBe(specimen.runtimeHash);
+      expect(keccak256(code.code)).toBe(specimen.runtimeHash);
+      expect(closure.samples[index]).toMatchObject({
+        address: specimen.tokenAddress,
+        runtimeHash: specimen.runtimeHash,
+      });
+      expect(comparison.sampleChecks[index]).toMatchObject({
+        address: specimen.tokenAddress,
+        runtimeHash: specimen.runtimeHash,
+      });
+      const supportingReference =
+        index < 3
+          ? `docs/research/evidence/MP-007A-2026-10-11.json#replay.samples[${index}]`
+          : `docs/research/evidence/${index === 3 ? r1Path : r2Path}#runtimeBytecode.onchainBytecode`;
+      expect(specimen.evidenceReferences).toEqual([
+        supportingReference,
+        `docs/research/evidence/${researchRoot}bounded-rpc.json#codes[${index}]`,
+      ]);
+      if (index < 3) {
+        const launch = original.replay.samples[index];
+        expect(launch.token).toBe(specimen.tokenAddress);
+        for (const observation of launch.snapshots)
+          expect(observation.tokenRuntimeHash).toBe(specimen.runtimeHash);
+        expect(historical.samples[index].token).toBe(specimen.tokenAddress);
+        expect(historical.samples[index].analysis.originalRuntimeHash).toBe(specimen.runtimeHash);
+      } else {
+        const reference = index === 3 ? r1 : r2;
+        expect(Number(reference.chainId)).toBe(descriptor.chainId);
+        expect(reference.address).toBe(specimen.tokenAddress);
+        expect(keccak256(reference.runtimeBytecode.onchainBytecode)).toBe(specimen.runtimeHash);
+        expect(reference.runtimeBytecode.onchainBytecode).toBe(code.code);
+      }
+    }
+  });
   it("retains original artifacts and raw/compiler response integrity", () => {
     for (const [path, hash] of [
       [r1Path, "1616018d7dd7d909c338d0becadf31ab7ee65273f330653cf3f3f096e88236fa"],
@@ -171,7 +252,7 @@ describe("pinned evidence and descriptor integrity (real keccak256, offline file
   it("has stable separate descriptor/metadata ABI fingerprints and is deeply immutable", () => {
     expect(validatePonsV2RuntimeDescriptor()).toBe(true);
     const { fingerprint, ...payload } = descriptor;
-    expect(fingerprint).toBe("0x8651ff0d3dc1c731a67300b9b506c8c1d425a20b2a14f4cad9f81d3daed554ec");
+    expect(fingerprint).toBe("0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016");
     expect(keccak256(toHex(JSON.stringify(payload)))).toBe(fingerprint);
     expect(ponsV2MetadataAbiDescriptor.fingerprint).toBe(
       "0xb388b1fb71644f422f7d24bc8ad2c1c7c7b5890fe4c7344a1f90fb9403120b51",
@@ -206,6 +287,52 @@ describe("pinned evidence and descriptor integrity (real keccak256, offline file
     }
   });
   it.each([
+    [
+      "manifest hash",
+      () => ({ provenance: { ...descriptor.provenance, manifestSha256: "0".repeat(64) } }),
+    ],
+    [
+      "manifest path",
+      () => ({ provenance: { ...descriptor.provenance, manifest: "replacement.json" } }),
+    ],
+    ["missing specimen", () => ({ reviewedSpecimens: descriptor.reviewedSpecimens.slice(1) })],
+    ["missing specimen list", () => ({ reviewedSpecimens: undefined })],
+    [
+      "reordered specimens",
+      () => ({ reviewedSpecimens: [...descriptor.reviewedSpecimens].reverse() }),
+    ],
+    [
+      "substituted specimen",
+      () => ({
+        reviewedSpecimens: descriptor.reviewedSpecimens.map((item, i) =>
+          i === 4 ? descriptor.reviewedSpecimens[3] : item,
+        ),
+      }),
+    ],
+    [
+      "specimen address",
+      () => ({
+        reviewedSpecimens: descriptor.reviewedSpecimens.map((item, i) =>
+          i ? item : { ...item, tokenAddress: other },
+        ),
+      }),
+    ],
+    [
+      "specimen runtime hash",
+      () => ({
+        reviewedSpecimens: descriptor.reviewedSpecimens.map((item, i) =>
+          i ? item : { ...item, runtimeHash: descriptor.templateHash },
+        ),
+      }),
+    ],
+    [
+      "specimen evidence reference",
+      () => ({
+        reviewedSpecimens: descriptor.reviewedSpecimens.map((item, i) =>
+          i ? item : { ...item, evidenceReferences: ["unknown"] },
+        ),
+      }),
+    ],
     ["template opcode", () => ({ template: mutate(descriptor.template, 0) })],
     ["template CBOR", () => ({ template: mutate(descriptor.template, 3205) })],
     ["hash", () => ({ templateHash: `0x${"00".repeat(32)}` })],
@@ -261,9 +388,54 @@ describe("pinned evidence and descriptor integrity (real keccak256, offline file
   ])("rejects tampered descriptor: %s", (_label, patch) => {
     expect(validatePonsV2RuntimeDescriptor(tampered(patch()))).toBe(false);
   });
+  it("rejects modifications inside cloned nested evidence objects and arrays", () => {
+    const changedManifest = structuredClone(descriptor);
+    Reflect.set(changedManifest.provenance, "manifestSha256", "f".repeat(64));
+    expect(validatePonsV2RuntimeDescriptor(changedManifest)).toBe(false);
+    const changedSpecimen = structuredClone(descriptor);
+    Reflect.set(changedSpecimen.reviewedSpecimens[0], "runtimeHash", descriptor.templateHash);
+    expect(validatePonsV2RuntimeDescriptor(changedSpecimen)).toBe(false);
+    const changedReference = structuredClone(descriptor);
+    Reflect.set(changedReference.reviewedSpecimens[0].evidenceReferences, 0, "substituted");
+    expect(validatePonsV2RuntimeDescriptor(changedReference)).toBe(false);
+  });
 });
 
 describe("exact runtime-family matching", () => {
+  it("accepts a synthetic new token runtime without treating historical specimens as an allowlist", () => {
+    // Synthetic independent caller inputs; no live eligibility or launch claim.
+    const tokenAddress = "0x2222222222222222222222222222222222222222";
+    const expectedRelationships: Relationships = {
+      deployer: other,
+      curve: "0x3333333333333333333333333333333333333333",
+      launchFactory: factory,
+    };
+    expect(
+      descriptor.reviewedSpecimens.some((item) => String(item.tokenAddress) === tokenAddress),
+    ).toBe(false);
+    // Test-only construction uses fixed reviewed offsets, not matcher internals.
+    const bytes = Buffer.from(r1.runtimeBytecode.recompiledBytecode.slice(2), "hex");
+    for (const [offset, value] of [
+      [379, expectedRelationships.deployer],
+      [529, expectedRelationships.deployer],
+      [1094, expectedRelationships.curve],
+      [1357, expectedRelationships.launchFactory],
+    ] as const) {
+      bytes.set(Buffer.from(value.slice(2).padStart(64, "0"), "hex"), offset);
+    }
+    const runtime = `0x${bytes.toString("hex")}` as Hex;
+    expect(
+      descriptor.reviewedSpecimens.some((item) => item.runtimeHash === keccak256(runtime)),
+    ).toBe(false);
+    // Canonical token identity is a caller concern; matcher input has no address allowlist.
+    const input = { ...valid, runtime, expectedRelationships };
+    expect(matchPonsV2Runtime(input)).toMatchObject({
+      status: "verified_family_match",
+      code: "RUNTIME_FAMILY_MATCH",
+      observedRuntimeHash: keccak256(runtime),
+      descriptorFingerprint: descriptor.fingerprint,
+    });
+  });
   it.each(specimens)("accepts $label with its original full runtime hash", ({ input, hash }) => {
     expect(keccak256(input.runtime)).toBe(hash);
     const result = matchPonsV2Runtime(input);
