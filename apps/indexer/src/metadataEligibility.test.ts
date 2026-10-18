@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { zeroAddress } from "viem";
 import { MP003A_PROCESSING, processingFingerprint } from "./backfill.js";
-import { METADATA_HOLD_CODES } from "./metadataContracts.js";
+import { canonicalJson, METADATA_HOLD_CODES, METADATA_LIMITS } from "./metadataContracts.js";
 import { resolveMetadataEligibility, validateIncidentCoverage } from "./metadataEligibility.js";
 import {
   ponsV2MetadataIngestionContract,
@@ -146,6 +146,118 @@ describe("Pons adapter persisted eligibility", () => {
 });
 
 describe("bounded metadata eligibility decisions", () => {
+  it.each([0, 1, 2, 3, 4, 33])(
+    "classifies %i launch interpretations before the projection cap",
+    (count) => {
+      const fixture = eligibilityFixture();
+      // Equal valid interpretations still conflict. Keep the 33-row case compact
+      // enough to exercise cardinality inside the unchanged overall envelope.
+      const interpretations = Array.from({ length: count }, (_, index) =>
+        count === 33 && index > 0 ? null : structuredClone(fixture.interpretations[0]),
+      );
+      const input = { ...fixture, interpretations };
+      expect(
+        Buffer.byteLength(canonicalJson(input, METADATA_LIMITS.snapshotBytes)),
+      ).toBeLessThanOrEqual(METADATA_LIMITS.snapshotBytes);
+      expect(resolveMetadataEligibility(input)).toMatchObject(
+        count === 0
+          ? { kind: "ineligible", code: "ASSET_INELIGIBLE" }
+          : count === 1
+            ? { kind: "eligible_projection", executionAuthorized: false }
+            : { kind: "ambiguous", code: "LAUNCH_AMBIGUOUS" },
+      );
+    },
+  );
+
+  it.each([0, 1, 2, 3, 4, 33])(
+    "classifies %i case-equivalent assets before the projection cap",
+    (count) => {
+      const fixture = eligibilityFixture();
+      fixture.requestedAsset.tokenAddress = fixtureAddress("a");
+      fixture.assets[0].tokenAddress = fixtureAddress("a");
+      fixture.interpretations[0].asset.tokenAddress = fixtureAddress("a");
+      const assets = Array.from({ length: count }, (_, index) => ({
+        ...fixture.assets[0],
+        id: index === 0 ? fixture.assets[0].id : `asset-${index + 1}`,
+        tokenAddress: index % 2 ? `0x${"A".repeat(40)}` : fixtureAddress("a"),
+      }));
+      const input = { ...fixture, assets };
+      expect(
+        Buffer.byteLength(canonicalJson(input, METADATA_LIMITS.snapshotBytes)),
+      ).toBeLessThanOrEqual(METADATA_LIMITS.snapshotBytes);
+      expect(resolveMetadataEligibility(input)).toMatchObject(
+        count === 0
+          ? { kind: "ineligible", code: "ASSET_INELIGIBLE" }
+          : count === 1
+            ? { kind: "eligible_projection", executionAuthorized: false }
+            : { kind: "ambiguous", code: "LAUNCH_AMBIGUOUS" },
+      );
+    },
+  );
+
+  it.each(["assets", "interpretations"])(
+    "keeps multiple %s ambiguous even with a malformed alternative",
+    (path) => {
+      const fixture = eligibilityFixture();
+      const first = fixture[path as "assets" | "interpretations"][0];
+      expect(
+        resolveMetadataEligibility(changed(fixture, path, [first, { malformed: true }])),
+      ).toMatchObject({
+        kind: "ambiguous",
+        code: "LAUNCH_AMBIGUOUS",
+      });
+    },
+  );
+
+  it.each(["assets", "interpretations"])("rejects non-array %s projections", (path) => {
+    for (const value of [null, {}, "not-an-array", true]) {
+      expect(resolveMetadataEligibility(changed(eligibilityFixture(), path, value))).toMatchObject({
+        kind: "ineligible",
+        code: "INPUT_INVALID",
+      });
+    }
+  });
+
+  it.each(["assets", "interpretations"])(
+    "preserves overall resource limits before %s ambiguity",
+    (path) => {
+      const fixture = changed(eligibilityFixture(), path, [null, null]);
+      expect(
+        resolveMetadataEligibility(
+          changed(fixture, "databaseNow", "x".repeat(METADATA_LIMITS.snapshotBytes)),
+        ),
+      ).toMatchObject({
+        kind: "ineligible",
+        code: "INPUT_TOO_LARGE",
+      });
+      expect(
+        resolveMetadataEligibility(
+          changed(fixture, path, Array(METADATA_LIMITS.entries).fill(null)),
+        ),
+      ).toMatchObject({
+        kind: "ineligible",
+        code: "INPUT_TOO_LARGE",
+      });
+      let nested: unknown = null;
+      for (let depth = 0; depth < METADATA_LIMITS.depth; depth++) nested = { nested };
+      expect(resolveMetadataEligibility(changed(fixture, path, [null, nested]))).toMatchObject({
+        kind: "ineligible",
+        code: "INPUT_TOO_LARGE",
+      });
+    },
+  );
+
+  it("preserves unrelated array-cap classifications", () => {
+    for (const path of ["streams", "holds", "revokedAssuranceIds", "anchors"]) {
+      expect(
+        resolveMetadataEligibility(changed(eligibilityFixture(), path, Array(33).fill(null))),
+      ).toMatchObject({
+        kind: "ineligible",
+        code: "INPUT_INVALID",
+      });
+    }
+  });
+
   it("validates synthetic content without granting execution or reuse authority", () => {
     const result = resolveMetadataEligibility(eligibilityFixture());
     expect(result).toMatchObject({

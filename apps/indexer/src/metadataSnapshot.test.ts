@@ -85,6 +85,60 @@ function failedGetter(
 }
 
 describe("immutable bounded metadata snapshot", () => {
+  it.each([zeroAddress, fixtureAddress("9")])(
+    "rejects deployer %s as a whole-token relationship contradiction",
+    (deployer) => {
+      const context = snapshotContext();
+      const fixture = changed(
+        snapshotFixture(context),
+        "payload.getters.getTokenInfo.tokenDeployer",
+        deployer,
+      );
+      fixture.contentHash = seal("snapshot", fixture.payload);
+      const unchanged = structuredClone(fixture);
+      expect(fixture.payload.fields.name).toMatchObject({ status: "valid", value: "Pigeon" });
+      expect(fixture.payload.fields.symbol).toMatchObject({ status: "valid", value: "PGN" });
+      // No partial result may leak independently valid name/symbol on contradiction.
+      expect(validateMetadataSnapshot(fixture, context)).toEqual({
+        kind: "rejected",
+        code: "RELATIONSHIP_CONTRADICTION",
+        retryable: false,
+      });
+      expect(fixture).toEqual(unchanged);
+    },
+  );
+
+  it("accepts the independently expected nonzero deployer", () => {
+    const context = snapshotContext();
+    const fixture = snapshotFixture(context);
+    expect(fixture.payload.getters.getTokenInfo.tokenDeployer).toBe(
+      context.launch.receipt.deployer,
+    );
+    expect(fixture.payload.getters.getTokenInfo.tokenDeployer).not.toBe(zeroAddress);
+    expect(validateMetadataSnapshot(fixture, context)).toMatchObject({ kind: "valid" });
+  });
+
+  it.each([
+    null,
+    "bad",
+    "0x",
+    `0x${"0".repeat(39)}`,
+    `0x${"0".repeat(64)}`,
+    `0x${"1".repeat(24)}${"2".repeat(40)}`,
+  ])("rejects malformed deployer encoding %s without proving a contradiction", (deployer) => {
+    const fixture = changed(
+      snapshotFixture(),
+      "payload.getters.getTokenInfo.tokenDeployer",
+      deployer,
+    );
+    fixture.contentHash = seal("snapshot", fixture.payload);
+    expect(validateMetadataSnapshot(fixture, snapshotContext())).toEqual({
+      kind: "rejected",
+      code: "ADDRESS_INVALID",
+      retryable: false,
+    });
+  });
+
   it("validates all three getters and nine fields without interpreting inert references", () => {
     const context = snapshotContext();
     const fixture = snapshotFixture(context);
@@ -333,6 +387,19 @@ describe("immutable bounded metadata snapshot", () => {
         historicalSnapshots: [{ ...previous, payloadJson: "{}" }],
       }).kind,
     ).toBe("rejected");
+    const retainedHistory = structuredClone(context.historicalSnapshots);
+    const contradictory = changed(
+      fixture,
+      "payload.getters.getTokenInfo.tokenDeployer",
+      zeroAddress,
+    );
+    contradictory.contentHash = seal("snapshot", contradictory.payload);
+    expect(validateMetadataSnapshot(contradictory, context)).toEqual({
+      kind: "rejected",
+      code: "RELATIONSHIP_CONTRADICTION",
+      retryable: false,
+    });
+    expect(context.historicalSnapshots).toEqual(retainedHistory);
   });
 
   it("never fabricates previous success, production approval, return hashes or a usable not-requested value", () => {

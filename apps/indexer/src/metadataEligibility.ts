@@ -128,20 +128,24 @@ export function resolveMetadataEligibility(input: unknown): MetadataEligibilityD
     const requested = record(p.requestedAsset, ["chainId", "tokenAddress"]);
     requireContract(requested.chainId === "4663", "ASSET_INELIGIBLE");
     const token = addressValue(requested.tokenAddress);
+    // Overall serialization limits already bound this projection. Classify
+    // multiplicity before the per-row cap or validation can conceal ambiguity.
+    requireContract(Array.isArray(p.assets));
+    requireContract(p.assets.length > 0, "ASSET_INELIGIBLE");
+    requireContract(p.assets.length === 1, "LAUNCH_AMBIGUOUS");
     const assets = list(p.assets, 3).map(validateAssetProjection);
     requireContract(
-      assets.length > 0 &&
-        assets.every((a) => a.chainId === requested.chainId && a.tokenAddress === token),
+      assets.every((a) => a.chainId === requested.chainId && a.tokenAddress === token),
       "ASSET_INELIGIBLE",
     );
-    requireContract(assets.length === 1, "LAUNCH_AMBIGUOUS");
 
     // No metadata completion/operation/version filter is accepted by this API.
     // Preserve multiplicity before detailed validation: a malformed alternative
     // cannot be silently discarded to manufacture one valid interpretation.
+    requireContract(Array.isArray(p.interpretations));
+    requireContract(p.interpretations.length > 0, "ASSET_INELIGIBLE");
+    requireContract(p.interpretations.length === 1, "LAUNCH_AMBIGUOUS");
     const interpretations = list(p.interpretations, 3);
-    requireContract(interpretations.length > 0, "ASSET_INELIGIBLE");
-    requireContract(interpretations.length === 1, "LAUNCH_AMBIGUOUS");
     const validated = validatePonsV2LaunchInterpretation(interpretations[0]);
     requireContract(
       validated.kind === "valid",

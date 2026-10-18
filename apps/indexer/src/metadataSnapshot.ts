@@ -318,7 +318,7 @@ export function validateMetadataSnapshot(
         );
         if (key === "getTokenInfo")
           requireContract(
-            addressValue(g.tokenDeployer) === launch.deployer,
+            addressValue(g.tokenDeployer, true) === launch.deployer,
             "RELATIONSHIP_CONTRADICTION",
           );
         else requireContract(g.tokenDeployer === null, "SNAPSHOT_INVALID");
