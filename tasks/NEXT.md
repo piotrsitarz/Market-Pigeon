@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-10-17
+Updated: 2026-10-18
 
 ## Public Preview homepage
 
@@ -34,10 +34,15 @@ under the explicitly adopted historical-observation contract. Pending observatio
 reconciled outcomes and same-row generation fencing replace the physical-COMMIT
 deadline proposal; no current-canonicality or timely-durability claim is made.
 That B0 decision approved no implementation or execution. The user subsequently
-authorized **MP-007B1 only**, implemented locally as a pure bundled exact descriptor
-and runtime matcher with offline tests; see the dated [B1 record](MP-007.md#mp-007b1-implementation--2026-10-17).
+authorized **MP-007B1 only**, now **COMPLETE**, merged in
+[PR #22](https://github.com/piotrsitarz/Market-Pigeon/pull/22) with successful CI
+and final Codex Review; see [current B1 closure](MP-007.md#current-b1-closure--2026-10-18).
 Research GO covers the specifically reviewed runtime family and read-once metadata
-design. B1 implementation/security acceptance awaits user review. MP-007B2/B3,
+design. The approved descriptor fingerprint is
+`0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016`;
+manifest/specimen integrity and full 3,248-byte matching pass offline verification.
+Closure checks passed 276 tests, including all five specimens and 16,240 mutations.
+MP-007B2/B3,
 staging and MP-007C remain NO-GO; MP-003B/C remain deferred. No schema, worker,
 RPC admission or product presentation is enabled, and no new ADR or later
 ingestion stage is selected.
@@ -47,7 +52,11 @@ ingestion stage is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the local MP-007B1 descriptor/matcher implementation. B2/B3 remain NO-GO.
+2. Review the [B2 readiness assessment and proposed small PRs](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md)
+   before separately authorizing any B2 implementation. **B1 is complete;
+   B2/B3/C remain NO-GO.** B1 proves runtime equality under independently supplied
+   relationships; it adds no RPC, persistence or worker and establishes no current
+   canonicality or metadata truthfulness.
    B0 specifies eligibility/deduplication, exact runtime
    matching, per-field validation, immutable snapshots, bounded claims/recovery,
    canonicality limitations and full RPC admission estimates. Corrections cover
@@ -56,7 +65,7 @@ ingestion stage is selected.
    and persisted read-time invalidation vetoes. The five-second guard is retained
    for acquisition/persistence admission, not physical COMMIT. RPC caps are unchanged.
    **MP-007B1 pure descriptor/matcher with offline tests** was separately authorized
-   and implemented; the five retained deployed runtimes match R1's exact compiler
+   and merged/reviewed; the five retained deployed runtimes match R1's exact compiler
    template, and R2's recompiled CBOR remains unsupported. B2 persistence and
    B3 worker require their own authorization and PostgreSQL/driver safety validation;
    migration and finite staging RPC execution require separate approval. MP-007C
