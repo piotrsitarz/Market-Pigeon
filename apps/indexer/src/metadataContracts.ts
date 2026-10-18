@@ -106,10 +106,14 @@ export function record(value: unknown, keys: readonly string[]): Record<string, 
   requireContract(
     Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null,
   );
+  requireContract(keys.length <= METADATA_LIMITS.entries, "INPUT_TOO_LARGE");
   const names = Reflect.ownKeys(value);
+  requireContract(names.length <= METADATA_LIMITS.entries, "INPUT_TOO_LARGE");
+  requireContract(names.length === keys.length);
+  const allowed = new Set(keys);
   requireContract(
-    names.length === keys.length &&
-      names.every((key) => typeof key === "string" && keys.includes(key)),
+    allowed.size === keys.length &&
+      names.every((key) => typeof key === "string" && allowed.has(key)),
   );
   for (const name of names) {
     const descriptor = Object.getOwnPropertyDescriptor(value, name)!;
@@ -202,8 +206,16 @@ export function canonicalJson(input: unknown, maxBytes: number): string {
       emit("]");
     } else {
       requireContract(value !== null && typeof value === "object", "CANONICAL_ENCODING_INVALID");
-      const keys = Object.keys(value).sort();
+      const prototype = Object.getPrototypeOf(value);
+      requireContract(prototype === Object.prototype || prototype === null);
+      // Native enumeration still allocates O(own keys) memory. Admit the count
+      // before sorting, membership/descriptor checks, key emission or children.
+      // visit() already charged this object; every property needs >= 1 more entry.
+      const keys = Reflect.ownKeys(value);
+      requireContract(keys.length <= METADATA_LIMITS.entries - entries, "INPUT_TOO_LARGE");
+      requireContract(keys.every((key): key is string => typeof key === "string"));
       const object = record(value, keys);
+      keys.sort();
       emit("{");
       keys.forEach((key, i) => {
         requireContract(/^[A-Za-z][A-Za-z0-9]*$/.test(key), "CANONICAL_ENCODING_INVALID");
