@@ -42,19 +42,27 @@ design. The approved descriptor fingerprint is
 `0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016`;
 manifest/specimen integrity and full 3,248-byte matching pass offline verification.
 Closure checks passed 276 tests, including all five specimens and 16,240 mutations.
-MP-007B2/B3,
-staging and MP-007C remain NO-GO; MP-003B/C remain deferred. No schema, worker,
-RPC admission or product presentation is enabled, and no new ADR or later
-ingestion stage is selected.
+The user subsequently authorized **MP-007B2A only**: its additive metadata schema,
+unexecuted migration and pure eligibility/assurance/snapshot contracts are now
+implemented locally on `feat/mp-007b2a-metadata-foundation`, pending implementation
+review. See [the B2A record](MP-007.md#mp-007b2a-foundation--2026-10-18).
+There is no production-approved complete metadata assurance or authoritative
+incident-coverage issuer. Two models provide state holds, not a global incident
+registry; missing/incomplete coverage fails closed. No callable persistence or
+database/RPC execution is enabled. **B2B/B2C/B2D, B3, staging and MP-007C remain
+NO-GO**; MP-003B/C remain deferred. No new ADR or later ingestion stage is selected.
 
 1. MP-007A is implemented, offline-tested and live-executed against three reviewed
    launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the [B2 readiness assessment and proposed small PRs](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md)
-   before separately authorizing any B2 implementation. **B1 is complete;
-   B2/B3/C remain NO-GO.** B1 proves runtime equality under independently supplied
+2. Review the [B2A implementation and open verification gates](MP-007.md#mp-007b2a-foundation--2026-10-18)
+   against the [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
+   **B1 is complete; B2A awaits implementation review; B2B/B2C/B2D and B3/C remain
+   NO-GO.** Migration execution and isolated PostgreSQL verification need separate
+   explicit authorization. Do not commit, push or open a PR before review.
+   B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
    canonicality or metadata truthfulness.
    B0 specifies eligibility/deduplication, exact runtime
