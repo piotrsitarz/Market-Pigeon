@@ -14,7 +14,7 @@ and security decisions are recorded in the ADR files in this directory.
 
 - [`MP-OPT-001-DATA-FRESHNESS.md`](MP-OPT-001-DATA-FRESHNESS.md) — product-wide
   freshness/tier and resource policy; pure offline foundation only. No worker,
-  schema or live-execution approval; MP-007B remains NO-GO and MP-003B/C deferred.
+  schema or live-execution approval; MP-007B2/B3/C remain NO-GO and MP-003B/C deferred.
 - [`MP-007B-READ-ONCE-DESIGN.md`](MP-007B-READ-ONCE-DESIGN.md) — MP-007B0
   documentation-only design review: exact runtime-family matching, persisted
   eligibility, field-level observations, durable deduplication, detection-only
@@ -22,8 +22,18 @@ and security decisions are recorded in the ADR files in this directory.
   adopted historical-observation contract: pending observations, reconciled
   persistence, same-row generation fencing and confirmed persisted reuse with
   known-invalidation vetoes. It replaces the physical-COMMIT deadline requirement;
-  no timeout-based durability proof is claimed. B1/B2/B3, migrations, staging
-  execution and MP-007C presentation remain separately gated. MP-007B is NO-GO.
+  no timeout-based durability proof is claimed. B0 was merged in PR #21. B1 is now
+  complete, merged in PR #22 with successful CI and final review; see
+  [current B1 closure](../../tasks/MP-007.md#current-b1-closure--2026-10-18).
+  Approved descriptor fingerprint:
+  `0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016`.
+  Offline checks bind the unchanged manifest and five specimens and verify full
+  3,248-byte matching. B1 is pure matching only; it supplies no independent launch
+  eligibility, RPC, persistence or worker. B2/B3/C, migrations and staging execution
+  remain NO-GO pending separate authorization. The dated B0 design is preserved.
+- [`MP-007B2-IMPLEMENTATION-READINESS.md`](MP-007B2-IMPLEMENTATION-READINESS.md) —
+  repository readiness assessment, PostgreSQL/Prisma verification obligations and
+  proposed small implementation PRs; planning only, no B2 implementation GO.
 
 ## Chain source boundary
 
