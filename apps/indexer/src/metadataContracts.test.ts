@@ -15,6 +15,261 @@ function wideObject(count: number): Record<string, unknown> {
   );
 }
 
+function observeEncoding(input: unknown, maxBytes: number) {
+  const sort = vi.spyOn(Array.prototype, "sort");
+  const stringify = vi.spyOn(JSON, "stringify");
+  const descriptors = vi.spyOn(Object, "getOwnPropertyDescriptor");
+  const regex = vi.spyOn(RegExp.prototype, "test");
+  try {
+    sort.mockClear();
+    stringify.mockClear();
+    descriptors.mockClear();
+    regex.mockClear();
+    const result = contract(() => canonicalJson(input, maxBytes));
+    return {
+      result,
+      calls: {
+        sort: sort.mock.calls.length,
+        stringify: stringify.mock.calls.length,
+        descriptors: descriptors.mock.calls.length,
+        regex: regex.mock.calls.length,
+      },
+    };
+  } finally {
+    regex.mockRestore();
+    descriptors.mockRestore();
+    stringify.mockRestore();
+    sort.mockRestore();
+  }
+}
+
+const tooLarge = { kind: "rejected", code: "INPUT_TOO_LARGE", retryable: false };
+
+describe("canonical key-byte preflight", () => {
+  it("rejects a multi-megabyte key before scanning, sorting, descriptors or child reads", () => {
+    let childReads = 0;
+    const input = new Proxy(
+      { ["A".repeat(2 * 1024 * 1024)]: "unused" },
+      {
+        get() {
+          childReads++;
+          throw new Error("Child must not be read");
+        },
+      },
+    );
+    expect(observeEncoding(input, METADATA_LIMITS.snapshotBytes)).toEqual({
+      result: tooLarge,
+      calls: { sort: 0, stringify: 0, descriptors: 0, regex: 0 },
+    });
+    expect(childReads).toBe(0);
+  });
+
+  it("rejects long shared-prefix keys without sorting or serializing them", () => {
+    // Each key fits individually; their combined lengths exceed the budget.
+    const prefix = "A".repeat(80 * 1024);
+    const input = { [`${prefix}Z`]: null, [`${prefix}A`]: null };
+    expect(observeEncoding(input, METADATA_LIMITS.snapshotBytes)).toEqual({
+      result: tooLarge,
+      calls: { sort: 0, stringify: 0, descriptors: 0, regex: 0 },
+    });
+  });
+
+  it.each([100, 1024, 4095])("bounds cumulative names for %i admitted properties", (count) => {
+    const prefix = "A".repeat(Math.ceil(METADATA_LIMITS.assuranceBytes / count));
+    const input = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`${prefix}${i}`, ""]),
+    );
+    expect(observeEncoding(input, METADATA_LIMITS.assuranceBytes)).toEqual({
+      result: tooLarge,
+      calls: { sort: 0, stringify: 0, descriptors: 0, regex: 0 },
+    });
+  });
+
+  it.each([
+    { input: {}, maxBytes: 1 }, // Two braces.
+    { input: { Ab: "" }, maxBytes: 6 }, // Braces, two quotes, colon, name: seven bytes.
+    { input: { AA: "", B: "" }, maxBytes: 11 }, // Twelve bytes including the comma.
+  ])(
+    "includes exact unavoidable object syntax in preflight: $maxBytes bytes",
+    ({ input, maxBytes }) => {
+      expect(observeEncoding(input, maxBytes)).toEqual({
+        result: tooLarge,
+        calls: { sort: 0, stringify: 0, descriptors: 0, regex: 0 },
+      });
+    },
+  );
+
+  it("uses bytes already emitted before a later object, without invoking its getter", () => {
+    let callbacks = 0;
+    const nested = Object.defineProperty({}, "Z".repeat(20), {
+      enumerable: true,
+      get() {
+        callbacks++;
+        return {
+          toJSON() {
+            callbacks++;
+            return "unsafe";
+          },
+        };
+      },
+    });
+    expect(observeEncoding({ a: "x".repeat(40), z: nested }, 64)).toEqual({
+      result: tooLarge,
+      calls: { sort: 1, stringify: 3, descriptors: 2, regex: 2 },
+    });
+    expect(callbacks).toBe(0);
+  });
+
+  it("shares the byte budget through deep nesting", () => {
+    let input: unknown = { ["Z".repeat(40)]: "" };
+    for (let i = 0; i < 10; i++) input = { a: input };
+    expect(observeEncoding(input, 80)).toEqual({
+      result: tooLarge,
+      calls: { sort: 10, stringify: 10, descriptors: 10, regex: 10 },
+    });
+  });
+
+  it("includes bytes emitted by an array before admitting a nested object's keys", () => {
+    expect(observeEncoding(["x".repeat(40), { ["Z".repeat(20)]: "" }], 64)).toEqual({
+      result: tooLarge,
+      calls: { sort: 0, stringify: 1, descriptors: 2, regex: 0 },
+    });
+  });
+
+  it.each([
+    { input: {}, json: "{}" },
+    { input: { A: "" }, json: '{"A":""}' },
+    { input: { a: "", AA: "", A: "", a0: "" }, json: '{"A":"","AA":"","a":"","a0":""}' },
+    {
+      input: { z: { C: "" }, a: [{ B: "€\n" }, "😀"] },
+      json: '{"a":[{"B":"€\\n"},"😀"],"z":{"C":""}}',
+    },
+  ])("accepts the exact byte boundary and rejects one-byte overflow: $json", ({ input, json }) => {
+    const bytes = Buffer.byteLength(json, "utf8");
+    expect(canonicalJson(input, bytes)).toBe(json);
+    expect(contract(() => canonicalJson(input, bytes - 1))).toEqual(tooLarge);
+    expect(canonicalInput(input, bytes)).toEqual({ value: input, json });
+    expect(parseCanonicalJson(json, bytes)).toEqual(input);
+  });
+
+  it.each(["", "0bad", "bad-key", 'bad"key', "bad\\key", "é", "A\u0000", "A\ud800"])(
+    "rejects malformed canonical key %j before sorting or serializing",
+    (key) => {
+      const observed = observeEncoding({ [key]: "" }, 128);
+      expect(observed.result).toEqual({
+        kind: "rejected",
+        code: "CANONICAL_ENCODING_INVALID",
+        retryable: false,
+      });
+      expect(observed.calls.sort).toBe(0);
+      expect(observed.calls.stringify).toBe(0);
+    },
+  );
+
+  it("does not execute value coercion callbacks when combined key bytes exceed the budget", () => {
+    let callbacks = 0;
+    const value = {
+      toString() {
+        callbacks++;
+        return "unsafe";
+      },
+      toJSON() {
+        callbacks++;
+        return "unsafe";
+      },
+    };
+    const input = { ["A".repeat(40)]: value, ["B".repeat(40)]: value };
+    expect(observeEncoding(input, 64)).toEqual({
+      result: tooLarge,
+      calls: { sort: 0, stringify: 0, descriptors: 0, regex: 0 },
+    });
+    expect(callbacks).toBe(0);
+  });
+});
+
+describe("related serialization admission boundaries", () => {
+  it.each([
+    { input: "\u0001".repeat(256), maxBytes: 1024 },
+    { input: "\n".repeat(256), maxBytes: 513 },
+    { input: '"'.repeat(256), maxBytes: 513 },
+    { input: "\\".repeat(256), maxBytes: 513 },
+    { input: "😀".repeat(200), maxBytes: 801 },
+  ])(
+    "bounds escaped UTF-8 string output before allocating it: $maxBytes",
+    ({ input, maxBytes }) => {
+      const observed = observeEncoding(input, maxBytes);
+      expect(observed.result).toEqual(tooLarge);
+      expect(observed.calls.stringify).toBe(0);
+    },
+  );
+
+  it("checks string output against the remaining shared byte budget", () => {
+    const observed = observeEncoding({ a: "x".repeat(40), z: "y".repeat(40) }, 64);
+    expect(observed.result).toEqual(tooLarge);
+    expect(observed.calls.stringify).toBe(3); // Two keys and only the first value.
+  });
+
+  it.each(["\b\t\n\f\r\u0001\u001f", '"\\', "é€😀"])(
+    "keeps exact escaping and UTF-8 byte boundaries for %j",
+    (input) => {
+      const json = JSON.stringify(input);
+      const bytes = Buffer.byteLength(json, "utf8");
+      expect(canonicalJson(input, bytes)).toBe(json);
+      expect(contract(() => canonicalJson(input, bytes - 1))).toEqual(tooLarge);
+    },
+  );
+
+  it.each(["\u0000", "\ud800", "\udc00"])("retains malformed Unicode rejection for %j", (input) => {
+    expect(observeEncoding(input, 128).result).toEqual({
+      kind: "rejected",
+      code: "UNICODE_INVALID",
+      retryable: false,
+    });
+  });
+
+  it("does not hash an oversized unexpected record key", () => {
+    const input = { ["A".repeat(2 * 1024 * 1024)]: "" };
+    const has = vi.spyOn(Set.prototype, "has");
+    let result;
+    let calls;
+    try {
+      result = contract(() => record(input, ["payload"]));
+      calls = has.mock.calls.length;
+    } finally {
+      has.mockRestore();
+    }
+    expect(result).toEqual({ kind: "rejected", code: "INPUT_INVALID", retryable: false });
+    expect(calls).toBe(0);
+  });
+
+  it("does not dispatch an inherited array traversal getter", () => {
+    let callbacks = 0;
+    const input = ["ok"];
+    Object.setPrototypeOf(
+      input,
+      Object.create(Array.prototype, {
+        forEach: {
+          get() {
+            callbacks++;
+            throw new Error("Untrusted callback");
+          },
+        },
+      }),
+    );
+    expect(contract(() => canonicalJson(input, 64))).toEqual({ kind: "valid", value: '["ok"]' });
+    expect(callbacks).toBe(0);
+  });
+
+  it("retains depth/entry termination for cyclic objects and arrays", () => {
+    const object: Record<string, unknown> = {};
+    object.a = object;
+    const array: unknown[] = [];
+    array.push(array);
+    for (const input of [object, array])
+      expect(contract(() => canonicalJson(input, 1024))).toEqual(tooLarge);
+  });
+});
+
 describe("canonical object processing resource bounds", () => {
   it.each([METADATA_LIMITS.entries, METADATA_LIMITS.entries + 1])(
     "rejects %i properties before sorting, membership checks or key serialization",

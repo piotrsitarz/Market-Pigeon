@@ -110,10 +110,13 @@ export function record(value: unknown, keys: readonly string[]): Record<string, 
   const names = Reflect.ownKeys(value);
   requireContract(names.length <= METADATA_LIMITS.entries, "INPUT_TOO_LARGE");
   requireContract(names.length === keys.length);
+  const maxKeyLength = keys.reduce((max, key) => Math.max(max, key.length), 0);
   const allowed = new Set(keys);
   requireContract(
     allowed.size === keys.length &&
-      names.every((key) => typeof key === "string" && allowed.has(key)),
+      names.every(
+        (key) => typeof key === "string" && key.length <= maxKeyLength && allowed.has(key),
+      ),
   );
   for (const name of names) {
     const descriptor = Object.getOwnPropertyDescriptor(value, name)!;
@@ -195,14 +198,27 @@ export function canonicalJson(input: unknown, maxBytes: number): string {
       "INPUT_TOO_LARGE",
     );
     if (value === null || typeof value === "boolean") emit(String(value));
-    else if (typeof value === "string") emit(JSON.stringify(textValue(value, maxBytes)));
-    else if (Array.isArray(value)) {
+    else if (typeof value === "string") {
+      const remaining = maxBytes - bytes;
+      // Bound raw length before any scan; count exact JSON escaping before allocation.
+      const text = textValue(value, remaining - 2);
+      let encodedBytes = 2 + Buffer.byteLength(text, "utf8");
+      for (let i = 0; i < text.length; i++) {
+        const unit = text.charCodeAt(i);
+        if (unit < 0x20)
+          encodedBytes +=
+            unit === 8 || unit === 9 || unit === 10 || unit === 12 || unit === 13 ? 1 : 5;
+        else if (unit === 0x22 || unit === 0x5c) encodedBytes++;
+        requireContract(encodedBytes <= remaining, "INPUT_TOO_LARGE");
+      }
+      emit(JSON.stringify(text));
+    } else if (Array.isArray(value)) {
       const items = list(value, METADATA_LIMITS.entries);
       emit("[");
-      items.forEach((item, i) => {
+      for (let i = 0; i < items.length; i++) {
         if (i) emit(",");
-        visit(item, depth + 1);
-      });
+        visit(items[i], depth + 1);
+      }
       emit("]");
     } else {
       requireContract(value !== null && typeof value === "object", "CANONICAL_ENCODING_INVALID");
@@ -214,11 +230,21 @@ export function canonicalJson(input: unknown, maxBytes: number): string {
       const keys = Reflect.ownKeys(value);
       requireContract(keys.length <= METADATA_LIMITS.entries - entries, "INPUT_TOO_LARGE");
       requireContract(keys.every((key): key is string => typeof key === "string"));
+      // Valid ASCII names need no escaping: two braces, two quotes and a colon
+      // per key, plus commas. This exact syntax/key lower bound excludes values.
+      let remaining = maxBytes - bytes - 2 - 3 * keys.length - Math.max(0, keys.length - 1);
+      requireContract(remaining >= 0, "INPUT_TOO_LARGE");
+      for (const key of keys) {
+        requireContract(key.length <= remaining, "INPUT_TOO_LARGE");
+        remaining -= key.length;
+      }
+      // Only scan names once their combined lengths have been admitted.
+      for (const key of keys)
+        requireContract(/^[A-Za-z][A-Za-z0-9]*$/.test(key), "CANONICAL_ENCODING_INVALID");
       const object = record(value, keys);
       keys.sort();
       emit("{");
       keys.forEach((key, i) => {
-        requireContract(/^[A-Za-z][A-Za-z0-9]*$/.test(key), "CANONICAL_ENCODING_INVALID");
         if (i) emit(",");
         emit(JSON.stringify(key));
         emit(":");
