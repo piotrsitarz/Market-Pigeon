@@ -134,7 +134,7 @@ model CheckpointStream {
   sourceDeployment       SourceDeployment       @relation(fields: [sourceDeploymentId], references: [id])
   writerRun              IngestionRun?          @relation("WriterRun", fields: [writerRunId], references: [id])
 
-  @@unique([sourceDeploymentId, processingIdentityId, mode, fromBlock, toBlock])
+  @@unique([sourceDeploymentId, processingIdentityId, mode, fromBlock, toBlock], map: "CheckpointStream_sourceDeploymentId_processingIdentityId_mode_f")
 }
 
 model CanonicalBlockEvidence {
@@ -177,6 +177,7 @@ model ProcessingOutcome {
   processingIdentity   ProcessingIdentity    @relation(fields: [processingIdentityId], references: [id])
   runQuarantines       IngestionRunQuarantine[]
   launchFact           PonsV2LaunchFact?
+  metadataEnrichmentStates MetadataEnrichmentState[]
 
   @@unique([rawLogEvidenceId, processingIdentityId])
 }
@@ -200,6 +201,7 @@ model Asset {
   createdAt    DateTime @default(now())
   launchFacts  PonsV2LaunchFact[] @relation("LaunchToken")
   quoteFacts   PonsV2LaunchFact[] @relation("LaunchQuoteAsset")
+  metadataEnrichmentStates MetadataEnrichmentState[]
 
   @@unique([chainId, tokenAddress])
 }
@@ -225,4 +227,91 @@ model PonsV2LaunchFact {
   sourceDeployment     SourceDeployment @relation(fields: [sourceDeploymentId], references: [id])
   tokenAsset           Asset           @relation("LaunchToken", fields: [tokenAssetId], references: [id])
   quoteAsset           Asset?          @relation("LaunchQuoteAsset", fields: [quoteAssetId], references: [id])
+}
+
+enum MetadataPhase {
+  idle
+  claimed
+  observation_pending
+  blocked
+}
+
+enum MetadataResolutionStatus {
+  pending
+  complete
+  settled_partial
+  retryable_partial
+  retryable
+}
+
+enum MetadataHoldCode {
+  source_incident
+  canonicality_mismatch
+  anchor_invalidated
+  assurance_revoked
+  relationship_contradiction
+  provenance_conflict
+  superseded
+  state_conflict
+}
+
+// Row-local CHECKs live in the additive SQL migration. Neither model is a
+// global incident registry. Participating writers must enforce immutability
+// and B0 fencing; no metadata writer is implemented in MP-007B2A.
+model MetadataEnrichmentState {
+  id                      String @id @default(cuid())
+  assetId                 String
+  eligibilityOutcomeId    String
+  capability              String @default("token-metadata") @db.VarChar(32)
+  assuranceId             String @db.VarChar(66)
+  assurancePayload        String @db.Text
+  operationKey            String @default("initial-v1") @db.VarChar(64)
+  phase                   MetadataPhase @default(idle)
+  resolutionStatus        MetadataResolutionStatus @default(pending)
+  acquisitionCount        Int @default(0)
+  activeOrdinal           Int?
+  pendingOrdinal          Int?
+  ownerRunId              String? @db.Uuid
+  generation              BigInt @default(0)
+  revision                BigInt @default(0)
+  leaseExpiresAt          DateTime? @db.Timestamptz(3)
+  confirmedThroughOrdinal Int?
+  confirmingGeneration    BigInt?
+  resolutionInputsJson    String @default("{}") @db.Text
+  holdCode                MetadataHoldCode?
+  holdContextJson         String? @db.Text
+  heldAt                  DateTime? @db.Timestamptz(3)
+  cooldownUntil           DateTime? @db.Timestamptz(3)
+  diagnosticsJson         String @default("{}") @db.Text
+  createdAt               DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt               DateTime @updatedAt @db.Timestamptz(3)
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  eligibilityOutcome ProcessingOutcome @relation(fields: [eligibilityOutcomeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  snapshots TokenMetadataSnapshot[]
+
+  @@unique([assetId, eligibilityOutcomeId, assuranceId, operationKey], map: "MetadataEnrichmentState_identity_key")
+  @@index([assetId, assuranceId], map: "MetadataEnrichmentState_history_idx")
+}
+
+model TokenMetadataSnapshot {
+  id                     String @id @default(cuid())
+  stateId                String
+  acquisitionOrdinal     Int
+  producingRunId         String @db.Uuid
+  producingGeneration    BigInt
+  observationBlockNumber BigInt
+  observationBlockHash   String @db.VarChar(66)
+  startupHeadNumber      BigInt
+  confirmationDepth      Int
+  finalityPolicy         String @db.VarChar(64)
+  observedRuntimeHash    String @db.VarChar(66)
+  providerAlias          String @db.VarChar(64)
+  payloadJson            String @db.Text
+  contentHash            String @db.VarChar(66)
+  createdAt              DateTime @default(now()) @db.Timestamptz(3)
+
+  state MetadataEnrichmentState @relation(fields: [stateId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([stateId, acquisitionOrdinal], map: "TokenMetadataSnapshot_slot_key")
 }
