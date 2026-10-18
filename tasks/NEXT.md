@@ -49,13 +49,15 @@ The user subsequently authorized **MP-007B2A only**, now under
 verification completed: all seven migrations and Prisma Migrate deployment/status
 checks passed; the populated six-to-seven upgrade preserved 19 canonical records
 across 11 tables; all **199 constraint cases passed**. Prisma schema diff exited
-**0, no differences**. Prisma explicitly maps the historical `CheckpointStream`
-index name without changing uniqueness or the database index; SQL migrations are
-unchanged. Temporary verification infrastructure was removed; the development
-container remains running and named-volume inventory is unchanged.
+**0, no differences**. The index-mapping correction is committed in PR #24 as
+`2ec2de80`; Prisma explicitly maps the historical `CheckpointStream` index name
+without changing uniqueness or the database index; SQL migrations are unchanged.
+[CI `quality`](https://github.com/piotrsitarz/Market-Pigeon/actions/runs/39150271702)
+passed on that reviewed commit. Temporary verification infrastructure was removed;
+the development container remains running and named-volume inventory is unchanged.
 See [current B2A status and verification](MP-007.md#current-pr-status-and-isolated-verification).
-Final commit/CI/review on the index-mapping correction and PR #24 merge remain
-pending; **B2A is not merged or accepted for merge**.
+Only final CI/review on the latest PR HEAD and PR #24 merge remain as PR completion
+steps; **B2A is not merged or accepted for merge**.
 There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
@@ -71,8 +73,8 @@ ingestion stage is selected.
 2. Review the [current B2A verification and pending PR gates](MP-007.md#current-pr-status-and-isolated-verification)
    against the [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
    **B1 is complete; B2A isolated database verification passed; B2B/B2C/B2D and
-   B3/C remain NO-GO.** Final commit/CI/review on the index-mapping correction and
-   PR #24 merge remain pending. This documentation update authorizes no commit,
+   B3/C remain NO-GO.** Only final CI/review on the latest PR HEAD and PR #24 merge
+   remain as PR completion steps. This documentation update authorizes no commit,
    push, GitHub mutation or merge.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
