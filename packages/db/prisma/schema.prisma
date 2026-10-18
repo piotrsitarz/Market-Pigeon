@@ -134,7 +134,7 @@ model CheckpointStream {
   sourceDeployment       SourceDeployment       @relation(fields: [sourceDeploymentId], references: [id])
   writerRun              IngestionRun?          @relation("WriterRun", fields: [writerRunId], references: [id])
 
-  @@unique([sourceDeploymentId, processingIdentityId, mode, fromBlock, toBlock])
+  @@unique([sourceDeploymentId, processingIdentityId, mode, fromBlock, toBlock], map: "CheckpointStream_sourceDeploymentId_processingIdentityId_mode_f")
 }
 
 model CanonicalBlockEvidence {

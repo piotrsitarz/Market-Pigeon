@@ -42,26 +42,38 @@ design. The approved descriptor fingerprint is
 `0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016`;
 manifest/specimen integrity and full 3,248-byte matching pass offline verification.
 Closure checks passed 276 tests, including all five specimens and 16,240 mutations.
-The user subsequently authorized **MP-007B2A only**: its additive metadata schema,
-unexecuted migration and pure eligibility/assurance/snapshot contracts are now
-implemented locally on `feat/mp-007b2a-metadata-foundation`, pending implementation
-review. See [the B2A record](MP-007.md#mp-007b2a-foundation--2026-10-18).
+The user subsequently authorized **MP-007B2A only**, now under
+[PR #24](https://github.com/piotrsitarz/Market-Pigeon/pull/24) on
+`feat/mp-007b2a-metadata-foundation`. Final Codex implementation review on
+`e7f6e5886e` reported **no major issues**. Authorized isolated PostgreSQL **16.11**
+verification completed: all seven migrations and Prisma Migrate deployment/status
+checks passed; the populated six-to-seven upgrade preserved 19 canonical records
+across 11 tables; all **199 constraint cases passed**. Prisma schema diff exited
+**0, no differences**. Prisma explicitly maps the historical `CheckpointStream`
+index name without changing uniqueness or the database index; SQL migrations are
+unchanged. Temporary verification infrastructure was removed; the development
+container remains running and named-volume inventory is unchanged.
+See [current B2A status and verification](MP-007.md#current-pr-status-and-isolated-verification).
+Final commit/CI/review on the index-mapping correction and PR #24 merge remain
+pending; **B2A is not merged or accepted for merge**.
 There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
-registry; missing/incomplete coverage fails closed. No callable persistence or
-database/RPC execution is enabled. **B2B/B2C/B2D, B3, staging and MP-007C remain
-NO-GO**; MP-003B/C remain deferred. No new ADR or later ingestion stage is selected.
+registry; missing/incomplete coverage fails closed. No callable metadata persistence
+or RPC acquisition is added; staging/Neon was not migrated. **B2B/B2C/B2D, B3,
+staging and MP-007C remain NO-GO**; MP-003B/C remain deferred. No new ADR or later
+ingestion stage is selected.
 
 1. MP-007A is implemented, offline-tested and live-executed against three reviewed
    launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the [B2A implementation and open verification gates](MP-007.md#mp-007b2a-foundation--2026-10-18)
+2. Review the [current B2A verification and pending PR gates](MP-007.md#current-pr-status-and-isolated-verification)
    against the [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
-   **B1 is complete; B2A awaits implementation review; B2B/B2C/B2D and B3/C remain
-   NO-GO.** Migration execution and isolated PostgreSQL verification need separate
-   explicit authorization. Do not commit, push or open a PR before review.
+   **B1 is complete; B2A isolated database verification passed; B2B/B2C/B2D and
+   B3/C remain NO-GO.** Final commit/CI/review on the index-mapping correction and
+   PR #24 merge remain pending. This documentation update authorizes no commit,
+   push, GitHub mutation or merge.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
    canonicality or metadata truthfulness.
@@ -74,9 +86,9 @@ NO-GO**; MP-003B/C remain deferred. No new ADR or later ingestion stage is selec
    for acquisition/persistence admission, not physical COMMIT. RPC caps are unchanged.
    **MP-007B1 pure descriptor/matcher with offline tests** was separately authorized
    and merged/reviewed; the five retained deployed runtimes match R1's exact compiler
-   template, and R2's recompiled CBOR remains unsupported. B2 persistence and
+   template, and R2's recompiled CBOR remains unsupported. Later B2 protocols and
    B3 worker require their own authorization and PostgreSQL/driver safety validation;
-   migration and finite staging RPC execution require separate approval. MP-007C
+   staging migration and finite staging RPC execution require separate approval. MP-007C
    presentation remains deferred. Preserve independent metadata recovery,
    creator-declared trust labels and no automatic URL fetching. Research/design
    readiness does not approve new runtime variants, unattended execution or production.
