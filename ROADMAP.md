@@ -154,8 +154,8 @@ for origin and deployer history; it was not required for the completed Discovery
 MP-007 is underway: A/A.1 research, B1 (PR #22), B2A (PR #24) and B2B-A (PR #25)
 are complete within their reviewed scopes. B2A added the schema/pure-contract
 foundation with isolated PostgreSQL verification; B2B-A added driver verification
-and green Linux PostgreSQL CI. **B2B-B is next for readiness review and explicit
-implementation approval.** See
+and green Linux PostgreSQL CI. **B2B-B only has separate implementation approval
+and is implemented locally for verification/review, not merged.** See
 [current MP-007 delivery status](tasks/MP-007.md#current-delivery-status--2026-10-21).
 The recommended sequence remains:
 
