@@ -57,8 +57,6 @@ jobs:
           --health-cmd "pg_isready -h 127.0.0.1 -U mp_b2ba_verify -d mp_b2ba_bootstrap"
           --health-interval 1s --health-timeout 2s --health-retries 20
     env:
-      MP_PG_CONTAINER_ID: ${{ job.services.postgres.id }}
-      MP_PG_TEST_PORT: ${{ job.services.postgres.ports[5432] }}
       MP_PG_TEST_PASSWORD: b2ba-ci-disposable-only-password
       DATABASE_URL: ""
       ROBINHOOD_RPC_URL: ""
@@ -83,4 +81,7 @@ jobs:
       - name: Offline harness guard regressions
         run: pnpm --filter @market-pigeon/db test
       - name: PostgreSQL 16 driver verification (uncached)
+        env:
+          MP_PG_CONTAINER_ID: ${{ job.services.postgres.id }}
+          MP_PG_TEST_PORT: ${{ job.services.postgres.ports['5432'] }}
         run: pnpm --filter @market-pigeon/db test:postgres
