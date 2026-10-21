@@ -15,9 +15,11 @@
     "prebuild": "pnpm db:generate",
     "pretypecheck": "pnpm db:generate",
     "build": "tsup src/index.ts --format esm --dts --out-dir dist --clean",
-    "lint": "eslint src prisma.config.ts",
+    "lint": "eslint src test prisma.config.ts prisma.test.config.ts vitest.config.ts vitest.postgres.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "test:postgres": "tsx test/runPostgres.ts",
+    "typecheck:test": "tsc --noEmit -p tsconfig.test.json"
   },
   "devDependencies": {
     "@types/pg": "^8.15.5",

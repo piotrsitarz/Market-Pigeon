@@ -38,3 +38,50 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  postgres-verification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d
+        env:
+          POSTGRES_USER: mp_b2ba_verify
+          POSTGRES_DB: mp_b2ba_bootstrap
+          POSTGRES_PASSWORD: b2ba-ci-disposable-only-password
+        ports:
+          - 5432/tcp
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=256m
+          --memory 512m --cpus 1
+          --health-cmd "pg_isready -h 127.0.0.1 -U mp_b2ba_verify -d mp_b2ba_bootstrap"
+          --health-interval 1s --health-timeout 2s --health-retries 20
+    env:
+      MP_PG_TEST_PASSWORD: b2ba-ci-disposable-only-password
+      DATABASE_URL: ""
+      ROBINHOOD_RPC_URL: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.27.0
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Generate client without application configuration
+        run: pnpm --filter @market-pigeon/db exec prisma generate --config prisma.test.config.ts
+      - name: Check verification TypeScript
+        run: pnpm --filter @market-pigeon/db typecheck:test
+      - name: Offline harness guard regressions
+        run: pnpm --filter @market-pigeon/db test
+      - name: PostgreSQL 16 driver verification (uncached)
+        env:
+          MP_PG_CONTAINER_ID: ${{ job.services.postgres.id }}
+          MP_PG_TEST_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: pnpm --filter @market-pigeon/db test:postgres
