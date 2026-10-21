@@ -23,8 +23,11 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 Authoritative engineering status is in
 [MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-21).
-B1, B2A and B2B-A are merged; **B2B-B readiness planning is next**, with explicit
-implementation approval still required. This update selects no runtime work.
+B1, B2A and B2B-A are merged. **B2B-B only has separate implementation approval**;
+its internal owner and resource boundary is implemented locally for verification
+and review, not committed or merged. See the
+[connection-owner implementation record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md).
+Later stages and staging remain separately gated.
 
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
@@ -63,8 +66,8 @@ There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
 or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
-There is no live metadata worker or public metadata field delivery. **B2B-B awaits
-explicit implementation approval; B2B-C, B2C, B2D, B3, staging and MP-007C remain
+There is no live metadata worker or public metadata field delivery. **B2B-B local
+implementation is authorized; acceptance/merge remain pending. B2B-C, B2C, B2D, B3, staging and MP-007C remain
 separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
 is selected.
 
@@ -73,14 +76,15 @@ is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Prepare **B2B-B readiness review** using
+2. Review the **local B2B-B implementation and isolated verification** using the
+   [connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
    [current completion and remaining gates](MP-007.md#current-delivery-status--2026-10-21),
    B2B-A's measured late-start/COMMIT/cleanup evidence and the
    [dated B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
-   Define explicit connection ownership, stopped-owner admission, late-dispatch
-   accounting, unknown-outcome disposal and bounded cleanup before requesting
-   implementation approval. **B1, B2A and B2B-A are complete; later stages remain
-   gated.** This documentation update authorizes no commit, push or GitHub mutation.
+   Check explicit connection ownership, stopped-owner admission, late-dispatch
+   accounting, unknown-outcome disposal and bounded cleanup before acceptance.
+   **B1, B2A and B2B-A are complete; B2B-B is local and later stages remain
+   gated.** No commit, push or GitHub mutation is authorized.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
    canonicality or metadata truthfulness.
