@@ -81,10 +81,14 @@ export type Session = {
 };
 
 export function sqlState(error: unknown): string | undefined {
+  // pg 8.23.0 re-exports the pg-protocol 1.16.0 ErrorResponse constructor.
+  // Socket/driver errors can also have five-character codes (e.g. EPIPE).
+  // Require parser error provenance before interpreting a code as SQLSTATE.
   if (
-    error &&
-    typeof error === "object" &&
-    "code" in error &&
+    error instanceof pg.DatabaseError &&
+    error.name === "error" &&
+    typeof error.severity === "string" &&
+    error.severity.length > 0 &&
     typeof error.code === "string" &&
     /^[0-9A-Z]{5}$/.test(error.code)
   )

@@ -9,6 +9,16 @@ describe("B2B-B guarded SQL dispatch and real transaction outcomes", () => {
   const owned = owners();
   beforeAll(async () => {
     h = await createHarness();
+    // Real ErrorResponse fixtures, including connection-related SQLSTATEs, at COMMIT.
+    // These are server-raised codes, not a physical connection-loss simulation.
+    await h.observer.query(`CREATE FUNCTION b2bb_connection_rejection() RETURNS trigger
+      LANGUAGE plpgsql AS $$ BEGIN
+        RAISE EXCEPTION USING ERRCODE = NEW.code, MESSAGE = 'test connection-class rejection';
+      END $$`);
+    await h.observer.query("CREATE TABLE b2bb_connection_rejection_probe(code text NOT NULL)");
+    await h.observer.query(`CREATE CONSTRAINT TRIGGER b2bb_connection_rejection_trigger
+      AFTER INSERT ON b2bb_connection_rejection_probe DEFERRABLE INITIALLY DEFERRED
+      FOR EACH ROW EXECUTE FUNCTION b2bb_connection_rejection()`);
   });
   afterEach(async () => {
     vi.restoreAllMocks();
@@ -17,6 +27,108 @@ describe("B2B-B guarded SQL dispatch and real transaction outcomes", () => {
   afterAll(async () => {
     await h?.close();
   });
+
+  it.each(
+    ["EPIPE", "ECONNRESET", "ABCDE", "40001", "23505"].flatMap((code) =>
+      [false, true].map((serverCommitted) => ({ code, serverCommitted })),
+    ),
+  )(
+    "keeps non-PostgreSQL $code unresolved during delegated COMMIT (serverCommitted=$serverCommitted)",
+    async ({ code, serverCommitted }) => {
+      const marker = "B2BB_SENSITIVE_DRIVER_DETAIL_MUST_NOT_ESCAPE";
+      const probeId =
+        300 +
+        ["EPIPE", "ECONNRESET", "ABCDE", "40001", "23505"].indexOf(code) * 2 +
+        Number(serverCommitted);
+      let session: { serverAbort: boolean } | undefined;
+      queryFault(async (sql, client, delegate) => {
+        if (sql !== "COMMIT") return delegate();
+        session = (client as pg.Client & { session: { serverAbort: boolean } }).session;
+        if (serverCommitted) await delegate();
+        // Deliberately includes PostgreSQL-looking fields: shape is not provenance.
+        throw Object.assign(new Error(marker), {
+          code,
+          name: "error",
+          severity: "ERROR",
+          detail: marker,
+          routine: marker,
+        });
+      });
+      const a = owned.create(config(h));
+      await a.acquire();
+      const result = await a.transaction(
+        0,
+        async (tx) => tx.$executeRaw`INSERT INTO b2ba_probe(id,value) VALUES(${probeId},1)`,
+      );
+      expect(result).toEqual({ outcome: "unknown", code: "MP_DB_COMMIT_UNKNOWN" });
+      expect(session?.serverAbort).toBe(false);
+      expect(a.diagnostics()).toMatchObject({ code: "MP_DB_COMMIT_UNKNOWN", retryable: false });
+      expect(a.diagnostics().trace.filter((entry) => entry.kind === "commit")).toEqual([
+        { attempt: 0, kind: "commit", delegated: true, outcome: "unresolved", sqlState: undefined },
+      ]);
+      expect(a.budgetSnapshot()).toMatchObject({
+        attempts: 1,
+        attempted: 7,
+        delegated: 7,
+        acknowledged: 6,
+        serverRejected: 0,
+        unresolved: 1,
+      });
+      expect((await a.close()).cleanup).toBe("disposed");
+      const rows = (await h.observer.query("SELECT value FROM b2ba_probe WHERE id=$1", [probeId]))
+        .rows;
+      expect(rows).toEqual(serverCommitted ? [{ value: 1 }] : []);
+      expect(JSON.stringify({ result, diagnostic: a.diagnostics() })).not.toContain(marker);
+      await expect(a.transaction(0, async () => 1)).rejects.toThrow("MP_DB_ADMISSION_CLOSED");
+      expect(a.budgetSnapshot()).toMatchObject({
+        attempts: 1,
+        delegated: 7,
+        serverRejected: 0,
+        unresolved: 1,
+      });
+    },
+  );
+
+  it.each(["08006", "57P01"])(
+    "retains verified PostgreSQL %s as an unresolved COMMIT",
+    async (code) => {
+      queryFault(async (_sql, _client, delegate) => {
+        try {
+          return await delegate();
+        } catch (error) {
+          expect(error).toBeInstanceOf(pg.DatabaseError);
+          throw error;
+        }
+      });
+      const a = owned.create(config(h));
+      await a.acquire();
+      expect(
+        await a.transaction(
+          0,
+          async (tx) =>
+            tx.$executeRaw`INSERT INTO b2bb_connection_rejection_probe(code) VALUES(${code})`,
+        ),
+      ).toEqual({ outcome: "unknown", code: "MP_DB_COMMIT_UNKNOWN", sqlState: code });
+      expect(a.diagnostics()).toMatchObject({ code: "MP_DB_COMMIT_UNKNOWN" });
+      expect(a.diagnostics().trace.at(-1)).toMatchObject({
+        kind: "commit",
+        delegated: true,
+        outcome: "unresolved",
+        sqlState: code,
+      });
+      expect(a.budgetSnapshot()).toMatchObject({
+        attempts: 1,
+        delegated: 7,
+        acknowledged: 6,
+        serverRejected: 0,
+        unresolved: 1,
+      });
+      expect((await a.close()).cleanup).toBe("disposed");
+      expect(
+        (await h.observer.query("SELECT 1 FROM b2bb_connection_rejection_probe")).rowCount,
+      ).toBe(0);
+    },
+  );
 
   it("accounts for all control/startup/body/COMMIT SQL through the guard", async () => {
     const a = owned.create(config(h));
@@ -239,6 +351,14 @@ describe("B2B-B guarded SQL dispatch and real transaction outcomes", () => {
   });
 
   it("records a real serialization abort, never retries, and independently observes the competing value", async () => {
+    queryFault(async (_sql, _client, delegate) => {
+      try {
+        return await delegate();
+      } catch (error) {
+        expect(error).toBeInstanceOf(pg.DatabaseError);
+        throw error;
+      }
+    });
     await h.observer.query("INSERT INTO b2ba_probe(id,value) VALUES(205,0)");
     const snapshot = gate();
     const write = gate();
@@ -254,7 +374,24 @@ describe("B2B-B guarded SQL dispatch and real transaction outcomes", () => {
       await bounded(snapshot.promise, "SNAPSHOT");
       await h.observer.query("UPDATE b2ba_probe SET value=1 WHERE id=205");
       write.release();
-      expect(await pending).toMatchObject({ outcome: "aborted", sqlState: "40001" });
+      expect(await pending).toMatchObject({
+        outcome: "aborted",
+        code: "MP_DB_TRANSACTION_ABORTED",
+        sqlState: "40001",
+      });
+      expect(a.diagnostics()).toMatchObject({ code: "MP_DB_TRANSACTION_ABORTED" });
+      expect(a.diagnostics().trace.find((entry) => entry.sqlState === "40001")).toMatchObject({
+        kind: "body",
+        delegated: true,
+        outcome: "server_rejected",
+      });
+      expect(a.budgetSnapshot()).toMatchObject({
+        attempts: 1,
+        delegated: 8,
+        acknowledged: 7,
+        serverRejected: 1,
+        unresolved: 0,
+      });
       expect(a.diagnostics().trace.filter((entry) => entry.kind === "begin")).toHaveLength(1);
       expect((await h.observer.query("SELECT value FROM b2ba_probe WHERE id=205")).rows).toEqual([
         { value: 1 },
@@ -266,6 +403,14 @@ describe("B2B-B guarded SQL dispatch and real transaction outcomes", () => {
   });
 
   it("records an actual deferred-constraint COMMIT rejection as aborted", async () => {
+    queryFault(async (_sql, _client, delegate) => {
+      try {
+        return await delegate();
+      } catch (error) {
+        expect(error).toBeInstanceOf(pg.DatabaseError);
+        throw error;
+      }
+    });
     await h.observer.query(
       "CREATE TABLE b2bb_deferred(id integer PRIMARY KEY DEFERRABLE INITIALLY DEFERRED)",
     );
@@ -276,7 +421,21 @@ describe("B2B-B guarded SQL dispatch and real transaction outcomes", () => {
         0,
         async (tx) => tx.$executeRaw`INSERT INTO b2bb_deferred(id) VALUES(1),(1)`,
       ),
-    ).toMatchObject({ outcome: "aborted", sqlState: "23505" });
+    ).toMatchObject({ outcome: "aborted", code: "MP_DB_TRANSACTION_ABORTED", sqlState: "23505" });
+    expect(a.diagnostics()).toMatchObject({ code: "MP_DB_SERVER_REJECTED" });
+    expect(a.diagnostics().trace.at(-1)).toMatchObject({
+      kind: "commit",
+      delegated: true,
+      outcome: "server_rejected",
+      sqlState: "23505",
+    });
+    expect(a.budgetSnapshot()).toMatchObject({
+      attempts: 1,
+      delegated: 7,
+      acknowledged: 6,
+      serverRejected: 1,
+      unresolved: 0,
+    });
     expect((await a.close()).cleanup).toBe("disposed");
     expect((await h.observer.query("SELECT 1 FROM b2bb_deferred")).rowCount).toBe(0);
   });

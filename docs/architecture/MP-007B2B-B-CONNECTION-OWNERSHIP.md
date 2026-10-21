@@ -147,7 +147,7 @@ No CI, harness provisioning limits, dependency, schema or migration changes are
 required. Tests use only the verified disposable PostgreSQL 16.11 tmpfs target;
 development PostgreSQL and hosted Neon are not verification targets.
 
-Final local verification:
+Initial local verification (before PR #27; P1 correction evidence follows below):
 
 | Check                       | Result                                                                                                                                   |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -170,3 +170,75 @@ No hosted CI execution, Neon operation, RPC, commit, push or PR was performed.
 
 Recommendation: ready for B2B-B PR review, with the dynamic finite reservation
 plan explicitly exposed for review. This is not merge or later-stage acceptance.
+
+## PR #27 P1 correction — PostgreSQL error provenance
+
+The [confirmed finding](https://github.com/piotrsitarz/Market-Pigeon/pull/27#discussion_r4342373072)
+was reproduced on branch `feat/mp-007b2bb-connection-ownership`, starting from
+`1c243197bb6a7cacbc4d6678f2f78f6b24875f08`. This correction remains local; no commit,
+push, merge or review-thread resolution is performed. The initial delivery record
+and verification above are historical, not a statement that PR #27 does not exist.
+
+The original five-character code test accepted Node `EPIPE` and other ordinary
+Error codes as SQLSTATEs. During delegated COMMIT this falsely marked a server
+rejection/abort and removed the operation from unresolved accounting. New tests
+first reproduced eight failures, including EPIPE both before pg received COMMIT
+and after independently observed commitment. ECONNRESET already took the unknown
+path; the new tests pin that behavior too.
+
+Installed implementation inspection verified pg **8.23.0**, pg-protocol **1.16.0**
+and PrismaPg **7.10.0**. pg's CommonJS entry and ESM wrapper publicly export the
+same DatabaseError constructor used by pg-protocol's ErrorResponse parser. That
+parser assigns the server severity and SQLSTATE fields. pg forwards socket errors
+through a distinct connection error path without converting them to DatabaseError.
+Runtime resolution also confirmed that PrismaPg and the owner share the same pg
+module and DatabaseError constructor.
+
+The production guard now requires `instanceof pg.DatabaseError`, the parser's
+`name === "error"`, a nonempty severity and a valid five-character code before
+retaining a SQLSTATE. Structural lookalikes, including generic Errors carrying
+`name`, `severity`, `detail`, `routine` and a code, remain unverified. No regex-only
+or structural fallback, private API or new dependency is introduced.
+
+Unverified COMMIT failures stay unresolved with `MP_DB_COMMIT_UNKNOWN`, no
+serverAbort flag and no serverRejected increment. Their delegated dispatch remains
+charged after disposal and subsequent admission is denied. Verified PostgreSQL
+40001 serialization and 23505 deferred-constraint COMMIT rejections retain their
+abort behavior. Verified 08006 and 57P01 retain their SQLSTATE while remaining
+unresolved under the existing conservative connection-failure policy. No admission,
+deadline, attempt, reservation, cleanup or SQL-dispatch limit changes.
+
+Regression tests exercise the real owner and guard, not a replacement classifier.
+Ten cases inject generic Error codes EPIPE, ECONNRESET, ABCDE, 40001 and 23505
+before/after real COMMIT. They assert transaction and trace outcomes, diagnostic
+code, serverAbort, exact accounting, permanent admission closure and absence of
+sensitive error details. Independent reads distinguish genuinely absent and
+committed probe rows. Two deferred-trigger cases obtain real parsed ErrorResponses
+for 08006/57P01; those server-raised codes test classification, not physical socket
+loss. Existing real serialization and deferred uniqueness cases now assert error
+constructor identity, diagnostics, trace and exact budget totals as well.
+
+The transport-code faults are synthetic delivery failures around real PostgreSQL
+operations. They do not prove physical EPIPE timing, a network partition, a WAL
+stall or COMMIT cancellation. The provenance check is scoped to this installed pg
+stack; an unreviewed error wrapper or other constructor identity fails closed as
+unknown rather than gaining server-abort authority. Earlier B2B-B limitations and
+all later-stage gates remain unchanged.
+
+Post-fix PostgreSQL verification: **54/54 passed**, including all 16 B2B-A cases,
+in **13.38 s**; complete isolated launcher and cleanup **17.88 s**. The exact
+96-dispatch and six-attempt tests still pass. The disposable container was removed
+and the launcher reported a clean process tree. Remaining checks are recorded in
+the table below. Development container `140c34ce7921` and the Docker volume
+inventory were unchanged. No Neon or RPC access occurred.
+
+| Post-fix check         | Result                                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| PostgreSQL integration | 54 passed; 13.38 s suite, 17.88 s complete disposable launcher.                                                                          |
+| Offline database tests | 65 passed; 5.28 s.                                                                                                                       |
+| Indexer regressions    | 830 passed; 5.83 s test suite.                                                                                                           |
+| Lint                   | All six workspaces passed; six existing warnings outside the changed files.                                                              |
+| Strict types           | All workspace application checks and separate DB test typecheck passed.                                                                  |
+| Build                  | Both database ESM and declaration entry points passed; existing Prisma generated using prisma.test.config.ts.                            |
+| Export smoke           | Package subpath exposes only the factory and identity; no application DATABASE_URL required, poisoned PGHOST rejected before connection. |
+| Formatting/diff        | Affected-file Prettier and git diff --check passed.                                                                                      |
