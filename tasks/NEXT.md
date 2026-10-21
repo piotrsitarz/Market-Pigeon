@@ -23,9 +23,9 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 Authoritative engineering status is in
 [MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-21).
-B1, B2A and B2B-A are merged. **B2B-B only has separate implementation approval**;
-its internal owner and resource boundary is implemented locally for verification
-and review, not committed or merged. See the
+B1, B2A, B2B-A and **B2B-B (PR #27) are merged**. B2B-B provides the
+unused internal owner and bounded resource boundary, not callable persistence.
+See the
 [connection-owner implementation record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md).
 Later stages and staging remain separately gated.
 
@@ -66,8 +66,7 @@ There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
 or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
-There is no live metadata worker or public metadata field delivery. **B2B-B local
-implementation is authorized; acceptance/merge remain pending. B2B-C, B2C, B2D, B3, staging and MP-007C remain
+There is no live metadata worker or public metadata field delivery. **B2B-B is merged and verified; B2B-C, B2C, B2D, B3, staging and MP-007C remain
 separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
 is selected.
 
@@ -76,15 +75,13 @@ is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the **local B2B-B implementation and isolated verification** using the
-   [connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
-   [current completion and remaining gates](MP-007.md#current-delivery-status--2026-10-21),
-   B2B-A's measured late-start/COMMIT/cleanup evidence and the
-   [dated B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
-   Check explicit connection ownership, stopped-owner admission, late-dispatch
-   accounting, unknown-outcome disposal and bounded cleanup before acceptance.
-   **B1, B2A and B2B-A are complete; B2B-B is local and later stages remain
-   gated.** No commit, push or GitHub mutation is authorized.
+2. Review B2B-C requirements, remaining acceptance gates and dependencies against
+   [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md),
+   the merged [B2B-B connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
+   and [current status](MP-007.md#current-delivery-status--2026-10-21).
+   **Do not implement B2B-C or authorize staging/mutations** until a separately
+   reviewed GO decision and explicit authorization. B2B-B merged in PR #27;
+   historic B1/B2A/B2B-A evidence remains preserved.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
    canonicality or metadata truthfulness.
@@ -186,8 +183,8 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-The historical 2026-10-11 sequence selected MP-007A. B1, B2A and B2B-A subsequently
-completed under separate authorization; B2B-B is the next readiness candidate.
+The historical 2026-10-11 sequence selected MP-007A. B1, B2A, B2B-A and B2B-B subsequently
+completed under separate authorization; B2B-C readiness is the next gated candidate.
 All remaining MP-007 stages and staging execution remain separately gated.
 Next candidates include MP-003B freshness/live-ingestion research and, if approved, minimal
 ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
