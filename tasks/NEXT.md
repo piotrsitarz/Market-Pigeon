@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-10-18
+Updated: 2026-10-21
 
 ## Public Preview homepage
 
@@ -20,6 +20,11 @@ and unused review/marketing exports are removed. The X account link remains
 pending; no OG artwork, PWA or animated Observer is introduced.
 
 ## Now
+
+Authoritative engineering status is in
+[MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-21).
+B1, B2A and B2B-A are merged; **B2B-B readiness planning is next**, with explicit
+implementation approval still required. This update selects no runtime work.
 
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
@@ -42,40 +47,40 @@ design. The approved descriptor fingerprint is
 `0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016`;
 manifest/specimen integrity and full 3,248-byte matching pass offline verification.
 Closure checks passed 276 tests, including all five specimens and 16,240 mutations.
-The user subsequently authorized **MP-007B2A only**, now under
-[PR #24](https://github.com/piotrsitarz/Market-Pigeon/pull/24) on
-`feat/mp-007b2a-metadata-foundation`. Final Codex implementation review on
-`e7f6e5886e` reported **no major issues**. Authorized isolated PostgreSQL **16.11**
-verification completed: all seven migrations and Prisma Migrate deployment/status
-checks passed; the populated six-to-seven upgrade preserved 19 canonical records
-across 11 tables; all **199 constraint cases passed**. Prisma schema diff exited
-**0, no differences**. The index-mapping correction is committed in PR #24 as
-`2ec2de80`; Prisma explicitly maps the historical `CheckpointStream` index name
-without changing uniqueness or the database index; SQL migrations are unchanged.
-[CI `quality`](https://github.com/piotrsitarz/Market-Pigeon/actions/runs/39150271702)
-passed on that reviewed commit. Temporary verification infrastructure was removed;
-the development container remains running and named-volume inventory is unchanged.
-See [current B2A status and verification](MP-007.md#current-pr-status-and-isolated-verification).
-Only final CI/review on the latest PR HEAD and PR #24 merge remain as PR completion
-steps; **B2A is not merged or accepted for merge**.
+The separately authorized **MP-007B2A is COMPLETE**, merged in
+[PR #24](https://github.com/piotrsitarz/Market-Pigeon/pull/24). Its isolated
+PostgreSQL **16.11** verification passed all **199 constraint cases**, all seven
+migrations and the populated upgrade, preserving 19 canonical records across 11
+tables. See [B2A verification](MP-007.md#current-pr-status-and-isolated-verification)
+for the retained results and unchanged index/migration semantics.
+**MP-007B2B-A is COMPLETE**, merged in
+[PR #25](https://github.com/piotrsitarz/Market-Pigeon/pull/25): **16 PostgreSQL
+integration tests, 42 offline tests and 830 indexer regressions** passed locally;
+final-head Linux PostgreSQL CI and Codex Review passed. This is driver/test
+infrastructure, not production connection ownership, stopped-owner admission or
+resource-limit enforcement.
 There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
-or RPC acquisition is added; staging/Neon was not migrated. **B2B/B2C/B2D, B3,
-staging and MP-007C remain NO-GO**; MP-003B/C remain deferred. No new ADR or later
-ingestion stage is selected.
+or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
+There is no live metadata worker or public metadata field delivery. **B2B-B awaits
+explicit implementation approval; B2B-C, B2C, B2D, B3, staging and MP-007C remain
+separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
+is selected.
 
 1. MP-007A is implemented, offline-tested and live-executed against three reviewed
    launches; see [MP-007](MP-007.md). Nine getters and exact return shapes were
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the [current B2A verification and pending PR gates](MP-007.md#current-pr-status-and-isolated-verification)
-   against the [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
-   **B1 is complete; B2A isolated database verification passed; B2B/B2C/B2D and
-   B3/C remain NO-GO.** Only final CI/review on the latest PR HEAD and PR #24 merge
-   remain as PR completion steps. This documentation update authorizes no commit,
-   push, GitHub mutation or merge.
+2. Prepare **B2B-B readiness review** using
+   [current completion and remaining gates](MP-007.md#current-delivery-status--2026-10-21),
+   B2B-A's measured late-start/COMMIT/cleanup evidence and the
+   [dated B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md).
+   Define explicit connection ownership, stopped-owner admission, late-dispatch
+   accounting, unknown-outcome disposal and bounded cleanup before requesting
+   implementation approval. **B1, B2A and B2B-A are complete; later stages remain
+   gated.** This documentation update authorizes no commit, push or GitHub mutation.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
    canonicality or metadata truthfulness.
@@ -103,7 +108,10 @@ ingestion stage is selected.
 4. Keep other Robinhood Chain launchpads WATCH-only future SourceAdapter candidates;
    start no additional launchpad adapter now.
 5. Keep Market Context as the likely capability following metadata/freshness work.
-   Later capabilities remain unnumbered and subject to separate review.
+   [MP-R-004 market-integrity research](MP-R-004-PONS-V2-MARKET-INTEGRITY.md) is
+   WATCH / RESEARCH ONLY within future Market Context/Radar; it does not outrank
+   MP-007 or MP-003B or authorize automated DEX ingestion. Later capabilities
+   remain subject to separate review.
 
 Keep staging additions operator-invoked and finite under
 `docs/operations/STAGING.md`; the 25-token validation sample is sufficient.
@@ -174,8 +182,9 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-The historical 2026-10-11 sequence selected MP-007A; the 2026-10-17 authorization
-adds B1 offline only. MP-007B2/B3/C and staging remain separately gated.
+The historical 2026-10-11 sequence selected MP-007A. B1, B2A and B2B-A subsequently
+completed under separate authorization; B2B-B is the next readiness candidate.
+All remaining MP-007 stages and staging execution remain separately gated.
 Next candidates include MP-003B freshness/live-ingestion research and, if approved, minimal
 ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
 enrichment -> evidence-based ranking/signals -> cohort/outcome intelligence.

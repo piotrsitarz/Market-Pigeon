@@ -1,7 +1,7 @@
 # Pons V1 and V2 — Market Pigeon Research
 
 - Status: Working protocol research
-- Last reviewed: 2026-10-11 (earlier deployment proof dates retained below)
+- Last synchronized: 2026-10-21 (earlier review and deployment proof dates retained below)
 - Network: Robinhood Chain, chain ID `4663`
 
 ## Purpose
@@ -139,6 +139,45 @@ formal protocol integration. The product should first deliver MP-002A and a
 demonstrable Passport/X-Ray slice before applying, unless earlier contact is
 needed to confirm a deployed ABI or obtain testnet access.
 
+### Reported public launch gate and documentation discrepancy — 2026-10-21
+
+A previous Watch review supplied the following observations for Robinhood Chain
+`4663`, factory `0x7eD598BcEf8bd9Edd8C97A195C6d13f40801EC7e`. They are retained here
+as **reported observations**, not independently reproduced RPC verification:
+
+| Reported observation         | Coordinates / result                                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Pinned factory state         | Block **89,868,300**, 2026-10-16 **08:33:10 CEST**                                                                                         |
+| Public gate                  | `launchEnabled() = true`                                                                                                                   |
+| Non-whitelisted test address | `canLaunch(0x0000000000000000000000000000000000000001) = true`; `whitelistedLaunchers(0x0000000000000000000000000000000000000001) = false` |
+| Reported enable event        | `LaunchEnabledUpdated(bool)` with value `true`, block **27,823,665**, 2026-08-04 **20:01:30 CEST**                                         |
+| Event transaction            | `0x621ac52646054e6f771ed3e3cd94409445b41ef8ce23ccb93a768078bcf72d75`                                                                       |
+| Reported history coverage    | One enable and no later disable through block **89,868,300**                                                                               |
+
+Provenance limit: this synchronization searched the checked-in documentation and
+[retained research evidence](evidence/) for those block numbers and transaction.
+No matching raw Watch record or exact block hash was found. Existing MP-007A/A.1
+artifacts concern different observations; their hashes cannot anchor this report.
+The enable event's block hash/log index, pinned-state block hash, runtime/ABI
+verification and full-history range/response evidence have not been recovered.
+The report therefore does not independently prove canonicality or completeness
+of the claimed history. No fresh onchain RPC was performed. October 16 is the
+reported observation date, not a new gate-toggle date; current state is unknown.
+
+The official [V2 documentation, Audits section](https://docs.ponsfamily.com/v2#audits),
+read on **2026-10-21**, still describes public launches as closed and restricted to
+whitelisted addresses. This conflicts with the reported pinned factory state;
+it does not establish which interface or route is available today. Record the
+discrepancy rather than silently replacing runtime evidence with published text.
+
+Keep five decisions separate: factory gate state; official interface availability;
+platform Terms and regional eligibility; audit/security readiness; and legal
+authorization for a future token launch. An open factory gate does not settle the
+other four. `$PIGEON` remains **PREPARE — DO NOT DEPLOY** under
+[ROADMAP Track B](../../ROADMAP.md#track-b--pigeon-launch). Any eventual launch needs
+fresh deployment-state verification and separate audit, Terms/Poland/EU and legal
+GO/NO-GO review. This record authorizes no launch or additional chain queries.
+
 ## Quote assets and fees
 
 V1 launches trade through a configured Uniswap V3 pair asset and fee tier. The
@@ -239,6 +278,42 @@ windows separately. Do not extrapolate the sample to all launches or infer an
 operator-change absence beyond the sampled evidence. Watch maintainer response,
 cadence/operator changes, contract/docs changes, remediation, and closure in
 [`ECOSYSTEM-WATCH.md`](ECOSYSTEM-WATCH.md).
+
+## Market-integrity research — Bitquery correction, 2026-10-18
+
+The primary [Bitquery cross-pool arbitrage study](https://bitquery.io/investigations/pons-token-arbitrage-robinhood-chain),
+read on **2026-10-21**, is independent research, not a Pons security audit, exploit
+finding or complete wallet-profit study. Its corrected measurements are attributed
+to Bitquery; Market Pigeon has not reproduced its queries or raw dataset.
+
+| Bitquery window (2026, UTC) | Attributed result                                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| August 3–September 15       | Gross swap-surplus estimate corrected from approximately **$2.48M** to **$4.41M** on October 18                                        |
+| August 3–October 16         | **698,625** verified Pons V2 launches; **1,788,115** qualifying priced cross-pool trades; **7,484** tokens in the final qualifying set |
+| August 3–October 16 surplus | Approximately **$5.29M** gross swap surplus, net of measured hook deductions; approximately **$4.96M** after sender fees               |
+
+The correction accounts for Uniswap v4 hook deductions and previously excluded
+valid trades. Bitquery excludes Pons curve pools and liquidity-changing transactions
+from its qualifying cross-pool set. Pricing/venue coverage remains limited: gains
+are priced in ETH/WETH or verified USDG, hook deductions cover Uniswap v4, and the
+study cannot observe every liquidity change in non-swapped v2/v3 pools. It uses
+daily median WETH/USDG pricing with USDG valued at one dollar. It does not establish
+each token's graduation state at every trade.
+
+Two different groupings must remain separate: **v4-to-v4 and v3-to-v4 routes**
+together account for approximately **87% of trades / 95% of surplus**; separately,
+**69% of corrected trades touch hook pools**, accounting for approximately **86%
+of surplus**. Route classification and hook exposure are not equivalent statistics.
+
+`swap surplus != verified trader profit != end-user loss`. The measure does not
+deduct every direct transfer, flash-loan repayment, builder payment or offchain
+expense. It cannot establish identity, intent, manipulation or an exploit by
+itself, nor can its totals be treated as a market-wide loss estimate.
+
+Cross-pool liquidity fragmentation is a **WATCH / RESEARCH ONLY** opportunity for
+future Market Context, X-Ray and protocol-level Radar, tracked in
+[MP-R-004](../../tasks/MP-R-004-PONS-V2-MARKET-INTEGRITY.md). It does not outrank MP-007
+or MP-003B and selects no metrics, queries, schema, APIs, worker or DEX ingestion.
 
 ## Shared identity rule
 

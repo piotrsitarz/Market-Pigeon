@@ -1,9 +1,14 @@
 # Market Pigeon — Product
 
 Status: ACTIVE
-Updated: 2026-10-11
+Updated: 2026-10-21
 Primary network: Robinhood Chain
 Current delivery stage: MP-002A, MP-003A, MP-004 and MP-006 complete; Pigeon OS shell and persisted Discovery -> X-Ray validated on hosted staging; live indexing remains deferred
+
+MP-007 foundations B1, B2A and B2B-A are merged; B2B-B awaits separate implementation
+approval. These foundations add no live metadata worker or public metadata fields;
+hosted Neon staging was not migrated for B2A metadata. See
+[current engineering status](tasks/MP-007.md#current-delivery-status--2026-10-21).
 
 ## Vision
 
@@ -161,6 +166,16 @@ Market Pigeon should expose facts, relationships, risk flags, and confidence.
 It should not label a person or wallet as malicious from one weak association.
 Material risk labels must be evidence-based, versioned, attributable, and
 correctable.
+
+Market-integrity research must distinguish observed onchain facts, reproducible
+Market Pigeon metrics and externally researched estimates. An external estimate
+retains its source, measurement window, method/correction version and coverage
+limits; it does not become a canonical fact or a Market Pigeon calculation.
+Cross-pool swap surplus is neither verified trader profit nor end-user loss.
+Price dispersion or arbitrage alone establishes no exploit, manipulation or intent.
+Such claims need separate supporting evidence. The
+[MP-R-004 research candidate](tasks/MP-R-004-PONS-V2-MARKET-INTEGRITY.md) explores
+future X-Ray/Radar value without selecting a live capability or changing priorities.
 
 ### Read-only before transactional
 

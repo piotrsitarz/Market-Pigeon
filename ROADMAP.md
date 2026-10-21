@@ -1,7 +1,7 @@
 # Market Pigeon — Roadmap
 
 Status: APPROVED FOR FIRST PRODUCT SLICE
-Updated: 2026-10-11
+Updated: 2026-10-21
 
 Two tracks run in parallel but at different speeds.
 
@@ -151,13 +151,16 @@ for origin and deployer history; it was not required for the completed Discovery
 
 ### Later P1 slices
 
-MP-007A is selected as a bounded read-only deployment proof; MP-007B/C remain
-conditional and unselected. See [MP-007](tasks/MP-007.md) for evidence and gates.
-The recommended sequence after that proof is:
+MP-007 is underway: A/A.1 research, B1 (PR #22), B2A (PR #24) and B2B-A (PR #25)
+are complete within their reviewed scopes. B2A added the schema/pure-contract
+foundation with isolated PostgreSQL verification; B2B-A added driver verification
+and green Linux PostgreSQL CI. **B2B-B is next for readiness review and explicit
+implementation approval.** See
+[current MP-007 delivery status](tasks/MP-007.md#current-delivery-status--2026-10-21).
+The recommended sequence remains:
 
 ```text
-MP-007A — Live On-chain Metadata Proof (selected)
--> conditional MP-007B/C — independent enrichment / presentation
+MP-007 — finish separately gated persistence / acquisition / presentation slices
 -> MP-003B freshness/live-ingestion research and, if approved, minimal ingestion
 -> Market Context
 -> Creator / Deployer Intelligence
@@ -166,11 +169,18 @@ MP-007A — Live On-chain Metadata Proof (selected)
 -> cohort/outcome intelligence
 ```
 
-MP-007A implements and executes only a finite metadata verification harness.
-Observed getter support does not authorize persistence, presentation or URL
-fetching. Source correspondence/immutability remain qualified; MP-007B is NO-GO
-pending the documented runtime review. Market Context and later capabilities
-remain unnumbered. Pons V1 remains valuable later historical/creator context.
+The completed slices do not deliver a production connection owner, stopped-owner
+admission, production transaction-budget enforcement, callable metadata persistence,
+live metadata worker or public metadata fields. B2B-C, B2C, B2D, B3 and C remain
+separately gated; hosted Neon staging was not migrated for B2A metadata. No automatic
+URL fetching is authorized. Market Context and later capabilities remain future
+work. Pons V1 remains valuable later historical/creator context.
+
+[MP-R-004](tasks/MP-R-004-PONS-V2-MARKET-INTEGRITY.md) records cross-pool
+market-integrity/arbitrage intelligence as **RESEARCH / WATCH ONLY** within future
+Market Context/Radar, informed by corrected external research. It does not change
+the MP-007/MP-003B priority order or select a metric, market-data provider or DEX
+ingestion implementation.
 
 ### MP-003B research priority — freshness
 
@@ -259,25 +269,34 @@ launches without treating graph proximity as proof of ownership or wrongdoing.
 
 # Track B — `$PIGEON` Launch
 
-Status: PREPARE — DO NOT DEPLOY (reviewed 2026-10-11)
+Status: PREPARE — DO NOT DEPLOY (synchronized 2026-10-21)
 
-The reviewed Pons Beta Terms research raises creator-eligibility concerns. The
-current public [Terms of Use](https://ponsfamily.com/terms), effective 2026-07-16,
-section 03 restricts all EU member states, which includes Poland. The linked page
-is titled Terms of Use, not Beta Terms; current applicability to a creator and
-launch route must be clarified separately.
+The 2026-10-11 Pons Beta Terms/public
+[Terms of Use](https://ponsfamily.com/terms) research raised creator-eligibility
+concerns: the reviewed Terms, effective 2026-07-16, section 03 restricted EU member
+states, including Poland. That page was titled Terms of Use, not Beta Terms.
+Current Terms and their applicability to a creator and launch route, including
+Poland/EU eligibility, remain unresolved; no fresh legal conclusion is made here.
 
-Deployment remains gated until public launch status is clear, audit/remediation
-status is reviewed, creator eligibility / Terms are clear, and a separate legal
-go/no-go exists. Onchain access alone does not satisfy these gates. This does not
-establish that the read-only Market Pigeon analytics product is prohibited in
-Poland. The product must remain useful without a token.
+The [previous Watch report](docs/research/PONS-V1-V2.md#reported-public-launch-gate-and-documentation-discrepancy--2026-10-21)
+indicates the factory's public gate was open at block **89,868,300** on October 16,
+with an earlier August 4 enable event. Public onchain access at that reviewed block
+is therefore a reported observation, not an entirely unresolved whitelist question.
+Its missing raw anchors limit independent verification. The official V2 Audits text
+still describes whitelist-only launches as read on October 21; this is a dated
+documentation discrepancy, not a fresh deployment-state check.
+
+Deployment remains gated by fresh factory/deployment verification, official
+interface availability, current audits/remediation, creator eligibility / Terms
+and a separate legal GO/NO-GO. Factory access alone settles none of the other
+decisions. This does not establish that the read-only Market Pigeon analytics
+product is prohibited in Poland. The product must remain useful without a token.
 
 ## L0 — Observe and prepare
 
 Status: PREPARE — DO NOT DEPLOY; LOW INTENSITY
 
-- monitor Pons V2 launch gate and audit changes;
+- watch future Pons V2 gate events/deployment changes, docs discrepancies and audits;
 - monitor launch mechanics and economics;
 - collect branding/tokenomics hypotheses;
 - do not request whitelist yet.
@@ -317,7 +336,8 @@ Decide only after learning from Product Track and ecosystem usage.
 Blocked by the Track B go/no-go gates; preparation is not deployment authorization.
 
 - final Pons access check;
-- public launch status, creator eligibility / Terms, and separate legal go/no-go;
+- fresh factory state and official interface availability, creator eligibility /
+  current Terms including Poland/EU, and separate legal go/no-go;
 - current audit/security review;
 - current economics/config;
 - creator tax/buyback decision;

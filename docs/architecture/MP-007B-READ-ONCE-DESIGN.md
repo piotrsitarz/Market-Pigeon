@@ -7,6 +7,12 @@ not an accepted ADR, executable runbook, adopted runtime baseline, or execution 
 Market Pigeon remains memecoin-first and Robinhood-Chain-wide; Pons V2 is the first
 adapter for this capability.
 
+Current-status pointer (2026-10-21): the decisions and authorization gates below
+record the 2026-10-17 design review. Subsequent B1, B2A and B2B-A completion and
+remaining B2B-B/later gates are tracked in
+[MP-007 current delivery status](../../tasks/MP-007.md#current-delivery-status--2026-10-21).
+This pointer changes no architecture contract or execution authorization.
+
 ## 1. Assessment, authority and scope
 
 The smallest defensible slice is persisted eligible launch evidence → exact token
