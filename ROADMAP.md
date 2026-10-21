@@ -151,11 +151,11 @@ for origin and deployer history; it was not required for the completed Discovery
 
 ### Later P1 slices
 
-MP-007 is underway: A/A.1 research, B1 (PR #22), B2A (PR #24) and B2B-A (PR #25)
-are complete within their reviewed scopes. B2A added the schema/pure-contract
-foundation with isolated PostgreSQL verification; B2B-A added driver verification
-and green Linux PostgreSQL CI. **B2B-B only has separate implementation approval
-and is implemented locally for verification/review, not merged.** See
+MP-007 is underway: A/A.1 research, B1 (PR #22), B2A (PR #24), B2B-A (PR #25)
+and B2B-B (PR #27) are complete within their reviewed scopes. B2A added the
+schema/pure-contract foundation; B2B-A added driver verification and hosted Linux
+PostgreSQL CI. B2B-B added the internal connection owner, guarded dispatch and
+resource enforcement, with final Codex re-review and hosted CI passing. See
 [current MP-007 delivery status](tasks/MP-007.md#current-delivery-status--2026-10-21).
 The recommended sequence remains:
 
@@ -169,9 +169,9 @@ MP-007 — finish separately gated persistence / acquisition / presentation slic
 -> cohort/outcome intelligence
 ```
 
-The completed slices do not deliver a production connection owner, stopped-owner
-admission, production transaction-budget enforcement, callable metadata persistence,
-live metadata worker or public metadata fields. B2B-C, B2C, B2D, B3 and C remain
+The completed slices deliver an unused internal connection owner, stopped-owner
+admission and transaction-budget enforcement, but not callable metadata persistence,
+row-fenced mutations, live metadata worker or public metadata fields. B2B-C, B2C, B2D, B3 and C remain
 separately gated; hosted Neon staging was not migrated for B2A metadata. No automatic
 URL fetching is authorized. Market Context and later capabilities remain future
 work. Pons V1 remains valuable later historical/creator context.

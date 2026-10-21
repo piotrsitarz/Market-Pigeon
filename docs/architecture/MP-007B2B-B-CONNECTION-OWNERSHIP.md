@@ -1,6 +1,6 @@
 # MP-007B2B-B — Internal connection ownership and resource enforcement
 
-Date: 2026-10-21. Local implementation; not committed, merged or deployed.
+Date: 2026-10-21. Originally authored as a local implementation record; see merged-delivery status below.
 Baseline: `3eae4dce26f54b523550162985d0dd00eacf0972`.
 Branch: `feat/mp-007b2bb-connection-ownership`.
 
@@ -242,3 +242,9 @@ inventory were unchanged. No Neon or RPC access occurred.
 | Build                  | Both database ESM and declaration entry points passed; existing Prisma generated using prisma.test.config.ts.                            |
 | Export smoke           | Package subpath exposes only the factory and identity; no application DATABASE_URL required, poisoned PGHOST rejected before connection. |
 | Formatting/diff        | Affected-file Prettier and git diff --check passed.                                                                                      |
+
+## Merged delivery status — 2026-10-22
+
+B2B-B merged into `main` in [PR #27](https://github.com/piotrsitarz/Market-Pigeon/pull/27) as `b223aa15fb6113d1251b10a7ea1f189226fb7444`. Final reviewed PR head: `c5a509e302063ca9e6ff23749797d57e18ee4bcd`. The Codex re-review reported no new findings after the confirmed P1 transport-vs-SQLSTATE correction; hosted `quality` and `postgres-verification` checks passed. Final local evidence: PostgreSQL 54 passed, offline DB 65 passed and indexer 830 passed. Earlier descriptions of an uncommitted or unmerged implementation in this record are dated historical statements.
+
+Delivery is an **internal, currently unused foundation only**. No metadata mutation protocol, row fencing, durable reconciliation, B2B-C implementation, Neon migration, RPC or worker is delivered. Existing physical COMMIT, advisory-loss detection, blocked-event-loop and B2C feasibility limitations remain. B2B-C and all subsequent gates remain **NO-GO** pending separate review and authorization.
