@@ -5,9 +5,11 @@ Updated: 2026-10-21
 Primary network: Robinhood Chain
 Current delivery stage: MP-002A, MP-003A, MP-004 and MP-006 complete; Pigeon OS shell and persisted Discovery -> X-Ray validated on hosted staging; live indexing remains deferred
 
-MP-007 foundations B1, B2A and B2B-A are merged; B2B-B has separate implementation
-approval and is implemented locally for verification/review, not merged. These
-foundations add no live metadata worker or public metadata fields;
+MP-007 foundations B1, B2A, B2B-A and B2B-B are merged. B2B-B (PR #27)
+delivered an unused internal connection owner, irreversible admission closure,
+SQL dispatch guard and bounded resource accounting; this is not authorization
+for B2B-C or callable metadata persistence. These foundations add no live metadata
+worker or public metadata fields;
 hosted Neon staging was not migrated for B2A metadata. See
 [current engineering status](tasks/MP-007.md#current-delivery-status--2026-10-21).
 
