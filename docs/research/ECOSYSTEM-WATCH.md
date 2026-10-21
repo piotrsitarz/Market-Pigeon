@@ -2,7 +2,7 @@
 
 Purpose: continuously discover opportunities without causing roadmap thrash.
 
-Updated: 2026-10-11. External statuses below are dated research observations,
+Updated: 2026-10-21. External statuses below are dated research observations,
 not implementation selections or guarantees of current deployment behavior.
 
 ## Authoritative-source policy
@@ -95,6 +95,45 @@ Earlier review retained (2026-09-19):
   before a creator launch; `$PIGEON` remains PREPARE — DO NOT DEPLOY pending all
   `ROADMAP.md` Track B gates and a separate legal go/no-go. This does not establish
   a prohibition on the read-only Market Pigeon analytics product in Poland.
+
+### Reported launch gate open / published docs discrepancy — 2026-10-21
+
+The previous Watch observation reports public factory access at block **89,868,300**
+on 2026-10-16, with an enable event at block **27,823,665** on 2026-08-04 and no later
+disable reported through the observed block. This is not an October 16 toggle or
+a guarantee of today's gate state. Exact block hashes and raw history evidence
+were not found in the retained repository artifacts. See
+[coordinates, reported reads and provenance limits](PONS-V1-V2.md#reported-public-launch-gate-and-documentation-discrepancy--2026-10-21).
+No fresh RPC verification was conducted in this synchronization.
+
+The [official V2 Audits section](https://docs.ponsfamily.com/v2#audits), read on
+2026-10-21, still describes closed/whitelist-only public launches. Watch for
+future `LaunchEnabledUpdated(bool)` events, whitelist changes, deployment/runtime
+or proxy-implementation changes, documentation corrections and interface changes.
+Verify deployed event/read surfaces and recover immutable anchors before promoting
+a Watch report into verified evidence; no monitoring job is authorized here.
+
+Factory access, official interface availability, Terms/regional eligibility,
+audit/security readiness and legal launch authorization remain separate.
+`$PIGEON` stays **PREPARE — DO NOT DEPLOY**; Terms/Poland/EU and separate legal
+GO/NO-GO remain unresolved, and any eventual launch needs fresh state verification.
+The October 11 eligibility note above is retained as dated research.
+
+### Cross-pool market integrity — 2026-10-21
+
+[Bitquery's October 18 correction](https://bitquery.io/investigations/pons-token-arbitrage-robinhood-chain)
+and its extended August 3–October 16 window motivate research into fragmented
+liquidity, routing and hook-aware accounting. Its figures are external estimates,
+not Market Pigeon measurements, a protocol security audit or demonstrated trader
+profit/end-user loss. Keep route shares distinct from hook-exposure shares; see
+the [attributed results and limitations](PONS-V1-V2.md#market-integrity-research--bitquery-correction-2026-10-18).
+
+Disposition: **WATCH / RESEARCH ONLY**, under
+[MP-R-004](../../tasks/MP-R-004-PONS-V2-MARKET-INTEGRITY.md), within future Market
+Context/Radar. Watch reproducibility, pool coverage, hook deductions, transfer/fee
+reconciliation, pricing gaps and data costs. MP-007 and separately gated MP-003B
+remain ahead of this candidate. No automatic DEX ingestion or product metric is
+selected.
 
 ### Issue #18 — active fee-settlement watch
 

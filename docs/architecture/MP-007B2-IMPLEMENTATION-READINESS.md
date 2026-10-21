@@ -8,6 +8,12 @@ schema/migration change, database query, RPC or staging execution was performed.
 No architectural deviation is adopted. Proposed names and implementation choices
 below require review; this document does not amend the B0 contract or accepted ADRs.
 
+Current-status pointer (2026-10-21): this is the retained 2026-10-18 assessment,
+not a description of today's repository. B1, B2A and B2B-A are now merged; see
+[MP-007 current delivery status](../../tasks/MP-007.md#current-delivery-status--2026-10-21).
+B2B-B and later implementation still require separate approval. The proposed PR
+sequence and architecture decisions below remain historical and unchanged.
+
 ## Readiness conclusion
 
 B2 has sufficient research and an accepted B1 dependency to prepare its first
