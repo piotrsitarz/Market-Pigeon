@@ -1,4 +1,5 @@
 import { ponsV2AbiFragmentPayload, ponsV2Deployment } from "@market-pigeon/chain";
+import { keccak256 } from "viem";
 import { stableFingerprint } from "./backfillCore.js";
 import {
   ponsV2MetadataAbiDescriptor,
@@ -84,6 +85,17 @@ export type ValidatedLaunchInterpretation = Readonly<{
   receiptHash: string;
   authority: "supplied-content-only";
 }>;
+
+/** Expected B1 hash from independently validated relationships, never an observation. */
+export function expectedPonsV2MetadataRuntimeHash(launch: ValidatedLaunchInterpretation): string {
+  requireContract(validatePonsV2RuntimeDescriptor(), "ASSURANCE_INVALID");
+  const r = launch.receipt;
+  const runtime = Buffer.from(ponsV2RuntimeDescriptor.template.slice(2), "hex");
+  const relationships = { deployer: r.deployer, curve: r.curve, launchFactory: r.factory };
+  for (const ref of ponsV2RuntimeDescriptor.immutableReferences)
+    runtime.set(Buffer.from(relationships[ref.field].slice(2).padStart(64, "0"), "hex"), ref.start);
+  return keccak256(runtime);
+}
 
 export function validatePonsV2AssuranceBinding(assurance: CanonicalMetadataAssurance): void {
   const p = assurance.payload;
