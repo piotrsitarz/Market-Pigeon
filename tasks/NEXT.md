@@ -23,22 +23,24 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 Authoritative engineering status is in
 [MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-22).
-B1, B2A, B2B-A and **B2B-B (PR #27) are merged**. B2B-B provides the
-unused internal owner and bounded resource boundary, not callable persistence.
+B1, B2A, B2B-A, B2B-B (PR #27) and **B2B-C (PR #29) are merged and verified**.
+B2B-B provides the internal owner and bounded resource boundary reused by B2B-C,
+with no application metadata workflow.
 See the
 [connection-owner implementation record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md).
 Later stages and staging remain separately gated.
 
-**B2B-C is now explicitly authorized and locally implemented**, with all 88
-PostgreSQL tests, 1,157 offline tests, strict types, lint and builds passing.
-The interrupted fixture-cleanup report is resolved, and final cleanup completed.
-Local recommendation is GO for opening a PR for Codex Review; no PR is opened
-automatically. It adds internal state-row locking/fencing and
+**B2B-C is COMPLETE**, merged as `083d0ff3e962b2ab9b7c47f6fbc2bcf1b1a45859`.
+Codex Review reported no major issues on `fa73c17ca5`; the final CI-fix head
+`ff6954f` passed both hosted checks. Its implementation evidence includes all 88
+PostgreSQL tests, 1,157 offline tests, strict types, lint and builds, with resolved
+fixture cleanup. It adds internal state-row locking/fencing and
 invalidation CAS through the existing owner; reserve remains a pure contract.
 See the [state-fencing record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
-for exact scope, measured costs and remaining checks. No commit, push or PR has
-been performed. B2C/B2D, durable claims, Tobs/Tconfirm, recovery and public reads
-remain excluded.
+for exact scope, review/CI evidence, measured costs and remaining limitations.
+**Next action: B2C planning and readiness verification, not implementation.**
+B2C/B2D, durable claims, Tobs/Tconfirm, recovery and public reads remain excluded
+until their separate implementation authorization and acceptance gates.
 
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
@@ -77,7 +79,7 @@ There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
 or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
-There is no live metadata worker or public metadata field delivery. **B2B-B is merged and verified; B2B-C is locally verified and awaiting review; B2C, B2D, B3, staging and MP-007C remain
+There is no live metadata worker or public metadata field delivery. **B2B-B and B2B-C are merged and verified; B2C, B2D, B3, staging and MP-007C remain
 separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
 is selected.
 
@@ -86,14 +88,18 @@ is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the locally verified B2B-C implementation against
+2. Plan B2C and verify readiness against
    [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md),
    the merged [B2B-B connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
    and [current status](MP-007.md#current-delivery-status--2026-10-22).
-   The user explicitly authorized B2B-C internal infrastructure only. Inspect the
-   [local implementation record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
-   before proposing a PR; do not commit, push or open one automatically.
-   B2C/B2D/B3/C and staging require separate authorization. B2B-B merged in PR #27;
+   Use the [merged B2B-C record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
+   as an accepted foundation, not proof of full persistence/recovery feasibility.
+   Identify remaining authoritative eligibility/assurance/incident-coverage
+   predicates, companion snapshot atomicity, confirmation/reconciliation/read
+   exclusions and adversarial test obligations. Measure the complete planned
+   SQL/time envelope within existing limits, then produce a scoped GO/NO-GO
+   assessment. **Do not implement B2C automatically.**
+   B2C/B2D/B3/C and staging require separate explicit authorization. B2B-B merged in PR #27;
    historic B1/B2A/B2B-A evidence remains preserved.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
@@ -196,8 +202,9 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-The historical 2026-10-11 sequence selected MP-007A. B1, B2A, B2B-A and B2B-B subsequently
-completed under separate authorization; B2B-C readiness is the next gated candidate.
+The historical 2026-10-11 sequence selected MP-007A. B1, B2A, B2B-A, B2B-B and B2B-C subsequently
+completed under separate authorization; B2C planning and readiness verification
+is the next action, with implementation still gated.
 All remaining MP-007 stages and staging execution remain separately gated.
 Next candidates include MP-003B freshness/live-ingestion research and, if approved, minimal
 ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
@@ -210,6 +217,8 @@ projection requires a measured query or consumer requirement.
 
 ## Do not do yet
 
+- implement B2C/B2D, metadata acquisition or public metadata reads without their
+  separately reviewed explicit implementation GO;
 - run a scheduler or unattended continuous indexer;
 - implement MP-003B/MP-003C inside the Discovery read task;
 - create a public bulk data API;
