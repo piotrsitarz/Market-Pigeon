@@ -181,3 +181,62 @@ Every documentation change in this slice:
 
 No other Markdown, ADR, task, Skill or repository-instruction file was changed.
 No commit, push, PR, merge, RPC, live ingestion or staging operation was performed.
+
+## PR #29 standalone PostgreSQL CI correction — 2026-10-22
+
+This follow-up supersedes the initial local-only delivery status above. The user
+reports positive Codex Review for `fa73c17ca5e11ab0f6bc113ebc3496dfefe47c01` in
+[PR #29](https://github.com/piotrsitarz/Market-Pigeon/pull/29), and authorizes a
+verified correction commit/push to that same branch, without merging.
+
+[CI run 39761139891, job 119765312514](https://github.com/piotrsitarz/Market-Pigeon/actions/runs/39761139891/job/119765312514)
+failed in `PostgreSQL 16 driver verification (uncached)`. Vite could not collect
+`metadataState.postgres.test.ts` because
+`apps/indexer/src/metadataFixtures.test-support.ts:3` imports
+`@market-pigeon/chain`, whose runtime export is `dist/index.js`. The standalone
+job installed dependencies and generated Prisma, but never built that package.
+The chain package's type export points to source, so verification TypeScript
+passed despite the missing runtime entry. The 54 older PostgreSQL tests passed;
+all 34 B2B-C cases were unavailable because their suite failed collection.
+
+This is a missing test-command build prerequisite introduced by the B2B-C fixture
+dependency, exposed by a fresh independent job. It is not evidence of a database,
+migration, transaction-ordering or timing failure. CI used Ubuntu 24.04.5, Node
+24.21.0 and pnpm 11.27.0; local verification used Windows, Node 24.15.0 and the same
+pnpm. Both use the pinned PostgreSQL 16.11 image, seven migrations, identical
+durability checks and the same SQL/time/resource ceilings. Earlier local runs had
+compiled chain output left by workspace validation; jobs do not share those build
+artifacts. Removing only the generated runtime entry locally reproduced the exact
+Vite failure while `typecheck:test` still passed; the entry was restored afterward.
+
+`packages/db/package.json` now builds `@market-pigeon/chain` before starting the
+existing PostgreSQL launcher, following the indexer test command's existing
+pattern. The build must succeed before verification starts. This fixes every
+caller of the documented test command, including the unchanged CI job, without
+depending on cached build output or introducing a source alias. The workflow,
+test discovery, assertions, operator/driver/transition code, schema, migrations
+and resource ceilings are unchanged. No architectural deviation is introduced.
+
+Follow-up local verification passed with the chain runtime entry absent before
+the CI-equivalent preparation and still absent immediately before `test:postgres`:
+
+- Prisma generation through `prisma.test.config.ts` and `typecheck:test` passed.
+- All 65 offline database/harness tests passed.
+- The corrected command built the missing entry and all 88 PostgreSQL tests
+  passed, including all 34 B2B-C cases and unchanged budget/uncertainty cases.
+  Suite time was 17.78 seconds; the original bounded launcher completed in
+  22.42 seconds. All six fixture databases, sessions, the owned process tree and
+  disposable container were cleaned up. No ambient DB/RPC connection was used.
+- All 58 chain tests and 42 transition/composition contract tests passed.
+- The chain ESM/declaration build, database lint, affected formatting and
+  `git diff --check` passed. No test assertion, limit or workflow was changed.
+
+The correction is ready for its authorized commit/push to the existing PR branch.
+Hosted confirmation must come from the new commit's actual Ubuntu workflow run;
+local Windows verification alone is not a hosted-CI result. No staging/RPC
+operation or merge is authorized.
+
+Documentation change in this follow-up: modified
+`docs/architecture/MP-007B2B-C-STATE-FENCING.md` to record the exact failed job,
+environment comparison, reproduced cause, narrow correction and validation.
+No other Markdown, ADR, task, Skill or repository-instruction file is changed.
