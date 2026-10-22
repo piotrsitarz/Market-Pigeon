@@ -57,6 +57,106 @@ describe("B2C-A persisted projection on isolated PostgreSQL", () => {
       [value],
     );
   }
+  async function checkpointCursor(id: string, committed: string | null, cursor: string | null) {
+    // Keep every paired coordinate and schema CHECK valid; vary ordering alone.
+    await h.observer.query(
+      `UPDATE "CheckpointStream" SET
+      "highestCommittedBlock"=$2::bigint,
+      "highestCommittedHash"=CASE WHEN $2::bigint IS NULL THEN NULL ELSE $4::text END,
+      "inProgressBlockNumber"=$3::bigint,
+      "inProgressBlockHash"=CASE WHEN $3::bigint IS NULL THEN NULL ELSE $4::text END,
+      "inProgressLogIndex"=CASE WHEN $3::bigint IS NULL THEN NULL ELSE 0 END,
+      "inProgressRemainderJson"=CASE WHEN $3::bigint IS NULL THEN NULL ELSE '{}' END
+      WHERE id=$1`,
+      [id, committed, cursor, fixtureHash()],
+    );
+  }
+  const cursorOrderCases: Array<[string, string, string, string | null, string | null, boolean]> = [
+    ["pristine null coordinates", "10", "14", null, null, true],
+    ["null checkpoint starts at fromBlock", "10", "14", null, "10", true],
+    ["null checkpoint cannot skip fromBlock", "10", "14", null, "11", false],
+    ["cursor equals checkpoint", "10", "14", "10", "10", false],
+    ["cursor precedes checkpoint", "10", "14", "11", "10", false],
+    ["cursor skips the next block", "10", "14", "10", "12", false],
+    ["cursor is exactly next", "10", "14", "10", "11", true],
+    ["cursor reaches inclusive range end", "10", "14", "13", "14", true],
+    ["completed range cannot retain cursor", "10", "14", "14", "14", false],
+    ["completed range has no cursor", "10", "14", "14", null, true],
+    ["initial block zero", "0", "0", null, "0", true],
+    ["committed block zero cannot retain cursor", "0", "0", "0", "0", false],
+    [
+      "initial maximum BIGINT",
+      "9223372036854775807",
+      "9223372036854775807",
+      null,
+      "9223372036854775807",
+      true,
+    ],
+    [
+      "maximum BIGINT successor",
+      "9223372036854775806",
+      "9223372036854775807",
+      "9223372036854775806",
+      "9223372036854775807",
+      true,
+    ],
+    [
+      "maximum BIGINT committed with cursor",
+      "9223372036854775807",
+      "9223372036854775807",
+      "9223372036854775807",
+      "9223372036854775807",
+      false,
+    ],
+    [
+      "maximum BIGINT completed without cursor",
+      "9223372036854775807",
+      "9223372036854775807",
+      "9223372036854775807",
+      null,
+      true,
+    ],
+  ];
+  it.each(cursorOrderCases)(
+    "enforces authoritative checkpoint cursor order: %s",
+    async (_label, from, to, committed, cursor, allowed) => {
+      await seedStream(h, "ordered", { status: "active", from, to });
+      await checkpointCursor("ordered", committed, cursor);
+      const { result, outcome } = await read();
+      expect(outcome.outcome).toBe("committed");
+      expect(result.kind).toBe(allowed ? "prepared" : "ineligible");
+      expect(result.code).toBe(allowed ? "PREPARATION_ONLY" : "STREAM_INVALID");
+    },
+  );
+  it("rejects an otherwise valid but misordered thirty-third stream outside the launch range", async () => {
+    for (let i = 0; i < 32; i++)
+      await seedStream(h, `valid-${i}`, { from: String(i), to: String(i) });
+    await seedStream(h, "misordered-thirty-third", { status: "active", from: "100", to: "110" });
+    await checkpointCursor("misordered-thirty-third", "105", "105");
+    expect((await read()).result.code).toBe("STREAM_INVALID");
+  });
+  it.each([null, "3", "4"])(
+    "validates matching-hash persisted confirmation generation %s",
+    async (confirmingGeneration) => {
+      // Snapshot generations 2/3/4 are genuinely sealed into their payloads and
+      // the retained basis is rehashed too. Current generation remains 4.
+      await seedHistory(h, 1, false, 1);
+      await change("MetadataEnrichmentState", "confirmingGeneration", confirmingGeneration);
+      const { result, outcome } = await read();
+      expect(outcome.outcome).toBe("committed");
+      if (confirmingGeneration === "4") {
+        expect(result.kind).toBe("prepared");
+        expect(
+          result.observations![0].states[0].history.confirmedBasis.contributors.map(
+            (s) => JSON.parse(s.payloadJson).producingGeneration,
+          ),
+        ).toEqual(["2", "3", "4"]);
+      } else {
+        expect(result.kind).toBe("excluded");
+        expect(result.code).toBe("PROVENANCE_INVALID");
+      }
+    },
+  );
   it("measures seven delegated/eight reserved SQL, one projection SELECT, and no DML or row lock", async () => {
     let selects = 0;
     queryFault(async (sql, _client, delegate) => {

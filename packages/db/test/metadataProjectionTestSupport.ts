@@ -73,7 +73,12 @@ export async function clearProjection(h: Harness) {
   );
   await seedProjection(h);
 }
-export async function seedHistory(h: Harness, states = 1, maximum = false) {
+export async function seedHistory(
+  h: Harness,
+  states = 1,
+  maximum = false,
+  producingGenerationOffset = 0,
+) {
   for (let i = 1; i <= states; i++) {
     const history = historyFixture([1, 2, 3], 3, maximum);
     const id = `state-${i}`;
@@ -96,6 +101,9 @@ export async function seedHistory(h: Harness, states = 1, maximum = false) {
       p.stateId = id;
       p.snapshotId = `state-${i}-${p.acquisitionOrdinal}`;
       p.assuranceId = history.state.assuranceId;
+      p.producingGeneration = String(
+        BigInt(p.producingGeneration) + BigInt(producingGenerationOffset),
+      );
       for (const f of metadataFields) p.fields[f].provenance.snapshotId = p.snapshotId;
       p.acquisition.historicalContributors = rows.map((r) => ({
         snapshotId: r.id,
@@ -111,6 +119,7 @@ export async function seedHistory(h: Harness, states = 1, maximum = false) {
         stateId: id,
         payloadJson,
         contentHash: contentIdentity("snapshot", payloadJson),
+        producingGeneration: p.producingGeneration,
       });
     }
     const first = rows[0];
@@ -132,6 +141,8 @@ export async function seedHistory(h: Harness, states = 1, maximum = false) {
     await insertProjectionFixture(h, "MetadataEnrichmentState", {
       ...history.state,
       id,
+      generation: String(3 + producingGenerationOffset),
+      revision: String(3 + producingGenerationOffset),
       updatedAt: "2026-10-22T10:00:00.000Z",
     });
     for (const row of rows) await insertProjectionFixture(h, "TokenMetadataSnapshot", row);

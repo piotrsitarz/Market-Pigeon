@@ -291,6 +291,8 @@ export async function readMetadataPreparation(
               OR t."inProgressRemainderJson" IS NOT NULL))
             OR (t."inProgressBlockNumber" IS NOT NULL AND (
               t."inProgressBlockNumber"<t."fromBlock" OR t."inProgressBlockNumber">t."toBlock"
+              OR t."inProgressBlockNumber"::numeric <>
+                COALESCE(t."highestCommittedBlock"::numeric + 1, t."fromBlock"::numeric)
               OR t."inProgressBlockHash" IS NULL OR t."inProgressBlockHash"!~'^0x[0-9a-f]{64}$'
               OR t."inProgressLogIndex" IS NULL OR t."inProgressLogIndex"<0
               OR t."inProgressRemainderJson" IS NULL

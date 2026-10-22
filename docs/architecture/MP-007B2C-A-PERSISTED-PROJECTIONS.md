@@ -316,3 +316,64 @@ capabilities.** No automatic delivery action is performed.
 No other Markdown, ADR, task, Skill or repository-instruction file is changed.
 Schema, migrations, operator, driver, budgets, exports and canonical ingestion are
 unchanged. Build-generated changes to `apps/web/next-env.d.ts` were restored.
+
+## PR #31 P2 corrections
+
+The [checkpoint-order finding](https://github.com/piotrsitarz/Market-Pigeon/pull/31#discussion_r4351633316)
+identified that range and cursor-shape validation did not enforce the ordering
+already required by `apps/indexer/src/backfill.ts`. A non-null cursor must equal
+`fromBlock` when `highestCommittedBlock` is null, and otherwise must equal
+`highestCommittedBlock + 1`. The projection's existing exhaustive malformed-stream
+predicate now checks that relationship and retains every prior check. Arithmetic
+widens to PostgreSQL `numeric` before addition, so a completed maximum-BIGINT range
+with a cursor is rejected as `STREAM_INVALID` rather than overflowing. Null cursors
+remain permitted for pristine, between-block and completed checkpoints.
+
+The [confirmation-chronology finding](https://github.com/piotrsitarz/Market-Pigeon/pull/31#discussion_r4351633330)
+identified that matching payload, scalar, content-hash and retained-basis identities
+could still describe a snapshot produced after its purported confirmation. The
+resolver now requires a non-null valid `confirmingGeneration` whenever historical
+confirmed contributors exist, and checks every such contributor's original
+`producingGeneration <= confirmingGeneration`. This includes contributors whose
+fields are superseded or redundant. Contradictions use the existing
+`PROVENANCE_INVALID` contract error. Current state generations may still advance
+through claim/adoption; pending candidates remain separate and retain their
+original producing identities and hashes. No B2A row contract or durable transition
+is changed.
+
+Six offline cases cover null/older confirming generations with genuinely resealed
+matching hashes, redundant/failure contributors, later claimed generations and
+later adoption with pending/confirmed separation. Twenty PostgreSQL cases cover
+sixteen cursor boundary combinations (including zero and maximum BIGINT), a
+misordered thirty-third deployment stream outside the launch range, and three
+matching-hash confirmation generations. Schema CHECKs remain enabled. Before the
+production fixes, four new offline cases and ten new PostgreSQL cases failed by
+accepting contradictory state; all pass after the fixes.
+
+Verification of the corrected implementation:
+
+- Focused offline: 68 passed; full offline: 1,225 passed (indexer 940, DB 65,
+  chain 58, domain 1, web 161). Unchanged dependencies may use Turbo cache.
+- Full isolated PostgreSQL 16.11: 191/191 passed (103 B2C-A and 88 unchanged
+  regressions), 32.00 s suite / 36.33 s complete launcher. Seven fixture databases,
+  sessions, owned process tree and container cleaned up successfully.
+- Strict workspace types, separate DB test types, lint, build and changed-file
+  formatting passed. Lint retains six unrelated pre-existing warnings.
+- Successful projection measurements remain eight SQL dispatches reserved,
+  seven delegated/acknowledged, one SELECT, one attempt, zero denied/unresolved.
+  Projected charges remain 13,124 / 109,299 / 184,269 bytes for absent-state,
+  three-state/nine-snapshot and maximum semantic UTF-8 profiles. Local claim /
+  validation CPU / setup-cleanup times were respectively 40.64 / 3.08 / 19.65 ms,
+  219.75 / 173.98 / 17.48 ms and 220.99 / 183.36 / 18.93 ms. These are samples,
+  not latency guarantees; validation is included in claim time.
+
+The unchanged acknowledgment-withholding timing test passed in this standalone
+full suite (524 ms). Its 500 ms admission window can still expire before the
+barrier on a heavily loaded runner; a local pass does not eliminate that existing
+CI flakiness risk. No test timeout, owner, driver or budget was relaxed.
+
+This follow-up modifies only the projection predicate, pure resolver, their
+offline/PostgreSQL regressions and PostgreSQL test support, plus this document.
+This document is modified to record the two corrections, reproduction evidence,
+verification and remaining risk. No schema, migration, owner, driver, SQL budget,
+RPC, staging or public metadata behavior changes; B2C-B and B2D remain excluded.

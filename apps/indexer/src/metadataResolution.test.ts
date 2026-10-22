@@ -4,6 +4,8 @@ import { metadataFields } from "./metadataAssurance.js";
 import { resolveMetadataHistory } from "./metadataResolution.js";
 import { historyFixture, snapshotRow } from "./metadataProjection.test-support.js";
 import { fixtureRun, seal, valid } from "./metadataFixtures.test-support.js";
+import { readMetadataState } from "./metadataTransitions.js";
+import { validateMetadataSnapshotProjection } from "./metadataSnapshot.js";
 
 function pending(h: ReturnType<typeof historyFixture>) {
   return {
@@ -53,6 +55,125 @@ function failName(h: ReturnType<typeof historyFixture>, index: number, retryable
   });
 }
 describe("B2C-A pure resolution", () => {
+  it.each([null, "1"])(
+    "rejects matching-hash confirmation chronology with confirming generation %s",
+    (confirmingGeneration) => {
+      const h = historyFixture([1]);
+      h.fixtures[0].payload.producingGeneration = "2";
+      reseal(h);
+      const inputs = JSON.parse(h.state.resolutionInputsJson);
+      for (const field of inputs.fields) field.contentHash = h.snapshots[0].contentHash;
+      const state = {
+        ...h.state,
+        generation: "2",
+        revision: "2",
+        confirmingGeneration,
+        resolutionInputsJson: canonicalJson(inputs, 8192),
+      };
+      // These are representable B2A scalars and a valid rehashed observation,
+      // including an exact retained-basis hash. Only chronology is contradictory.
+      expect(() => readMetadataState(state)).not.toThrow();
+      expect(
+        validateMetadataSnapshotProjection(h.snapshots[0], {
+          ...h.context,
+          acquisitionOrdinal: "1",
+          producingGeneration: "2",
+          producingRunId: fixtureRun,
+          historicalSnapshots: [],
+        }).kind,
+      ).toBe("valid");
+      expect(
+        inputs.fields.every(
+          (f: { contentHash: string }) => f.contentHash === h.snapshots[0].contentHash,
+        ),
+      ).toBe(true);
+      const result = resolveMetadataHistory(state, h.snapshots, h.context);
+      expect(result.kind).toBe("rejected");
+      if (result.kind === "rejected") expect(result.code).toBe("PROVENANCE_INVALID");
+    },
+  );
+  it.each([false, true])(
+    "checks every confirmed contributor, including a later redundant/failure snapshot (%s)",
+    (failure) => {
+      const h = historyFixture([1, 2]);
+      h.fixtures[1].payload.producingGeneration = "3";
+      if (failure) failName(h, 1, true);
+      reseal(h);
+      const state = { ...h.state, generation: "4", revision: "4", confirmingGeneration: "2" };
+      expect(() => readMetadataState(state)).not.toThrow();
+      const first = valid(
+        validateMetadataSnapshotProjection(h.snapshots[0], {
+          ...h.context,
+          acquisitionOrdinal: "1",
+          producingGeneration: "1",
+          producingRunId: fixtureRun,
+          historicalSnapshots: [],
+        }),
+      );
+      expect(
+        validateMetadataSnapshotProjection(h.snapshots[1], {
+          ...h.context,
+          acquisitionOrdinal: "2",
+          producingGeneration: "3",
+          producingRunId: fixtureRun,
+          historicalSnapshots: [first],
+        }).kind,
+      ).toBe("valid");
+      // Retained settled fields all come from snapshot 1. Snapshot 2 still counts
+      // as a confirmed contributor, even when it has no selected settled field.
+      expect(
+        JSON.parse(state.resolutionInputsJson).fields.every(
+          (f: { snapshotId: string }) => f.snapshotId === "snapshot-1",
+        ),
+      ).toBe(true);
+      const result = resolveMetadataHistory(state, h.snapshots, h.context);
+      expect(result.kind).toBe("rejected");
+      if (result.kind === "rejected") expect(result.code).toBe("PROVENANCE_INVALID");
+    },
+  );
+  it("allows a later claimed generation while retaining the prior confirmed producing identity", () => {
+    const h = historyFixture([1]);
+    const state = {
+      ...h.state,
+      phase: "claimed",
+      generation: "3",
+      revision: "3",
+      acquisitionCount: "2",
+      activeOrdinal: "2",
+      ownerRunId: fixtureRun,
+      leaseExpiresAt: "2026-10-22T10:00:00.000Z",
+    };
+    const result = valid(resolveMetadataHistory(state, h.snapshots, h.context));
+    expect(result.confirmedBasis.fields[0]).toMatchObject({
+      producingGeneration: "1",
+      snapshotId: "snapshot-1",
+    });
+    expect(result.pendingCandidate).toBeNull();
+  });
+  it("keeps a newer pending producing generation separate during later adoption", () => {
+    const h = historyFixture([1, 2], 1);
+    const state = {
+      ...h.state,
+      phase: "observation_pending",
+      generation: "3",
+      revision: "3",
+      confirmingGeneration: "1",
+      activeOrdinal: "2",
+      pendingOrdinal: "2",
+      ownerRunId: fixtureRun,
+      leaseExpiresAt: "2026-10-22T10:00:00.000Z",
+    };
+    const result = valid(resolveMetadataHistory(state, h.snapshots, h.context));
+    expect(
+      result.confirmedBasis.contributors.map((s) => JSON.parse(s.payloadJson).producingGeneration),
+    ).toEqual(["1"]);
+    expect(
+      result.pendingCandidate!.contributors.map(
+        (s) => JSON.parse(s.payloadJson).producingGeneration,
+      ),
+    ).toEqual(["1", "2"]);
+    expect(result.pendingCandidate!.contributors[1].contentHash).toBe(h.snapshots[1].contentHash);
+  });
   it("preserves successful and empty values with original snapshot and generation", () => {
     const h = historyFixture([1, 2, 3]);
     const value = valid(resolveMetadataHistory(h.state, [...h.snapshots].reverse(), h.context));

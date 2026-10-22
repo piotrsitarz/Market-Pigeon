@@ -163,6 +163,16 @@ export function resolveMetadataHistory(
         historical.some((s) => JSON.parse(s.payloadJson).acquisitionOrdinal === String(watermark)),
       "PROVENANCE_INVALID",
     );
+    if (historical.length > 0) {
+      requireContract(state.confirmingGeneration !== null, "PROVENANCE_INVALID");
+      const confirmingGeneration = BigInt(state.confirmingGeneration);
+      requireContract(
+        historical.every(
+          (s) => BigInt(JSON.parse(s.payloadJson).producingGeneration) <= confirmingGeneration,
+        ),
+        "PROVENANCE_INVALID",
+      );
+    }
     const confirmedBasis = basis(historical);
     const candidateBasis = basis(snapshots);
     const stored = parseCanonicalJson(state.resolutionInputsJson, 8192);
