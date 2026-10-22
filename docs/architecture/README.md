@@ -14,7 +14,8 @@ and security decisions are recorded in the ADR files in this directory.
 
 - [`MP-OPT-001-DATA-FRESHNESS.md`](MP-OPT-001-DATA-FRESHNESS.md) — product-wide
   freshness/tier and resource policy; pure offline foundation only. No worker,
-  schema or live-execution approval; MP-007B2/B3/C remain NO-GO and MP-003B/C deferred.
+  schema or live-execution approval; remaining MP-007B2 protocols, B3/C and
+  MP-003B/C remain gated. Merged internal foundations are summarized below.
 - [`MP-007B-READ-ONCE-DESIGN.md`](MP-007B-READ-ONCE-DESIGN.md) — MP-007B0
   documentation-only design review: exact runtime-family matching, persisted
   eligibility, field-level observations, durable deduplication, detection-only
@@ -29,11 +30,31 @@ and security decisions are recorded in the ADR files in this directory.
   `0x29f2f9d6ade7aa9c38b22225c47f468277e9f5973a5721804fbf3e272d197016`.
   Offline checks bind the unchanged manifest and five specimens and verify full
   3,248-byte matching. B1 is pure matching only; it supplies no independent launch
-  eligibility, RPC, persistence or worker. B2/B3/C, migrations and staging execution
-  remain NO-GO pending separate authorization. The dated B0 design is preserved.
+  eligibility, RPC, persistence or worker. Remaining B2 protocols, B3/C, migrations
+  and staging execution remain NO-GO pending separate authorization. The dated B0
+  design is preserved; subsequent foundation deliveries are summarized below.
 - [`MP-007B2-IMPLEMENTATION-READINESS.md`](MP-007B2-IMPLEMENTATION-READINESS.md) —
   repository readiness assessment, PostgreSQL/Prisma verification obligations and
-  proposed small implementation PRs; planning only, no B2 implementation GO.
+  proposed small implementation PRs; historical planning, not independent B2
+  implementation authorization. Subsequent merged scopes are recorded below.
+
+## Merged MP-007 internal foundations
+
+B1 (PR #22), B2A (PR #24), B2B-A (PR #25), B2B-B (PR #27) and B2B-C (PR #29)
+are merged within their separately authorized scopes. See the
+[B2B-B owner record](MP-007B2B-B-CONNECTION-OWNERSHIP.md) and
+[B2B-C merged-delivery record](MP-007B2B-C-STATE-FENCING.md#merged-delivery-status--2026-10-22)
+for exact review/CI evidence and dated historical records.
+
+B2B-C adds pure transition contracts and internal deterministic state-row
+locking/fencing with invalidation CAS through the existing bounded owner. It has
+no application caller; reserve remains pure. It does not deliver durable claims,
+Tobs/Tconfirm, recovery, reusable metadata, public metadata fields or a worker.
+Full-protocol SQL/time feasibility and crash/restart guarantees remain unverified.
+
+Next: **B2C planning and readiness verification only**, under B0 and the existing
+ceilings. A separate explicit implementation GO is required. No accepted ADR,
+canonical-ingestion behavior, staging migration or later ingestion stage changes.
 
 ## Chain source boundary
 

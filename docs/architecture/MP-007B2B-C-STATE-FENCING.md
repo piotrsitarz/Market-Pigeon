@@ -1,5 +1,63 @@
 # MP-007B2B-C — Internal state-row fencing
 
+## Merged delivery status — 2026-10-22
+
+**COMPLETE — merged and verified.** GitHub confirms
+[PR #29](https://github.com/piotrsitarz/Market-Pigeon/pull/29) was merged into
+`main` on 2026-10-22 as `083d0ff3e962b2ab9b7c47f6fbc2bcf1b1a45859`.
+Before this documentation branch was created, local `main` was clean and matched
+both fetched `origin/main` and GitHub's `main` at that exact SHA.
+
+Review and CI evidence are separate:
+
+- The [Codex Review receipt](https://github.com/piotrsitarz/Market-Pigeon/pull/29#issuecomment-6338262445)
+  reported no major issues on `fa73c17ca5e11ab0f6bc113ebc3496dfefe47c01`.
+  The later one-line fixture-build correction is
+  `ff6954f06e42927a84918c6b31dbf8fb8a7ee1f5`; no separate review receipt for
+  that correction or independent security audit is claimed.
+- Final PR-head [CI run 39771999783](https://github.com/piotrsitarz/Market-Pigeon/actions/runs/39771999783)
+  passed `quality` and `postgres-verification` on `ff6954f`. The standalone
+  PostgreSQL suite ran all 88 tests, including all 34 B2B-C cases, after explicitly
+  building its chain-fixture dependency. The earlier failed run is preserved in
+  the correction history below and does not describe the final head.
+- Post-merge `main` [CI run 39772800181](https://github.com/piotrsitarz/Market-Pigeon/actions/runs/39772800181)
+  passed both `quality` and `postgres-verification` on merge commit `083d0ff`.
+
+Delivered guarantees remain internal: bounded pure reserve/invalidation decisions,
+deterministic complete-set row locks, lazy unique-key creation/winner checks,
+immutable identity and owner/generation/revision/phase/ordinal/DB-clock lease
+fences, exact-count conditional invalidation DML and whole-batch rollback. The
+existing owner, immutable plans, SQL/time ceilings, cleanup and four outcomes are
+preserved. A committed outcome without a callback result supplies no valid receipt;
+unknown outcomes stop execution and are never replayed.
+
+These are state-row primitives with no application caller. Reservation remains
+pure; durable claims, Tobs/Tconfirm, snapshot/state atomicity for those workflows,
+reconciliation, reusable metadata and public reads are not delivered. Complete
+eligibility/assurance/incident-coverage authority and full B2C/B2D SQL/time
+feasibility remain open. The measurements below do not prove the complete protocol
+fits. Crash/restart faults, physical COMMIT cancellation, immediate detection of
+remote advisory loss and blocked-event-loop behavior remain unverified; B0's
+historical transaction-ordering contract is unchanged. No schema/migration,
+staging metadata migration, RPC, worker or live indexing was introduced by B2B-C.
+
+**Next action: B2C planning and readiness verification only.** Map the complete B0
+persistence/confirmation/recovery and read-exclusion obligations to the merged
+foundation, identify missing authoritative predicates and test evidence, and
+evaluate the actual full finite SQL/time plan within existing ceilings. Produce a
+scoped GO/NO-GO assessment; B2C/B2D implementation, B3, public presentation and
+staging execution each still require their separate explicit authorization.
+
+This section supersedes earlier local-only, uncommitted, pending-review and
+not-yet-run-CI statements as current status. The implementation and CI-correction
+records below retain their original decisions, measurements and limitations.
+This synchronization changes documentation only and introduces no B0 policy or
+architecture change. Application tests/builds and database/RPC commands were not
+rerun locally for this documentation change; the cited hosted checks are verified
+results for the implementation and merge commits.
+
+## Historical implementation record
+
 Date: 2026-10-22. Local implementation on
 `feat/mp-007b2b-c-state-fencing`, baseline `95aa2d980ac54824e188b73d11bcc35b3aa6d4b8`.
 The user explicitly authorized B2B-C only. No B0 policy deviation is intended.

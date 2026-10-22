@@ -1,17 +1,19 @@
 # Market Pigeon — Product
 
 Status: ACTIVE
-Updated: 2026-10-21
+Updated: 2026-10-22
 Primary network: Robinhood Chain
 Current delivery stage: MP-002A, MP-003A, MP-004 and MP-006 complete; Pigeon OS shell and persisted Discovery -> X-Ray validated on hosted staging; live indexing remains deferred
 
-MP-007 foundations B1, B2A, B2B-A and B2B-B are merged. B2B-B (PR #27)
-delivered an unused internal connection owner, irreversible admission closure,
-SQL dispatch guard and bounded resource accounting; this is not authorization
-for B2B-C or callable metadata persistence. These foundations add no live metadata
-worker or public metadata fields;
-hosted Neon staging was not migrated for B2A metadata. See
-[current engineering status](tasks/MP-007.md#current-delivery-status--2026-10-21).
+MP-007 foundations B1, B2A, B2B-A, B2B-B and B2B-C are merged and verified.
+B2B-C ([PR #29](https://github.com/piotrsitarz/Market-Pigeon/pull/29)) adds internal
+state-row locking, fencing and invalidation CAS through the existing bounded
+connection owner. Reservation remains pure; these primitives do not deliver
+durable claims, Tobs/Tconfirm, recovery, reusable metadata, a live metadata worker
+or public metadata fields. The next action is B2C planning and readiness
+verification only; implementation requires a separate explicit GO.
+Hosted Neon staging was not migrated for B2A metadata. See
+[current engineering status](tasks/MP-007.md#current-delivery-status--2026-10-22).
 
 ## Vision
 
