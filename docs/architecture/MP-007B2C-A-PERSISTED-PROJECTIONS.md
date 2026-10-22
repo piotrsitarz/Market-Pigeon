@@ -1,6 +1,82 @@
 # MP-007B2C-A — Bounded persisted projections and preparation
 
-Date: 2026-10-22. **Local implementation; review pending. B2C-A only.**
+Date: 2026-10-22. **COMPLETE — MERGED / VERIFIED. B2C-A only.**
+
+## Merged delivery status — 2026-10-22
+
+[PR #31](https://github.com/piotrsitarz/Market-Pigeon/pull/31) merged on
+**2026-10-22 at 18:03:07 UTC** as squash commit
+[`ba1d218ad34d74c44fc93a594d6adf3d7c7d7c6c`](https://github.com/piotrsitarz/Market-Pigeon/commit/ba1d218ad34d74c44fc93a594d6adf3d7c7d7c6c).
+Final implementation head:
+[`2252822397013d5170497013d9a4cf25550996b9`](https://github.com/piotrsitarz/Market-Pigeon/commit/2252822397013d5170497013d9a4cf25550996b9).
+Fetched `origin/main` and safely fast-forwarded local `main` to the merge commit;
+its tree is identical to that final head. This synchronization changes documentation only.
+
+The [final Codex re-review receipt](https://github.com/piotrsitarz/Market-Pigeon/pull/31#issuecomment-6347655744)
+reported **no major issues** on the final head, at 18:01:02 UTC. The
+[review summary](https://github.com/piotrsitarz/Market-Pigeon/pull/31#issuecomment-6347336373)
+records completed code review with no findings or unresolved findings. Both P2
+threads are resolved, and their code and regression corrections are present on
+that reviewed head:
+
+- [Checkpoint ordering](https://github.com/piotrsitarz/Market-Pigeon/pull/31#discussion_r4351633316):
+  a present cursor equals the next uncommitted block, including null-checkpoint
+  semantics and overflow-safe maximum-BIGINT boundaries; exhaustive stream checks remain.
+- [Confirmation chronology](https://github.com/piotrsitarz/Market-Pigeon/pull/31#discussion_r4351633330):
+  every confirmed contributor requires a non-null confirming generation no earlier
+  than its producing generation, even with matching hashes. Later claim/adoption
+  generations, separate pending candidates and original provenance remain valid.
+
+No unresolved material findings remain in the fetched PR review record. The
+receipt is a pre-merge code review of the final implementation head, not a
+separate post-merge review or security audit.
+
+| Evidence scope                          | Verified result                                                                                                                                                                                                                                         |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Final-head hosted CI                    | [Run #199](https://github.com/piotrsitarz/Market-Pigeon/actions/runs/39827415155), **success**; both `quality` and `postgres-verification` jobs passed.                                                                                                 |
+| Hosted `quality` job logs               | 1,225 offline tests (DB 65, chain 58, domain 1, web 161, indexer 940); strict application types, lint and builds passed. Six existing lint warnings remain.                                                                                             |
+| Hosted `postgres-verification` job logs | DB test types, 65 offline harness tests and 191 PostgreSQL tests passed; PostgreSQL suite 25.65 s. The 65 harness tests repeat DB coverage, not 65 additional unique offline cases.                                                                     |
+| Retained final-head local evidence      | 1,225 offline, 191 PostgreSQL and 68 focused tests passed; strict application/test types, lint, builds, changed-file formatting and diff checks passed. PostgreSQL suite 32.00 s / complete launcher 36.33 s; fixture/process/container cleanup passed. |
+| Formatting scope                        | Changed implementation files passed locally; hosted CI has no formatting step. Repository-wide format checking previously reported 28 unrelated baseline files, retained without reformatting.                                                          |
+| Post-merge scope                        | No separate post-merge review, application test rerun or push-triggered CI result is asserted here. The connector enumerates PR-triggered CI only; the verified hosted result above is for the final PR head.                                           |
+
+The local counts and measurements above were retained from implementation
+verification, not rerun or invented for this documentation-only change. Hosted
+job logs were independently inspected during synchronization. Successful SQL
+accounting remains **8 reserved / 7 delegated and acknowledged**, one projection
+SELECT, one attempt, zero denied/unresolved, with projected byte charges
+13,124 / 109,299 / 184,269. Hosted logs confirm those counts and charges; historical
+local timing samples and their limits remain preserved below.
+
+B2C-A delivers a bounded persisted projection SELECT, preparation-only eligibility
+assessment, pure metadata history resolution, exhaustive persisted exclusion
+checks within the supported scope, provenance preservation and fail-closed
+behavior. It remains **internal and read-only**. It does not deliver durable
+metadata claim/reservation, Tobs/Tconfirm, recovery/reconciliation mutations,
+production assurance, complete global incident coverage, public reusable metadata,
+RPC acquisition, workers, public API/UI or production/staging metadata execution.
+B0 architecture, schema, transaction ownership and resource ceilings are unchanged.
+
+The unchanged acknowledgment-withholding test passed locally and in hosted CI.
+Its **500 ms admission-window flakiness risk remains** under runner load. Neither
+pass eliminates that risk. No physical COMMIT/WAL deadline, crash/restart recovery,
+immediate advisory-loss detection, blocked-event-loop preemption, Neon behavior,
+peak memory or complete B2C-B protocol feasibility guarantee is added.
+
+**Next: MP-007 B2C-B — Persistence Protocol Readiness and Design Closure**, planning
+only. The [twelve-point readiness scope](../../tasks/MP-007.md#current-delivery-status--2026-10-22)
+includes claims, Tobs/Tconfirm atomicity/provenance, pending adoption, all eight B0
+empty-slot recovery scenarios, unknown outcomes, finite incidents/companion holds,
+safe reuse/read exclusions, dispatch guards, exact SQL/time budgets, crash/restart
+testing and production-assurance restrictions.
+**B2C-B implementation remains NO-GO pending separate design approval.** B2D, B3,
+public metadata, staging execution and unattended indexing are not authorized.
+
+The remaining sections preserve the initial implementation, Design Closure,
+measurements and P2 correction history. Their local-only/pending-review statements
+describe when those records were written; this merged-delivery section is current.
+
+## Initial implementation record (historical)
 
 Baseline: clean fetched `main`, `dec3d4b8c9eca502bd1ef51401ba9341a895e17e`.
 GitHub and local ancestry confirm merged PRs #29 (`083d0ff`) and #30 (`dec3d4b`).
