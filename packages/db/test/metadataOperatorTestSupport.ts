@@ -61,6 +61,7 @@ export function queryFault(
     sql: string,
     client: pg.Client,
     delegate: () => Promise<pg.QueryResult>,
+    values: readonly unknown[],
   ) => Promise<pg.QueryResult>,
 ) {
   const original = pg.Client.prototype.query as PgQuery;
@@ -76,7 +77,19 @@ export function queryFault(
           ? String(first.text)
           : "";
     if ((this as pg.Client & { session?: unknown }).session)
-      return hook(sql, this, () => original.apply(this, args));
+      return hook(
+        sql,
+        this,
+        () => original.apply(this, args),
+        typeof first === "object" &&
+          first !== null &&
+          "values" in first &&
+          Array.isArray(first.values)
+          ? first.values
+          : Array.isArray(args[1])
+            ? args[1]
+            : [],
+      );
     return original.apply(this, args);
   } as pg.Client["query"]);
 }
