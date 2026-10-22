@@ -23,7 +23,7 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 
 Authoritative engineering status is in
 [MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-22).
-B1, B2A, B2B-A, B2B-B (PR #27) and **B2B-C (PR #29) are merged and verified**.
+B1, B2A, B2B-A, B2B-B (PR #27), B2B-C (PR #29) and **B2C-A (PR #31) are merged and verified**.
 B2B-B provides the internal owner and bounded resource boundary reused by B2B-C,
 with no application metadata workflow.
 See the
@@ -38,13 +38,27 @@ fixture cleanup. It adds internal state-row locking/fencing and
 invalidation CAS through the existing owner; reserve remains a pure contract.
 See the [state-fencing record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
 for exact scope, review/CI evidence, measured costs and remaining limitations.
-**Next action: review the explicitly authorized local B2C-A implementation** on
-`feat/mp-007b2c-a-persisted-projections`. It adds one bounded persisted SELECT,
+**B2C-A is COMPLETE — MERGED / VERIFIED**, merged in
+[PR #31](https://github.com/piotrsitarz/Market-Pigeon/pull/31) as
+`ba1d218ad34d74c44fc93a594d6adf3d7c7d7c6c` on 2026-10-22.
+Final implementation `2252822397013d5170497013d9a4cf25550996b9` corrected both P2
+findings (checkpoint ordering and confirmation chronology), passed Codex re-review
+with no major issues and passed both hosted CI jobs. Retained local evidence:
+1,225 offline / 191 PostgreSQL / 68 focused tests, strict types, lint, builds and
+changed-file formatting; six existing lint warnings remain. Hosted CI independently
+confirms the offline/PostgreSQL counts, types, lint and builds. See the linked
+delivery record for exact review/CI receipts and the retained 500 ms timing risk.
+It adds one bounded persisted SELECT,
 preparation-only eligibility and pure historical resolution through the existing
 owner. All execution/publication/production-trust authority stays false. See the
-[B2C-A design and verification record](../docs/architecture/MP-007B2C-A-PERSISTED-PROJECTIONS.md).
+[B2C-A merged-delivery record](../docs/architecture/MP-007B2C-A-PERSISTED-PROJECTIONS.md#merged-delivery-status--2026-10-22).
 B2C-B/B2D, durable claims, Tobs/Tconfirm, recovery and public reads remain excluded
-until separate authorization and acceptance. No automatic commit, push or PR.
+until separate authorization and acceptance. B0, schema, transaction ownership
+and resource ceilings remain unchanged; B2C-A stays internal and read-only.
+
+**Next action: MP-007 B2C-B — Persistence Protocol Readiness and Design Closure.**
+Planning only; use the [twelve-point readiness scope](MP-007.md#current-delivery-status--2026-10-22).
+**B2C-B implementation remains NO-GO pending separate design approval.**
 
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
@@ -83,7 +97,8 @@ There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
 or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
-There is no live metadata worker or public metadata field delivery. **B2B-B and B2B-C are merged and verified; B2C-A is implemented locally for review; B2C-B, B2D, B3, staging and MP-007C remain
+There is no live metadata worker or public metadata field delivery. **B2B-B, B2B-C
+and B2C-A are merged and verified; B2C-B, B2D, B3, staging and MP-007C remain
 separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
 is selected.
 
@@ -92,7 +107,8 @@ is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review the bounded B2C-A delivery and its recorded approved Design Closure,
+2. Plan **MP-007 B2C-B — Persistence Protocol Readiness and Design Closure**, using
+   the merged B2C-A delivery and its recorded approved Design Closure,
    preserving B0 and the
    [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md),
    the merged [B2B-B connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
@@ -103,7 +119,9 @@ is selected.
    B2C-B still requires authoritative eligibility/assurance/incident-coverage
    predicates, companion snapshot atomicity, confirmation/reconciliation/read
    exclusions and adversarial acceptance together. Verify the complete planned
-   SQL/time envelope within existing limits. **Do not implement B2C-B automatically.**
+   SQL/time envelope within existing limits. Cover all twelve readiness obligations
+   in [current status](MP-007.md#current-delivery-status--2026-10-22).
+   **B2C-B implementation remains NO-GO pending separate design approval.**
    B2C-B/B2D/B3/C and staging require separate explicit authorization. B2B-B merged in PR #27;
    historic B1/B2A/B2B-A evidence remains preserved.
    B1 proves runtime equality under independently supplied
@@ -207,9 +225,10 @@ MP-003A operator runs until MP-003B is separately designed and approved.
 
 ## Planning candidates after Discovery
 
-The historical 2026-10-11 sequence selected MP-007A. B1, B2A, B2B-A, B2B-B and B2B-C subsequently
-completed under separate authorization; B2C planning and readiness verification
-is the next action, with implementation still gated.
+The historical 2026-10-11 sequence selected MP-007A. B1, B2A, B2B-A, B2B-B, B2B-C
+and B2C-A subsequently completed under separate authorization. Next is
+**MP-007 B2C-B — Persistence Protocol Readiness and Design Closure**, planning only,
+with implementation still NO-GO pending separate design approval.
 All remaining MP-007 stages and staging execution remain separately gated.
 Next candidates include MP-003B freshness/live-ingestion research and, if approved, minimal
 ingestion -> Market Context -> Creator / Deployer Intelligence -> Lifecycle
@@ -222,7 +241,7 @@ projection requires a measured query or consumer requirement.
 
 ## Do not do yet
 
-- implement B2C/B2D, metadata acquisition or public metadata reads without their
+- implement B2C-B/B2D, metadata acquisition or public metadata reads without their
   separately reviewed explicit implementation GO;
 - run a scheduler or unattended continuous indexer;
 - implement MP-003B/MP-003C inside the Discovery read task;

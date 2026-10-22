@@ -40,7 +40,8 @@ and security decisions are recorded in the ADR files in this directory.
 
 ## Merged MP-007 internal foundations
 
-B1 (PR #22), B2A (PR #24), B2B-A (PR #25), B2B-B (PR #27) and B2B-C (PR #29)
+B1 (PR #22), B2A (PR #24), B2B-A (PR #25), B2B-B (PR #27), B2B-C (PR #29)
+and B2C-A (PR #31)
 are merged within their separately authorized scopes. See the
 [B2B-B owner record](MP-007B2B-B-CONNECTION-OWNERSHIP.md) and
 [B2B-C merged-delivery record](MP-007B2B-C-STATE-FENCING.md#merged-delivery-status--2026-10-22)
@@ -52,8 +53,20 @@ no application caller; reserve remains pure. It does not deliver durable claims,
 Tobs/Tconfirm, recovery, reusable metadata, public metadata fields or a worker.
 Full-protocol SQL/time feasibility and crash/restart guarantees remain unverified.
 
-Next: **B2C planning and readiness verification only**, under B0 and the existing
-ceilings. A separate explicit implementation GO is required. No accepted ADR,
+B2C-A is **COMPLETE — MERGED / VERIFIED**. Its bounded persisted projection SELECT,
+preparation-only eligibility assessment, exhaustive supported persisted exclusion
+checks and pure metadata history resolution preserve provenance and fail closed.
+It is internal and read-only. See the [B2C-A merged-delivery record](MP-007B2C-A-PERSISTED-PROJECTIONS.md#merged-delivery-status--2026-10-22)
+for exact merge, final-head review/CI and local verification evidence. B0, schema,
+transaction ownership and resource ceilings remain unchanged. No durable metadata
+claim/reservation, Tobs/Tconfirm, recovery/reconciliation mutations, production
+assurance, complete global incident coverage, public reusable metadata, RPC
+acquisition, worker, public API/UI or staging/production metadata execution is delivered.
+
+Next: **MP-007 B2C-B — Persistence Protocol Readiness and Design Closure**, planning
+only, under B0 and the existing ceilings. **B2C-B implementation remains NO-GO
+pending separate design approval.** B2D, B3, public metadata, staging execution and
+unattended indexing remain separately gated. No accepted ADR,
 canonical-ingestion behavior, staging migration or later ingestion stage changes.
 
 ## Chain source boundary

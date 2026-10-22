@@ -5,13 +5,19 @@ Updated: 2026-10-22
 Primary network: Robinhood Chain
 Current delivery stage: MP-002A, MP-003A, MP-004 and MP-006 complete; Pigeon OS shell and persisted Discovery -> X-Ray validated on hosted staging; live indexing remains deferred
 
-MP-007 foundations B1, B2A, B2B-A, B2B-B and B2B-C are merged and verified.
+MP-007 foundations B1, B2A, B2B-A, B2B-B, B2B-C and B2C-A are merged and verified.
 B2B-C ([PR #29](https://github.com/piotrsitarz/Market-Pigeon/pull/29)) adds internal
 state-row locking, fencing and invalidation CAS through the existing bounded
 connection owner. Reservation remains pure; these primitives do not deliver
 durable claims, Tobs/Tconfirm, recovery, reusable metadata, a live metadata worker
-or public metadata fields. The next action is B2C planning and readiness
-verification only; implementation requires a separate explicit GO.
+or public metadata fields. B2C-A is **COMPLETE — MERGED / VERIFIED** in
+[PR #31](https://github.com/piotrsitarz/Market-Pigeon/pull/31): internal, read-only
+bounded persisted projection, preparation-only eligibility, exhaustive supported
+persisted exclusions and pure history resolution with provenance preservation
+and fail-closed behavior. See the [merged-delivery evidence](docs/architecture/MP-007B2C-A-PERSISTED-PROJECTIONS.md#merged-delivery-status--2026-10-22).
+The next action is **MP-007 B2C-B — Persistence Protocol Readiness and Design Closure**,
+planning only. **B2C-B implementation remains NO-GO pending separate design approval.**
+B2D, B3, public metadata, staging metadata execution and unattended indexing remain gated.
 Hosted Neon staging was not migrated for B2A metadata. See
 [current engineering status](tasks/MP-007.md#current-delivery-status--2026-10-22).
 

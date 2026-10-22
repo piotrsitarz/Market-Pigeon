@@ -152,7 +152,7 @@ for origin and deployer history; it was not required for the completed Discovery
 ### Later P1 slices
 
 MP-007 is underway: A/A.1 research, B1 (PR #22), B2A (PR #24), B2B-A (PR #25),
-B2B-B (PR #27) and B2B-C (PR #29) are complete within their reviewed scopes. B2A added the
+B2B-B (PR #27), B2B-C (PR #29) and B2C-A (PR #31) are complete within their reviewed scopes. B2A added the
 schema/pure-contract foundation; B2B-A added driver verification and hosted Linux
 PostgreSQL CI. B2B-B added the internal connection owner, guarded dispatch and
 resource enforcement. B2B-C added pure transition contracts and internal
@@ -160,9 +160,14 @@ deterministic state-row locking/fencing with invalidation CAS; Codex Review and
 final hosted CI passed within the scopes recorded in its
 [merged-delivery record](docs/architecture/MP-007B2B-C-STATE-FENCING.md#merged-delivery-status--2026-10-22). See
 [current MP-007 delivery status](tasks/MP-007.md#current-delivery-status--2026-10-22).
-The next action is **B2C planning and readiness verification only**, including
-complete persistence/confirmation/recovery obligations and actual full-protocol
-SQL/time feasibility. No B2C implementation is authorized by this synchronization.
+B2C-A is **COMPLETE — MERGED / VERIFIED**: bounded persisted projection SELECT,
+preparation-only eligibility, exhaustive supported persisted exclusions and pure
+history resolution, retaining provenance and fail-closed behavior. It remains
+internal and read-only; see its [merged-delivery evidence](docs/architecture/MP-007B2C-A-PERSISTED-PROJECTIONS.md#merged-delivery-status--2026-10-22).
+The next action is **MP-007 B2C-B — Persistence Protocol Readiness and Design Closure**,
+planning only, including complete persistence/confirmation/recovery obligations
+and exact finite SQL/time budgets. **B2C-B implementation remains NO-GO pending
+separate design approval.** No implementation is authorized by this synchronization.
 The recommended sequence remains:
 
 ```text
@@ -179,7 +184,7 @@ The completed slices deliver an internal connection owner, stopped-owner
 admission, transaction-budget enforcement and state-row locking/fencing primitives
 with internal invalidation CAS. Reservation remains pure. Durable claim,
 Tobs/Tconfirm, recovery, reusable metadata, live metadata workers and public metadata
-fields remain unimplemented. B2C, B2D, B3 and C remain separately gated; hosted Neon
+fields remain unimplemented. B2C-B, B2D, B3 and C remain separately gated; hosted Neon
 staging was not migrated for B2A metadata. No automatic
 URL fetching is authorized. Market Context and later capabilities remain future
 work. Pons V1 remains valuable later historical/creator context.
