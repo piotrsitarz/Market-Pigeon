@@ -1,5 +1,10 @@
 {
   "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@market-pigeon/db/metadata-operator": ["./src/metadataOperator.ts"]
+    }
+  },
   "include": ["test/**/*.ts", "vitest*.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

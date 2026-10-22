@@ -1,6 +1,6 @@
 # Next actions
 
-Updated: 2026-10-21
+Updated: 2026-10-22
 
 ## Public Preview homepage
 
@@ -22,12 +22,23 @@ pending; no OG artwork, PWA or animated Observer is introduced.
 ## Now
 
 Authoritative engineering status is in
-[MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-21).
+[MP-007 current delivery status](MP-007.md#current-delivery-status--2026-10-22).
 B1, B2A, B2B-A and **B2B-B (PR #27) are merged**. B2B-B provides the
 unused internal owner and bounded resource boundary, not callable persistence.
 See the
 [connection-owner implementation record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md).
 Later stages and staging remain separately gated.
+
+**B2B-C is now explicitly authorized and locally implemented**, with all 88
+PostgreSQL tests, 1,157 offline tests, strict types, lint and builds passing.
+The interrupted fixture-cleanup report is resolved, and final cleanup completed.
+Local recommendation is GO for opening a PR for Codex Review; no PR is opened
+automatically. It adds internal state-row locking/fencing and
+invalidation CAS through the existing owner; reserve remains a pure contract.
+See the [state-fencing record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
+for exact scope, measured costs and remaining checks. No commit, push or PR has
+been performed. B2C/B2D, durable claims, Tobs/Tconfirm, recovery and public reads
+remain excluded.
 
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
@@ -66,7 +77,7 @@ There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
 or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
-There is no live metadata worker or public metadata field delivery. **B2B-B is merged and verified; B2B-C, B2C, B2D, B3, staging and MP-007C remain
+There is no live metadata worker or public metadata field delivery. **B2B-B is merged and verified; B2B-C is locally verified and awaiting review; B2C, B2D, B3, staging and MP-007C remain
 separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
 is selected.
 
@@ -75,12 +86,14 @@ is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Review B2B-C requirements, remaining acceptance gates and dependencies against
+2. Review the locally verified B2B-C implementation against
    [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md),
    the merged [B2B-B connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
-   and [current status](MP-007.md#current-delivery-status--2026-10-21).
-   **Do not implement B2B-C or authorize staging/mutations** until a separately
-   reviewed GO decision and explicit authorization. B2B-B merged in PR #27;
+   and [current status](MP-007.md#current-delivery-status--2026-10-22).
+   The user explicitly authorized B2B-C internal infrastructure only. Inspect the
+   [local implementation record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
+   before proposing a PR; do not commit, push or open one automatically.
+   B2C/B2D/B3/C and staging require separate authorization. B2B-B merged in PR #27;
    historic B1/B2A/B2B-A evidence remains preserved.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
