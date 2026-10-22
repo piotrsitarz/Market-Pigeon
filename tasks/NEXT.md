@@ -38,9 +38,13 @@ fixture cleanup. It adds internal state-row locking/fencing and
 invalidation CAS through the existing owner; reserve remains a pure contract.
 See the [state-fencing record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
 for exact scope, review/CI evidence, measured costs and remaining limitations.
-**Next action: B2C planning and readiness verification, not implementation.**
-B2C/B2D, durable claims, Tobs/Tconfirm, recovery and public reads remain excluded
-until their separate implementation authorization and acceptance gates.
+**Next action: review the explicitly authorized local B2C-A implementation** on
+`feat/mp-007b2c-a-persisted-projections`. It adds one bounded persisted SELECT,
+preparation-only eligibility and pure historical resolution through the existing
+owner. All execution/publication/production-trust authority stays false. See the
+[B2C-A design and verification record](../docs/architecture/MP-007B2C-A-PERSISTED-PROJECTIONS.md).
+B2C-B/B2D, durable claims, Tobs/Tconfirm, recovery and public reads remain excluded
+until separate authorization and acceptance. No automatic commit, push or PR.
 
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
@@ -79,7 +83,7 @@ There is no production-approved complete metadata assurance or authoritative
 incident-coverage issuer. Two models provide state holds, not a global incident
 registry; missing/incomplete coverage fails closed. No callable metadata persistence
 or RPC acquisition is added; hosted Neon staging was not migrated for B2A metadata.
-There is no live metadata worker or public metadata field delivery. **B2B-B and B2B-C are merged and verified; B2C, B2D, B3, staging and MP-007C remain
+There is no live metadata worker or public metadata field delivery. **B2B-B and B2B-C are merged and verified; B2C-A is implemented locally for review; B2C-B, B2D, B3, staging and MP-007C remain
 separately gated**; MP-003B/C remain deferred. No new ADR or later ingestion stage
 is selected.
 
@@ -88,18 +92,19 @@ is selected.
    observed at historical and later confirmed blocks. MP-007A.1 closes runtime-family
    and write-once metadata research for the reviewed family; historical artifacts
    retain their original inconclusive classifications unchanged.
-2. Plan B2C and verify readiness against
+2. Review the bounded B2C-A delivery and its recorded approved Design Closure,
+   preserving B0 and the
    [B2 readiness assessment](../docs/architecture/MP-007B2-IMPLEMENTATION-READINESS.md),
    the merged [B2B-B connection-owner record](../docs/architecture/MP-007B2B-B-CONNECTION-OWNERSHIP.md),
    and [current status](MP-007.md#current-delivery-status--2026-10-22).
    Use the [merged B2B-C record](../docs/architecture/MP-007B2B-C-STATE-FENCING.md)
    as an accepted foundation, not proof of full persistence/recovery feasibility.
-   Identify remaining authoritative eligibility/assurance/incident-coverage
+   B2C-A proves only historical preparation/content and isolated resource bounds.
+   B2C-B still requires authoritative eligibility/assurance/incident-coverage
    predicates, companion snapshot atomicity, confirmation/reconciliation/read
-   exclusions and adversarial test obligations. Measure the complete planned
-   SQL/time envelope within existing limits, then produce a scoped GO/NO-GO
-   assessment. **Do not implement B2C automatically.**
-   B2C/B2D/B3/C and staging require separate explicit authorization. B2B-B merged in PR #27;
+   exclusions and adversarial acceptance together. Verify the complete planned
+   SQL/time envelope within existing limits. **Do not implement B2C-B automatically.**
+   B2C-B/B2D/B3/C and staging require separate explicit authorization. B2B-B merged in PR #27;
    historic B1/B2A/B2B-A evidence remains preserved.
    B1 proves runtime equality under independently supplied
    relationships; it adds no RPC, persistence or worker and establishes no current
