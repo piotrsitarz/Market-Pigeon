@@ -61,6 +61,10 @@ called out in section 13; unresolved authority cannot become an implicit default
 | B2B-C      | Complete deterministic state locks, pristine lazy creation, fences and invalidation CAS; pure reservation preserves prior basis            | Durable reservation, observation, confirmation or recovery                                         |
 | B2C-A      | One consistent bounded SELECT; exhaustive supported source exclusions; preparation and pure history with original provenance               | Any current mutation fence, complete incident coverage or reusable-value authority                 |
 
+PR #33 review corrections are proposed below for restart admission, authoritative
+read snapshots and durable cooldown. They change no accepted ADR or implementation.
+The original delivery head was `2551a18714b449211552736e19eacf4332a8288d`.
+
 `requireAssurancePurpose` accepts synthetic fixtures only. B2C-A's production path
 fails closed even without a state row. That gate stays closed. A structurally
 valid `reviewed-acquisition` descriptor, B1 fingerprint, UUID or coverage JSON is
@@ -77,24 +81,24 @@ the former does not prove that previously dispatched SQL on the latter finished.
 The mapping covers B0's persistence obligations and preserves the acquisition and
 presentation obligations that this stage must not implement.
 
-| ID / B0 obligation                                                                             | Proposed enforcement                                                                                                                           | Acceptance reference |
-| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| I01 / sections 1–2: canonical identity, exactly one interpretation before work filters         | Fresh bounded asset/launch census, including broken and case-equivalent alternatives; adapter-verified source/outcome/evidence/ABI/quote joins | A01–A03              |
-| I02 / section 3: exact runtime and complete immutable assurance                                | Existing B1/B2A validators; exact payload plus hash equality; production gate false                                                            | A03, A10             |
-| I03 / sections 4–5: historical, bracketed observation, all dispositions and inert declarations | Validate supplied acquisition envelopes and every original contributor; no RPC/decoder, current-canonicality or URL-fetch capability           | A10–A12, A24         |
-| I04 / section 6: state and slot identity; immutable snapshots                                  | Natural-key winner validation, unique slot, exact insert comparison, no snapshot UPDATE/DELETE                                                 | A04, A11             |
-| I05 / section 6: durable passes before RPC; maximum three                                      | Claim atomically consumes ordinal/count; no refund, pass four or operation-key rotation                                                        | A05, E02             |
-| I06 / section 6: separate phase, resolution and acquisition eligibility                        | Claimed/pending hide reuse; pass-three partial values remain eligible after valid confirmation/restoration                                     | A12, A20, E02        |
-| I07 / section 6: deterministic complete locks, owner/generation/revision/lease                 | Ordered locks before snapshot/state DML; post-lock DB clock and final CAS; failures abort the batch                                            | A06–A09              |
-| I08 / section 6: Tobs is pending only, separate Tconfirm                                       | Snapshot/pending atomicity; no confirmation advancement in Tobs; known committed observation required for confirmation                         | A11–A13              |
-| I09 / section 6: actual contributor chronology and watermark holes                             | Complete success/failure history; original producing generations; confirmation no earlier than any producer; no filling closed holes           | A12, A14, A20        |
-| I10 / section 6: uncertain outcomes and successor adoption                                     | Stop current invocation; one later synchronized reconciliation; absent unknown claim defers                                                    | A14–A17, E03, E07    |
-| I11 / section 6 and section 13: atomic empty-slot restoration                                  | Preserve a/c/count/content; successor confirmation only after full revalidation in the same transaction                                        | E01–E08              |
-| I12 / section 6: monotonic exclusions and complete finite companions                           | Exhaustive finite census, atomic ordered holds, fresh source vetoes; unknown/global/future coverage unsupported                                | A18–A19, E05–E06     |
-| I13 / section 6: one fresh primary read; all committed vetoes                                  | Section 9 predicate plus bounded exact content validation from that single statement                                                           | A20–A21              |
-| I14 / sections 7–8: finite resources, cooldown, no replay                                      | Section 10 immutable profiles; at least 60-second transient cooldown; no retry slot or unattended invocation                                   | A22–A24              |
-| I15 / sections 4, 8–9: no canonical ingestion mutation or automatic repair                     | DML allowlist contains metadata states/snapshots only; no public caller, live worker or acquisition transport                                  | A24–A26              |
-| I16 / section 9: PostgreSQL, restart and target proof                                          | Separate offline, real PostgreSQL, process-restart and server-crash gates; no Neon inference                                                   | A25–A27              |
+| ID / B0 obligation                                                                             | Proposed enforcement                                                                                                                                           | Acceptance reference   |
+| ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| I01 / sections 1–2: canonical identity, exactly one interpretation before work filters         | Fresh bounded asset/launch census, including broken and case-equivalent alternatives; adapter-verified source/outcome/evidence/ABI/quote joins                 | A01–A03                |
+| I02 / section 3: exact runtime and complete immutable assurance                                | Existing B1/B2A validators; exact payload plus hash equality; production gate false                                                                            | A03, A10               |
+| I03 / sections 4–5: historical, bracketed observation, all dispositions and inert declarations | Validate supplied acquisition envelopes and every original contributor; no RPC/decoder, current-canonicality or URL-fetch capability                           | A10–A12, A24           |
+| I04 / section 6: state and slot identity; immutable snapshots                                  | Natural-key winner validation, unique slot, exact insert comparison, no snapshot UPDATE/DELETE                                                                 | A04, A11               |
+| I05 / section 6: durable passes before RPC; maximum three                                      | Claim atomically consumes ordinal/count; no refund, pass four or operation-key rotation                                                                        | A05, E02               |
+| I06 / section 6: separate phase, resolution and acquisition eligibility                        | Claimed/pending hide reuse; pass-three partial values remain eligible after valid confirmation/restoration                                                     | A12, A20, E02          |
+| I07 / section 6: deterministic complete locks, owner/generation/revision/lease                 | Ordered locks before snapshot/state DML; post-lock DB clock and final CAS; failures abort the batch                                                            | A06–A09                |
+| I08 / section 6: Tobs is pending only, separate Tconfirm                                       | Snapshot/pending atomicity; no confirmation advancement in Tobs; known committed observation required for confirmation                                         | A11–A13                |
+| I09 / section 6: actual contributor chronology and watermark holes                             | Complete success/failure history; original producing generations; confirmation no earlier than any producer; no filling closed holes                           | A12, A14, A20          |
+| I10 / section 6: uncertain outcomes and successor adoption                                     | Stop the owner; blanket startup gate and positive producer/backend clearance before a fresh interpretation; no memory-only restart admission or replay         | A14–A17, A28, E03, E07 |
+| I11 / section 6 and section 13: atomic empty-slot restoration                                  | Preserve a/c/count/content; successor confirmation only after full revalidation in the same transaction                                                        | E01–E08                |
+| I12 / section 6: monotonic exclusions and complete finite companions                           | Exhaustive finite census, atomic ordered holds, fresh source vetoes; unknown/global/future coverage unsupported                                                | A18–A19, E05–E06       |
+| I13 / section 6: one fresh primary read; all committed vetoes                                  | Separate read-only U with projection-time B_read, one consistent domain SELECT, all vetoes and content validation; B2C-A remains preparation-only              | A20–A21, A29           |
+| I14 / sections 7–8: finite resources, cooldown, no replay                                      | Explicit G/U accounting; F final CAS writes monotonic DB-clock cooldown of at least 60 seconds; preserve it across recovery; no retry or unattended invocation | A22–A24, A30           |
+| I15 / sections 4, 8–9: no canonical ingestion mutation or automatic repair                     | DML allowlist contains metadata states/snapshots only; no public caller, live worker or acquisition transport                                                  | A24–A26                |
+| I16 / section 9: PostgreSQL, restart and target proof                                          | Separate offline, real PostgreSQL, process-restart and server-crash gates; no Neon inference                                                                   | A25–A27                |
 
 The historical-observation contract remains literal: receipt/lease checks admit
 statements, not timely WAL durability. A valid locked write may COMMIT after its
@@ -122,7 +126,9 @@ operator window remains required for sources outside that locking protocol.
 
 ### Transaction C
 
-1. Admit one finite batch of 1–3 distinct normalized `(4663, tokenAddress)` assets.
+1. Require the blanket startup gate and clearance below before productive admission;
+   caller-provided `priorMutation` cannot clear it. Admit one finite batch of
+   1–3 distinct normalized `(4663, tokenAddress)` assets.
    Validate explicit target, fixed owner, supported operation and complete immutable
    profile before connections. Production-purpose work remains rejected.
 2. Run bounded discovery of launch identities and **all** relevant state identities
@@ -162,28 +168,91 @@ operator window remains required for sources outside that locking protocol.
    or production caller is added in B2C-B. Later acquisition may consume only this
    receipt while the owner remains active.
 
-### Unknown claim with no visible row
+### Restart admission and unknown claim with no visible row
 
-Recommended initial strategy: **bounded deferral, with no missing-row recovery DML**.
-A later recovery invocation makes one bounded authoritative inspection. If a row
-exists, synchronize on its state lock and follow section 7. If it is absent while
-the prior claim outcome is unresolved, return `PRIOR_MUTATION_UNSYNCHRONIZED`,
-perform no lazy insertion/reservation/RPC and stop. An empty SELECT, elapsed lease,
-successful new global advisory acquisition, local socket disposal or missing
-snapshot is not proof of rollback. The old transaction may still insert/commit.
+Root cause of [P1 restart admission](https://github.com/piotrsitarz/Market-Pigeon/pull/33#discussion_r4352694169):
+a process can die after C is delegated while its insertion/COMMIT is still in flight.
+Its successor may see no row and has lost the caller's `priorMutation` memory.
+Neither a default `none` nor a request to default interrupted work to `unresolved`
+identifies which process was interrupted. An absent row alone never proves rollback.
 
-There is no background polling or automatic later invocation. This is safe but
-does not provide automatic liveness for an absent unknown claim. The baseline has
-no durable absent-key fence/completion receipt to resolve that case. The controller
-must not erase its uncertainty context by changing `priorMutation` to `none`.
-After process restart, an interrupted invocation without complete durable identity
-must default to unresolved/manual review, rather than infer "no prior mutation".
+| Alternative                                                                 | Safety requirement and cost                                                                                                                                                                                                                                                     | Proposed disposition                                                                                                        |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Mandatory externally durable invocation/recovery context                    | Record intent durably before any claim dispatch; every process must verify complete target/run/asset context and an exclusive writer fence. Missing/corrupt context fails closed. Requires a reviewed durable store, atomic updates, storage-loss behavior and cleanup protocol | Viable if automatic recovery/liveness is required; additional persistence/architecture decision, not approved here          |
+| Blanket fail-closed startup gate with explicit clearance authority          | Treat every new controller as potentially interrupted; prove old producers cannot dispatch and all old database effects have finished before classifying current rows                                                                                                           | **Selected minimal proposal** for the single-worker manual operator boundary; trades availability for no invocation journal |
+| Caller flag, new UUID, lease expiry, advisory reacquisition or empty SELECT | Cannot exclude a still-running old transaction whose claim is not yet visible                                                                                                                                                                                                   | Rejected; cannot satisfy B0                                                                                                 |
 
-Section 13 records alternatives and the missing-row liveness decision as a blocker
-to claiming complete automatic recovery. Existing-row recovery remains designable
-without a new registry or schema. A crash-resumable invocation journal is not
-silently added to diagnostics; the current diagnostics contract is only bounded
-version/code/run context and is not an operation ledger.
+**No process attempts to distinguish fresh work from interrupted work from memory.**
+Every new finite controller, including the first invocation in a new process and
+an intentionally fresh invocation, begins closed. No claim INSERT, metadata DML,
+RPC or reusable-value result is permitted until the following clearance succeeds:
+
+1. The explicitly authorized operator/supervisor establishes and retains B0's
+   exclusive execution window for the selected target: prior metadata processes
+   and descendants cannot run, reconnect or resume callbacks; no other metadata,
+   ingestion, repair or direct-edit producer can start. The supervisor verifies
+   ownership/process containment, rather than accepting a CLI flag or stale
+   clearance token. Unknown hosts/producers, lost containment or inability to stop
+   old dispatch keeps the gate closed. This is single-worker manual operation,
+   not a distributed lease service or permission to terminate anything now.
+2. Only the dedicated direct owner connection may be opened. Acquire the existing
+   fixed advisory lock and verify target/primary/durability. Before creating or
+   checking out the transaction pool, dispatch one fixed autocommit **G SELECT**
+   on that connection. It must freshly and exhaustively establish that there is
+   no other client/parallel backend in the target database and no prepared
+   transaction for that database. Include idle and idle-in-transaction sessions;
+   never filter on application name, current query, lease, PID supplied by a caller
+   or only the expected old run. Any other backend is conservatively a veto,
+   including an otherwise harmless reader. Exclude only this verified connection.
+   Autocommit gives this catalog inspection a new transaction/statistics boundary.
+3. G returns bounded booleans and target/backend identity only, not SQL text or
+   provider data. Its privilege/visibility and dynamic activity predicates require
+   isolated verification. Incomplete visibility, prepared work, another backend,
+   timeout or uncertain result fails closed, with no same-invocation polling.
+   PostgreSQL activity and prepared-transaction views supply the server evidence;
+   neither alone stops a producer from opening a new session.
+   [Activity visibility](https://www.postgresql.org/docs/16/monitoring-stats.html),
+   [prepared transactions](https://www.postgresql.org/docs/16/view-pg-prepared-xacts.html).
+4. Clearance authority is the **conjunction** of the retained supervisor exclusion,
+   verified G result and held owner lock, bound privately to this target, process,
+   run and one finite immutable profile. A human assertion, signed text, JSON
+   shape or database absence alone is insufficient. Losing any component stops
+   dispatch. Clearance cannot survive a crash, be transferred, be cached for a
+   later invocation or clear an already stopped owner. The entry point must enforce
+   it for ACQUIRE, RECOVER, HOLD and the new read-only REUSE profile alike.
+5. Only after clearance inspect authoritative persisted state in the selected
+   transaction. Existing claims/pending observations follow locked reconciliation;
+   higher generations/holds remain authoritative. Because no old backend/prepared
+   transaction or dispatch-capable producer remains, absent/unchanged state can
+   then establish **no remaining old metadata effect**. It does not establish the
+   old client's lost COMMIT acknowledgment or manufacture a callback receipt.
+   A recovery invocation reports that interpretation and never acquires. A later
+   separately authorized acquisition requires its own gate and normal admission.
+
+Before that complete synchronization, an absent or unchanged row returns
+`PRIOR_MUTATION_UNSYNCHRONIZED`/startup-unavailable, with no speculative insertion,
+reservation, replay or RPC. A visible old backend holding a delayed insertion
+prevents clearance even when the state row is invisible. Local socket closure,
+process death, old-lease expiry and global advisory reacquisition are not substitutes
+for G. If a prior transaction committed before its backend disappeared, the later
+primary inspection sees its persisted effect; it is not retried.
+
+Persisted protocol evidence remains the existing state/snapshot rows and database
+prepared-transaction catalog; the fresh activity observation proves current session
+quiescence only under the retained external exclusion. There is deliberately no
+new persisted `clean` bit whose absence could be confused with a fresh deployment.
+The blanket rule therefore survives complete memory loss without an invocation
+journal. It is unavailable where exhaustive producer/session exclusion cannot be
+proved. A shared hosted target is not assumed to satisfy it.
+
+D1 must approve the exact supervisor/clearance interface, permission checks and
+single-target quiescence predicate before implementation. This is an explicit
+additional admission requirement within B0's manual/quiescent boundary, not proof
+that the baseline owner already enforces it. No schema migration or accepted-ADR
+amendment is required by this selected proposal. Relaxing it for multiple hosts,
+concurrent readers/writers or automated restart would require a separate architecture
+decision; a durable external journal is a pending alternative, not silently added
+to the existing diagnostics contract.
 
 ## 5. Tobs — Atomic observation persistence
 
@@ -269,7 +338,8 @@ establish the actual state independently.
    actual pending ordinal; store the exact canonical candidate resolution inputs
    and semantic status; set `confirmingGeneration = current generation`, idle;
    clear owner/lease/active/pending pointers; increment revision. Preserve all
-   observation rows and consumed counts. Applicable live lease is repeated at SQL
+   observation rows and consumed counts. Establish/preserve the durable cooldown
+   by the rule below in this same CAS. Applicable live lease is repeated at SQL
    execution. All required participants succeed or the entire transaction aborts.
 
 Confirmation needs no fresh chain request or renewed five-second acquisition
@@ -290,6 +360,44 @@ must preserve the retained prior decision until a genuine confirmation/restorati
 replaces it. Do not claim a full historical confirmation audit log exists; adding
 one would require a demonstrated separate requirement and design review.
 
+### Durable transient cooldown
+
+Root cause of [P2 cooldown](https://github.com/piotrsitarz/Market-Pigeon/pull/33#discussion_r4352694186):
+the existing pure reserve contract checks `cooldownUntil` but no persistence
+transition creates it. **Tconfirm's final fenced UPDATE is the deadline writer.**
+When the actual pending snapshot being newly confirmed contains any explicitly
+classified retryable getter/field failure, capture `t = clock_timestamp()` inside
+that UPDATE and assign `cooldownUntil = max(existing deadline, t + at least 60s)`.
+For the `timestamptz(3)` column, use an upward millisecond origin, for example
+`date_trunc('milliseconds', t) + interval '1 millisecond'`, then add 60 seconds;
+rounding down must not make the interval shorter. Capture t once in the existing
+statement, not an earlier setup SELECT or the controller clock. Null becomes the
+new deadline; a later existing deadline wins. The bounded field classifier uses
+the actual immutable pending observation, not an invented failure for a missing slot.
+
+No extra SQL is needed: the clock CTE/expression and monotonic assignment belong
+to the same final CAS that publishes idle confirmation. Repeat the expected old
+deadline with null-safe equality alongside all existing fences. For a confirmation
+without a newly confirmed transient failure, preserve the exact existing deadline;
+do not clear it just because the field basis is now complete or settled.
+
+| Transition                                     | Cooldown obligation                                                                                                                                                                                         |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C claim/reserve                                | Preserve deadline exactly; both post-lock admission and final SQL require null or `cooldownUntil <= clock_timestamp()`                                                                                      |
+| Tobs                                           | Preserve exact deadline; pending cannot acquire again, so no unconfirmed failure needs a reusable-state cooldown write                                                                                      |
+| Pending adoption                               | Preserve exact old deadline; original producing time/generation is unchanged. The later genuine Tconfirm of that pending transient observation establishes at least 60 seconds from its own DB-clock UPDATE |
+| Tconfirm                                       | Assign the monotonic maximum above atomically with confirmation; reject shortening even across later generations                                                                                            |
+| Empty-slot restoration / no-prior-set recovery | Preserve exact deadline, including expired deadlines. No observation exists at the empty slot, so neither fabricate a failure nor reset/rebase cooldown                                                     |
+| Holds, supersession and other recovery         | Preserve deadline; no generic transition clears/shortens it. Returning an already committed confirmation after lost acknowledgment does not repeat or extend its UPDATE                                     |
+
+The minimum interval is from the actual fenced DB-clock confirmation write,
+not a promise of 60 seconds after a possibly delayed COMMIT/acknowledgment.
+Before that COMMIT, claimed/pending excludes acquisition; after it, the persisted
+deadline is authoritative. Confirmed partial fields remain eligible for historical
+reuse during cooldown. A deadline never schedules a run or permits pass four.
+This fills in B0 section 7's existing policy without changing schema or policy
+identity; all assignments remain proposed until implementation is separately approved.
+
 ## 7. Recovery and reconciliation
 
 Use a separately selected **recovery-only** invocation. It performs one bounded
@@ -306,7 +414,7 @@ terminal capacity remains; terminal reservation is not a recovery back door.
 | Claimed with a safely absent reserved slot and expired ownership                                           | Atomic empty-slot reconciliation below; no separate adoption/claim or Tobs                                                                                                                                     |
 | Exact idle current confirmation after unknown Tconfirm/restoration                                         | Return existing historical result after full predicate; no new mutation/ordinal                                                                                                                                |
 | Unknown claim, existing row now visible                                                                    | Lock and inspect actual state/producer/fences; committed claim selects pending/empty recovery, still-live ownership defers, higher generation is honored                                                       |
-| Unknown claim, row absent                                                                                  | Section 4 bounded deferral; no inference of rollback                                                                                                                                                           |
+| Unknown claim, row absent                                                                                  | Defer until section 4's full startup clearance and fresh primary interpretation prove no remaining old effect; no inference from absence alone, no acquisition in RECOVER                                      |
 | Missing/contradictory pointer, unexpected snapshot beyond watermark, unresolved lock/serialization outcome | Fail closed; no guessed resolution or same-run retry                                                                                                                                                           |
 | Blocked/superseded state                                                                                   | Preserve holds/history; generic recovery cannot reactivate                                                                                                                                                     |
 
@@ -314,11 +422,12 @@ An existing pristine/previously idle row also does not prove that an unknown cla
 failed: the old transaction might not yet have acquired that row's lock. Merely
 locking and releasing an unchanged row does not fence a delayed claim. If the
 expected claim effect or a genuine successor fence cannot be established, retain
-unresolved context and defer further acquisition just as for absent state. An
+unresolved context and defer further acquisition just as for absent state, unless
+section 4's full producer/backend clearance establishes no remaining old effect. An
 independent fresh reader may still assess an actually committed historical idle
 confirmation; that read does not resolve the interrupted controller's claim or
-authorize a new one. D1's optional absent-key/claim synchronization design must
-cover this unchanged-existing-row case as well.
+authorize a new one. The blanket startup gate covers this unchanged-existing-row
+case without relying on the interrupted process's caller flag or memory.
 
 ### Existing-row empty-slot transition
 
@@ -381,6 +490,10 @@ snapshot IDs/content hashes/B/hash/producer identities, and zero RPC in every ca
 | E07 / restoration acknowledgment lost                     | Before COMMIT readers exclude claimed; after COMMIT independently establish exact idle result. No second increment/new ordinal/RPC. Subsequent hold/new generation defeats the stale recovery expectation |
 | E08 / no previous confirmed observation                   | Consume/fence only the proven empty reserved slot; no snapshot, invented ordinal, watermark or confirmation. Future acquisition, if count<3, requires a different normal invocation                       |
 
+Every E-case preserves `cooldownUntil` through empty-slot restoration; it must not
+be cleared or shortened in the successor generation. Pending transient adoption
+uses the later Tconfirm deadline rule instead of fabricating an empty-slot failure.
+
 ## 8. Incident and assurance coverage matrix
 
 Categories: **P** = supported by existing persisted predicates; **I** = requires
@@ -437,8 +550,9 @@ of facts, raw evidence, checkpoints, quarantine or canonical anchors.
 
 ## 9. Minimum safe persisted read predicate
 
-Propose an internal-only resolver fed by **one fresh primary SQL statement** that
-returns a bounded consistent state/history/source/incident projection. Run exact
+Propose an internal-only resolver fed by **one fresh primary SQL statement** through
+the read-specific U mechanism below. It returns a bounded consistent
+state/history/source/incident projection. Run exact
 content validation/resolution on that one statement's returned data. Do not combine
 separate SELECT versions, cache a usable flag, use a replica or expose a read API.
 SQL supplies cardinality and all committed veto inputs; TypeScript validates
@@ -478,13 +592,80 @@ it cannot supply that controller's missing callback receipt. Persisted reads
 cannot detect unknown reorgs or unrecorded incidents and must retain historical,
 single-provider canonical-at-observation semantics.
 
+### Authoritative read boundary and separate U mechanism
+
+Root cause of [P1 read freshness](https://github.com/piotrsitarz/Market-Pigeon/pull/33#discussion_r4352694175):
+`metadataOperator.transaction()` currently begins SERIALIZABLE and performs its
+timeout/identity SELECT before invoking the projection body. That setup SELECT can
+establish the transaction snapshot. A hold committed between setup and projection
+can therefore remain invisible without a serialization error in a read-only run.
+B2C-A is safe because it explicitly returns historical preparation with no reuse
+authority. Neither its wrapper nor its Q dispatch structure may be promoted to
+authoritative reuse. No existing B2C-A/owner code is modified by this document.
+
+Define **B_read** as PostgreSQL's acquisition of the MVCC snapshot for the one
+metadata projection statement, after owner setup, on the verified primary.
+All relevant vetoes committed before B_read must be included by that statement's
+complete predicates. B_read is not controller invocation, network dispatch,
+transaction BEGIN, setup SELECT, result validation or COMMIT acknowledgment.
+A hold committing after B_read may be excluded from that result, consistent with
+B0's historical read ordering; the next fresh read must observe it.
+
+Select a separate, fixed, internal **U read-only transaction kind**, subject to
+the same owner/driver admission, startup gate, request windows and cleanup rules:
+
+1. Acquire/clear the owner and perform its normal advisory-health check. BEGIN a
+   dedicated transaction with the adapter's fixed
+   `SET TRANSACTION ISOLATION LEVEL READ COMMITTED`, then the separate literal
+   `SET TRANSACTION READ ONLY` before any SELECT. Count both statements; do not
+   assume Prisma combines them. The trusted driver must admit exactly this fixed
+   read-mode sequence, not arbitrary isolation overrides. This requires a reviewed
+   separate owner entry point.
+2. Execute one bounded timeout/identity SELECT: verify target, role, distinct
+   backend, primary, synchronous durability, READ COMMITTED and read-only mode.
+   It retrieves no metadata. Its snapshot is not reused by the next statement.
+3. Execute exactly **one** parameterized metadata projection statement containing
+   every asset/launch/state/history/incident veto input and bounded controls. Under
+   READ COMMITTED this statement takes a new snapshot at B_read, after setup.
+   Include effective target/primary/mode assertions in its controls and validate
+   them with the returned data. Return all domain data from that one statement;
+   no volatile helper may perform hidden SQL or DML. Validate exact content and
+   resolve that result without any further domain queries.
+4. COMMIT the read-only transaction and dispose its connection. Return a reusable
+   historical result only after known COMMIT plus a valid callback result. Unknown
+   outcome or missing callback supplies no controller receipt; stop without replay.
+   A later U invocation is a new read at a new B_read, not a retry of mutations.
+
+This is not merely relaxing isolation: all domain predicates share a single
+statement snapshot, read-only mode prohibits writes, setup observations cannot
+authorize domain data, and the driver admits no second metadata SELECT or DML.
+Every mutation C/O/F/R/H remains SERIALIZABLE. The existing B2C-A path remains
+unchanged and preparation-only. PostgreSQL documents a statement snapshot at
+READ COMMITTED and a retained transaction snapshot at SERIALIZABLE.
+[PostgreSQL 16 isolation](https://www.postgresql.org/docs/16/transaction-iso.html).
+
+The defined ordering is testable: pause U after its real setup SELECT returns,
+commit a matching hold from an independent test session, then release the projection
+barrier. U must exclude the value without depending on a serialization abort.
+Also commit after the projection snapshot is established and verify consistent
+historical visibility, then fresh exclusion in the next U. PostgreSQL does not
+promise a timestamp identifying the precise snapshot-acquisition instant; the
+test uses execution barriers, not comparison of controller timestamps.
+
+D7 must approve this fixed read mode, driver sequencing, single-statement proof
+and actual adapter dispatch trace. It requires no schema or accepted-ADR amendment:
+B0 requires SERIALIZABLE **mutations** and a consistent fresh statement for reads.
+No existing production gate or incident-coverage limitation is relaxed.
+
 ## 10. SQL and time budgets — mandatory approval gate
 
 ### Counting basis and immutable proposed transaction templates
 
 These are exact **proposed reservations**, not measured implementation costs.
-The 86/58/105 SQL dispatch figures are arithmetic estimates for the proposed
-templates, not measurements or proof of complete protocol feasibility.
+The revised 87/59/106 SQL dispatch figures and ten-dispatch REUSE path are
+arithmetic estimates, not measurements or proof of complete protocol feasibility.
+The original 86/58/105 estimates predate the newly required G startup-clearance
+dispatch; they remain historical design arithmetic, not current admission plans.
 Do not infer that their SELECT predicates or timings have been proved. Every plan
 is frozen before connection establishment; there are no retries or dynamic slots.
 Use fixed parameterized raw statements through the existing owner, avoiding ORM
@@ -520,32 +701,50 @@ final SELECT is not a substitute for these conditions. If implementing complete
 incident/history proof needs another statement, add it to the immutable profile
 and re-evaluate admission; do not hide it inside an estimate.
 
-In addition reserve **one identity/advisory acquisition SELECT per invocation,
-one advisory-health SELECT per attempt, and one ROLLBACK per attempt**. Normal
+In addition reserve **one identity/advisory acquisition SELECT and one G startup
+clearance SELECT per invocation, one advisory-health SELECT per attempt, and one
+ROLLBACK per attempt**. G is on the dedicated direct connection in autocommit,
+before the transaction pool is created; it consumes one control dispatch and no
+interactive transaction attempt. The proposed reservation formula is
+`2 + sum(productive SQL per slot + 1 health + 1 rollback)`, not the baseline
+owner's current one-control formula. Its immutable guard/control plan must be
+extended explicitly before implementation; G is not uncounted operator SQL. Normal
 success does not dispatch ROLLBACK. Cleanup closes sockets/pool/advisory session;
 it adds no SQL unlock/disposal statement. Error paths may dispatch the reserved
 ROLLBACK only if the existing owner still permits it within the original window.
 Unresolved COMMITs, server errors and denied dispatches never refund reservations.
 
-| Fixed template, maximum N=3                                | Productive SQL | Window ms | Pool wait ms | With health + reserved rollback |
-| ---------------------------------------------------------- | -------------: | --------: | -----------: | ------------------------------: |
-| C: claim, K=3, S=0                                         |             20 |     3,000 |          500 |                              22 |
-| O: Tobs, K=0, S=3                                          |             23 |     4,000 |          500 |                              25 |
-| F: Tconfirm, K=0, S=0                                      |             17 |     4,000 |          500 |                              19 |
-| R: existing-row reconciliation/adoption/restoration        |             17 |     4,000 |          500 |                              19 |
-| H: complete finite terminal hold batch                     |             17 |     5,000 |          500 |                              19 |
-| Q: isolated fresh read (existing B2C-A dispatch structure) |              5 |     3,000 |          500 |                               7 |
+| Fixed template, maximum N=3                         | Productive SQL | Window ms | Pool wait ms | With health + reserved rollback |
+| --------------------------------------------------- | -------------: | --------: | -----------: | ------------------------------: |
+| C: claim, K=3, S=0                                  |             20 |     3,000 |          500 |                              22 |
+| O: Tobs, K=0, S=3                                   |             23 |     4,000 |          500 |                              25 |
+| F: Tconfirm, K=0, S=0                               |             17 |     4,000 |          500 |                              19 |
+| R: existing-row reconciliation/adoption/restoration |             17 |     4,000 |          500 |                              19 |
+| H: complete finite terminal hold batch              |             17 |     5,000 |          500 |                              19 |
+| U: new authoritative read-only statement path       |              6 |     3,000 |          500 |                               8 |
 
-Q is a dispatch-structure comparison only: its future reuse authority/coverage
-work remains unimplemented and unmeasured. R has no lazy insertion in the selected
-absent-unknown-claim deferral strategy. The diagnostic SELECT-only branch may use
-less than its reserved 17. Do not execute dummy mutations to use a reservation.
+U's six productive dispatches are exactly BEGIN, the adapter's fixed READ COMMITTED
+isolation SET, a separate explicit READ ONLY SET, one timeout/identity SELECT,
+one complete projection SELECT and COMMIT. Add health and reserved ROLLBACK, plus
+the two invocation control SELECTs: ten reserved/nine delegated on success.
+Any further implicit adapter query requires re-budgeting, not silent omission.
+Its 3,000 ms window uses
+the claim-phase allocation in a separate read invocation. U is unimplemented and
+unmeasured; the old Q preparation remains eight reserved/seven delegated under the
+unchanged B2C-A owner and supplies no reusable-value authority.
 
-| Immutable invocation profile | Ordered slots | Attempts reserved |   Total reserved SQL |                     Success delegated, terminal skipped |
-| ---------------------------- | ------------- | ----------------: | -------------------: | ------------------------------------------------------: |
-| ACQUIRE                      | C, O, F, H    |                 4 | `1+22+25+19+19 = 86` |                                       `1+21+24+18 = 64` |
-| RECOVER                      | R, F, H       |                 3 |    `1+19+19+19 = 58` | `1+18+18 = 37` when adoption then confirmation succeeds |
-| INSPECT                      | Q             |                 1 |            `1+7 = 8` |             7, as measured for B2C-A's preparation only |
+R has no lazy insertion before clearance or speculative retry after uncertainty.
+The absent-effect diagnostic branch may use less than its reserved 17, but only
+after full G/external clearance and authoritative interpretation. Do not execute
+dummy mutations to use a reservation. Cooldown establishment is an expression in
+the already counted F final CAS, so F remains 17 productive dispatches.
+
+| Immutable invocation profile | Ordered slots | Attempts reserved |   Total reserved SQL |                        Success delegated, terminal skipped |
+| ---------------------------- | ------------- | ----------------: | -------------------: | ---------------------------------------------------------: |
+| ACQUIRE                      | C, O, F, H    |                 4 | `2+22+25+19+19 = 87` |                                          `2+21+24+18 = 65` |
+| RECOVER                      | R, F, H       |                 3 |    `2+19+19+19 = 59` |    `2+18+18 = 38` when adoption then confirmation succeeds |
+| REUSE                        | U             |                 1 |           `2+8 = 10` | 9, estimated, not the measured historical preparation path |
+| HOLD                         | H             |                 1 |          `2+19 = 21` |    20 if the complete authorized finite hold batch commits |
 
 H is admitted only for a known semantic exclusion while the owner is still active,
 not after owner error, deadline closure or unknown outcome. In ACQUIRE it replaces
@@ -564,22 +763,25 @@ Unused SQL headroom does not resolve an ordering/API defect.
 
 ### Prior estimates and combined-plan rejection
 
-| Retained estimate | Meaning and assessment                                                                                                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 77                | Earlier acquisition estimate; not measured. New explicit conservative template reserves 86, including separate discovery/final proof and exact slot comparisons. No unrecorded derivation of the old 77 is asserted |
-| 94                | Earlier recovery-plus-acquisition/confirmation estimate; only two SQL slots spare, and not proof that full history/authority fits                                                                                   |
-| 98                | Conservative missing-row recovery/lazy synchronization estimate; exceeds 96 by two. Absent unknown claims instead defer under this proposal                                                                         |
-| 99                | Earlier extra authority/history query scenario; exceeds 96 by three                                                                                                                                                 |
-| 101               | Earlier extra read-transaction scenario; exceeds 96 by five                                                                                                                                                         |
+| Retained estimate | Meaning and assessment                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 77                | Earlier acquisition estimate; not measured. The first PR #33 template estimated 86; adding mandatory G makes the current estimate 87. No unrecorded derivation of 77 is asserted |
+| 94                | Earlier recovery-plus-acquisition/confirmation estimate; only two SQL slots spare, and not proof that full history/authority fits                                                |
+| 98                | Conservative missing-row recovery/lazy synchronization estimate; exceeds 96 by two. Absent unknown claims instead defer under this proposal                                      |
+| 99                | Earlier extra authority/history query scenario; exceeds 96 by three                                                                                                              |
+| 101               | Earlier extra read-transaction scenario; exceeds 96 by five                                                                                                                      |
 
 The retained B2C-A record also reports an existing-row recovery/confirmation estimate
-of 52; the new explicit conservative RECOVER reservation is 58. All old numbers
-remain historical estimates, not replaced measurements.
+of 52; the first PR #33 template estimated 58. Adding G makes the current RECOVER
+estimate 59. Original 86/58/105 and Q's reuse-unsafe dispatch comparison are
+superseded design arithmetic. All historical numbers remain estimates or scoped
+preparation measurements as originally attributed, not new protocol measurements.
 
-Under the new templates, combining R+C+O+F+H reserves
-`1+19+22+25+19+19 = 105`, exceeding 96 by nine despite only five attempts.
-Reject it before connection establishment. Adding Q to ACQUIRE is 93 SQL
-arithmetically, but Q's 3,000 ms claim-phase window plus C's 3,000 exceeds that
+Under the corrected templates, combining R+C+O+F+H reserves
+`2+19+22+25+19+19 = 106`, exceeding 96 by ten despite only five attempts.
+Reject it before connection establishment. The safer separate ACQUIRE/RECOVER
+profiles reserve 87/59; U remains a separate REUSE invocation. Adding U to ACQUIRE
+is 95 SQL arithmetically, but U's 3,000 ms claim-phase window plus C's 3,000 exceeds that
 phase cap; it is **not an admissible profile**. Reducing windows or folding in
 another query needs its own immutable plan and measurements, not runtime borrowing.
 
@@ -592,14 +794,32 @@ transaction allocation; controller runtime at most 210,000 ms. These profiles us
 500 ms pool caps. Health, startup, locks, SQL, COMMIT and normal disposal share
 each transaction's one window, with the owner's existing cleanup retention.
 
+Startup/supervisor verification, direct connect, identity/lock acquisition and G
+share the existing 2,000 ms combined setup/cleanup cap: reserve at most 1,500 ms
+for all setup and at least 500 ms for cleanup, within the unchanged controller
+deadline. G's active completion window is at most 500 ms and is shortened by
+remaining setup/run time; it is not an extra 500 ms allocation. Bound OS/supervisor
+checks too; a manual window must already exist before starting the finite controller.
+No wait for human clearance or repeated catalog poll occurs inside it. Failure to
+fit setup leaves admission closed. No administrative termination, process-kill or
+extra clearance SQL is hidden in these estimates or authorized by this design.
+
 ACQUIRE's conservative ordinary allocation is
 `3000+4000+4000+2000+3000 = 16000 ms`; RECOVER's is
 `4000+4000+2000+3000 = 13000 ms`. Optional terminal handling uses its separate
 5,000 ms and no extra attempts beyond the selected plan. CPU inside transaction
 windows is also charged to the owner's CPU cap; these sums conservatively reserve
-it, not grant extra wall time. The sum of all five ordinary phase/setup/CPU ceilings
+it, not grant extra wall time. The sum of all ordinary phase/setup/CPU ceilings
 remains B0's 20,000 ms; unused phases are not more CPU/retry time. Slow locks or
 checks abort/defer, even when total reservation remains.
+
+REUSE conservatively reserves `3000+2000+3000 = 8000 ms` ordinary; standalone HOLD
+reserves `2000+3000 = 5000 ms` ordinary plus its 5,000 ms terminal allocation. G
+adds no interactive attempt or phase window. U adds one attempt only in its own
+selected profile. No ceiling increases, counter reset or terminal bypass is
+permitted. Branch-aware one-way terminal admission remains D4; a failed G/owner
+cannot open H. A later HOLD invocation requires fresh external/G clearance and
+complete finite incident authority; an uncovered incident is still not usable.
 
 Use `clock_timestamp()` after waits and in CAS, not transaction-start `now()`.
 Monotonic receipt age is a distinct clock and may not be translated into an absolute
@@ -662,35 +882,64 @@ R = isolated child-process restart; C = disposable server crash/restart. Every
 new test below is **planned, not executed**. Existing tests are reusable evidence
 only for their current foundation behavior.
 
-| ID  | Tier  | Required adversarial test and assertions                                                                                                                                                                                             |
-| --- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| A01 | O/P   | Zero/multiple/case-equivalent assets and launch facts, broken alternate joins and alternate processing versions; ambiguity precedes work filters                                                                                     |
-| A02 | O/P   | Full deployment/runtime/ABI/version/provenance/quote semantics, native zero sentinel; no zero ERC-20 identity or canonical-record repair                                                                                             |
-| A03 | O/P   | Assurance bytes/hash conflict, synthetic relabeling, missing production approval, malformed scope/overflow; no injectable approval/coverage flag                                                                                     |
-| A04 | P     | Simultaneous lazy insertion, different candidate IDs, incompatible winner, partial batch creation failure; no overwrite, complete rollback, one attempt                                                                              |
-| A05 | O/P   | Durable claim before acquisition handoff; lease/count/ordinal/generation monotonicity; complete/settled skip, cooldown, pass-three ceiling, retained prior basis                                                                     |
-| A06 | P     | Both old/new owner-generation lock orders, including advisory-session loss with old transaction alive; no stale insert or confirmation                                                                                               |
-| A07 | P     | Real SERIALIZABLE conflicts, deadlock/lock timeout and changed membership; abort/defer, no retry or extra transaction                                                                                                                |
-| A08 | P     | Lease expires during each lock wait and before final CAS; DB clock after all locks; complete rollback; valid DML with late COMMIT preserves ordering                                                                                 |
-| A09 | O/P   | Receipt expires before admission, checkout completion, each INSERT and last final UPDATE after ORM handoff; deny actual driver delegation, not only callback admission                                                               |
-| A10 | O/P   | Exact payload/content identity, scalar mismatch, forged closing/runtime/historical receipts, missing failure contributor, conflicting settled value; no snapshot survives                                                            |
-| A11 | P     | Tobs fails at each snapshot insert/comparison/state CAS/COMMIT; all states and snapshots roll back; equal/conflicting duplicate slots distinguished; pending never reusable                                                          |
-| A12 | O/P   | Tconfirm requires established Tobs; old/new producing and confirming chronology, including redundant/failure contributors; retained/pending bases separate, exact original IDs/hashes                                                |
-| A13 | P     | Atomic confirmation plus pointer clearance; hold races before/after confirmation; no candidate published from uncommitted/pending state                                                                                              |
-| A14 | O/P   | Expired pending adoption under successor generation, no new ordinal/RPC, original producer unchanged; live foreign lease defers; adopted claim outcome must be established before F                                                  |
-| A15 | P     | Lost COMMIT acknowledgment at C/O/F/R: inspect actual database before/after fault; stop owner, no replay; fresh later invocation interprets only committed exact state                                                               |
-| A16 | O/P   | Real COMMIT acknowledged but post-COMMIT disposal/callback result lost: outcome committed without semantic value grants no claim/Tobs/confirmation receipt                                                                           |
-| A17 | P     | Unknown claim with committed/aborted/in-flight lazy insertion: absent row always defers, no insertion/RPC. Restart cannot default priorMutation to none                                                                              |
-| A18 | O/P   | Exhaustive blocked/active/malformed streams, 33rd stream, checkpoint ordering and maximum BIGINT; all source vetoes survive alternative metadata filtering                                                                           |
-| A19 | O/P   | Complete finite incident companions across assets/operations/assurances; invalidated original success/terminal/retryable contributors; fourth state/fourth coverage anchor/global/future scope fails closed; no partial fan-out      |
-| A20 | O/P   | One-statement fresh read excludes claimed/pending/blocked/superseded/stale confirmation, inconsistent provenance and unknown coverage; eligible count-three partial values survive                                                   |
-| A21 | P     | Independent primary readers before/during/after C/O/F/R/H COMMIT and invalidation; consistent history, fresh exclusion after hold, no callback receipt manufactured                                                                  |
-| A22 | O/P   | Exact immutable profile construction, six/96 hard caps and phase totals; deny seventh/97th, no unused-slot retry, no fallback, no late ordinary work after terminal                                                                  |
-| A23 | P     | Pool saturation, delayed checkout, statement/lock timeouts, CPU/byte/depth/result overflow and maximum semantic fields; every query/implicit BEGIN/isolation/COMMIT/ROLLBACK counted; cleanup bounded and honest                     |
-| A24 | O/P   | Internal import/export boundaries: no real RPC, public API/DTO/UI/CLI/worker, decoder execution or canonical-ingestion DML. Parameterized hostile strings; sanitized bounded diagnostics without credentials                         |
-| A25 | R     | Kill only an owned child at barriers after claim, before/after O, before/after F and before/after R acknowledgment. New process reinterprets durable state; all E01–E08 and absence/unknown-context cases retain counters/provenance |
-| A26 | C     | Authorized disposable PostgreSQL crash after acknowledged/unacknowledged COMMIT; restart with safe durability settings, inspect state/snapshot atomicity and old session loss. No assumption of Neon behavior                        |
-| A27 | P/R/C | Record exact driver/time/CPU/byte/memory measurements for every profile/branch under standalone load; no timeout/assertion relaxation; final uncached CI and complete fixture/session/process cleanup                                |
+| ID  | Tier  | Required adversarial test and assertions                                                                                                                                                                                                                                                            |
+| --- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A01 | O/P   | Zero/multiple/case-equivalent assets and launch facts, broken alternate joins and alternate processing versions; ambiguity precedes work filters                                                                                                                                                    |
+| A02 | O/P   | Full deployment/runtime/ABI/version/provenance/quote semantics, native zero sentinel; no zero ERC-20 identity or canonical-record repair                                                                                                                                                            |
+| A03 | O/P   | Assurance bytes/hash conflict, synthetic relabeling, missing production approval, malformed scope/overflow; no injectable approval/coverage flag                                                                                                                                                    |
+| A04 | P     | Simultaneous lazy insertion, different candidate IDs, incompatible winner, partial batch creation failure; no overwrite, complete rollback, one attempt                                                                                                                                             |
+| A05 | O/P   | Durable claim before acquisition handoff; lease/count/ordinal/generation monotonicity; complete/settled skip, cooldown, pass-three ceiling, retained prior basis                                                                                                                                    |
+| A06 | P     | Both old/new owner-generation lock orders, including advisory-session loss with old transaction alive; no stale insert or confirmation                                                                                                                                                              |
+| A07 | P     | Real SERIALIZABLE conflicts, deadlock/lock timeout and changed membership; abort/defer, no retry or extra transaction                                                                                                                                                                               |
+| A08 | P     | Lease expires during each lock wait and before final CAS; DB clock after all locks; complete rollback; valid DML with late COMMIT preserves ordering                                                                                                                                                |
+| A09 | O/P   | Receipt expires before admission, checkout completion, each INSERT and last final UPDATE after ORM handoff; deny actual driver delegation, not only callback admission                                                                                                                              |
+| A10 | O/P   | Exact payload/content identity, scalar mismatch, forged closing/runtime/historical receipts, missing failure contributor, conflicting settled value; no snapshot survives                                                                                                                           |
+| A11 | P     | Tobs fails at each snapshot insert/comparison/state CAS/COMMIT; all states and snapshots roll back; equal/conflicting duplicate slots distinguished; pending never reusable                                                                                                                         |
+| A12 | O/P   | Tconfirm requires established Tobs; old/new producing and confirming chronology, including redundant/failure contributors; retained/pending bases separate, exact original IDs/hashes                                                                                                               |
+| A13 | P     | Atomic confirmation plus pointer clearance; hold races before/after confirmation; no candidate published from uncommitted/pending state                                                                                                                                                             |
+| A14 | O/P   | Expired pending adoption under successor generation, no new ordinal/RPC, original producer unchanged; live foreign lease defers; adopted claim outcome must be established before F                                                                                                                 |
+| A15 | P     | Lost COMMIT acknowledgment at C/O/F/R: inspect actual database before/after fault; stop owner, no replay; fresh later invocation interprets only committed exact state                                                                                                                              |
+| A16 | O/P   | Real COMMIT acknowledged but post-COMMIT disposal/callback result lost: outcome committed without semantic value grants no claim/Tobs/confirmation receipt                                                                                                                                          |
+| A17 | P     | Unknown claim with committed/aborted/in-flight insertion: absence or unchanged state without full producer/G clearance always defers; RECOVER never inserts or acquires. After clearance inspect actual committed effect, never replay a lost attempt. Restart cannot default priorMutation to none |
+| A18 | O/P   | Exhaustive blocked/active/malformed streams, 33rd stream, checkpoint ordering and maximum BIGINT; all source vetoes survive alternative metadata filtering                                                                                                                                          |
+| A19 | O/P   | Complete finite incident companions across assets/operations/assurances; invalidated original success/terminal/retryable contributors; fourth state/fourth coverage anchor/global/future scope fails closed; no partial fan-out                                                                     |
+| A20 | O/P   | One-statement fresh read excludes claimed/pending/blocked/superseded/stale confirmation, inconsistent provenance and unknown coverage; eligible count-three partial values survive                                                                                                                  |
+| A21 | P     | Independent primary readers before/during/after C/O/F/R/H COMMIT and invalidation; consistent history, fresh exclusion after hold, no callback receipt manufactured                                                                                                                                 |
+| A22 | O/P   | Exact immutable profile construction, six/96 hard caps and phase totals; deny seventh/97th, no unused-slot retry, no fallback, no late ordinary work after terminal                                                                                                                                 |
+| A23 | P     | Pool saturation, delayed checkout, statement/lock timeouts, CPU/byte/depth/result overflow and maximum semantic fields; every query/implicit BEGIN/isolation/COMMIT/ROLLBACK counted; cleanup bounded and honest                                                                                    |
+| A24 | O/P   | Internal import/export boundaries: no real RPC, public API/DTO/UI/CLI/worker, decoder execution or canonical-ingestion DML. Parameterized hostile strings; sanitized bounded diagnostics without credentials                                                                                        |
+| A25 | R     | Kill only an owned child at barriers after claim, before/after O, before/after F and before/after R acknowledgment. New process reinterprets durable state; all E01–E08 and absence/unknown-context cases retain counters/provenance                                                                |
+| A26 | C     | Authorized disposable PostgreSQL crash after acknowledged/unacknowledged COMMIT; restart with safe durability settings, inspect state/snapshot atomicity and old session loss. No assumption of Neon behavior                                                                                       |
+| A27 | P/R/C | Record exact driver/time/CPU/byte/memory measurements for every profile/branch under standalone load; no timeout/assertion relaxation; final uncached CI and complete fixture/session/process cleanup                                                                                               |
+| A28 | O/P/R | Lose all controller memory before an old claim insertion is visible; blanket startup/G clearance must block speculative work and safely interpret the later committed effect                                                                                                                        |
+| A29 | O/P   | Commit a hold between U setup and projection; projection-time B_read must include it. Prove one domain SELECT, read-only sequencing and the ten-dispatch reservation                                                                                                                                |
+| A30 | O/P/R | From null cooldown confirm a transient failure, restart without memory and deny reservation before the persisted deadline. Prove monotonic preservation and no pass four                                                                                                                            |
+
+Correction-specific adversarial details:
+
+- **A28:** Drop every run receipt, controller object and caller `priorMutation`
+  field after C delegation but before row visibility. End its advisory session
+  while keeping its transaction backend alive. A fresh process/default request
+  must remain closed; G vetoes that backend. No INSERT, reserve, RPC or reuse is
+  admitted. Spoofed/stale clearance, hidden-role visibility, prepared work, idle
+  peer backends, late callbacks, lost supervision and G timeout also veto. After
+  separately proved producer/backend quiescence, inspect actual claimed/pending/
+  absent effects without replay or invented provenance. Include first startup
+  with no remembered prior invocation: it still requires the same gate.
+- **A29:** Pause after actual READ COMMITTED, READ ONLY and owner setup statements.
+  Commit a matching hold from an independent fixture session before dispatching
+  the projection, then require exclusion without relying on serialization abort.
+  Compare the unchanged B2C-A historical/preparation-only behavior. Also commit
+  after the projection snapshot is acquired: require one consistent prior result
+  and fresh exclusion on the next U. Deny a second domain SELECT or DML and verify
+  six productive/ten reserved dispatches including implicit adapter statements.
+- **A30:** Start from null, confirm a genuine transient failure and earlier valid
+  partial fields, and verify at least 60,000 ms from the actual F database clock
+  with upward millisecond rounding. Restart with all memory lost, pass fresh
+  clearance and deny reservation before persisted expiry. At/after expiry,
+  ordinary work still requires count<3. Adopted transient confirmation uses its
+  genuine F write; max(existing,new), lost F acknowledgment, later complete
+  results, restoration and holds never shorten/clear cooldown or erase values.
 
 Run all E01–E08 from section 7 in P, with restart variants for E01/E02/E07/E08.
 Offline mocks/PGlite do not prove connection ownership, ordering or durability.
@@ -706,6 +955,16 @@ disposable storage, deadlines and cleanup. Never crash the shared development
 server, staging or production. R/C durability claims remain open until the relevant
 authorized tests pass; normal PostgreSQL tests are not substitutes.
 
+G/clearance observations in these planned tests require a quiescent fixture at
+startup; close observer connections before G and reconnect only at explicit
+test barriers. Competing-session fault scenarios intentionally exercise the read
+and fencing proof after that barrier; they do not authorize concurrent production
+writers or relax the selected manual execution window.
+
+The startup G result uses the existing 8,192-byte bounded control allowance;
+no backend/query-text array is transferred or logged. Its exhaustive catalog
+predicate work is separately time-bounded and must be measured, not truncated.
+
 ## 12. Proposed implementation PR sequence
 
 One complete protocol PR is the minimum safe mutation boundary. An optional
@@ -717,12 +976,12 @@ foundation just to multiply PRs. Approval of this document alone authorizes neit
 | Attribute       | Optional B2C-B0 foundation                                                                                                                                                                                                                                 | Required B2C-B1 complete internal protocol                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Scope           | Extract transaction-local fixed projection/content helpers and pure transition/receipt/profile definitions; preserve all authority flags/gates                                                                                                             | C/O/F, existing-row recovery/adoption/restoration, bounded absent-claim deferral, atomic finite holds, minimum internal read predicate and all safety acceptance together                                                                                                                                                                                                                                                                                                                                                  |
-| Dependencies    | Approved design choices; merged B2C-A/B2B-C; separate implementation permission                                                                                                                                                                            | Accepted optional foundation if used; closed D1–D5 gates and explicit full protocol permission                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Dependencies    | Approved design choices; merged B2C-A/B2B-C; separate implementation permission                                                                                                                                                                            | Accepted optional foundation if used; closed D1–D7 gates and explicit full protocol permission                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | Proposed files  | `apps/indexer/src/metadataProjection.ts`, `metadataPreparation.ts`, `metadataResolution.ts`, `metadataTransitions.ts`; new private `metadataPersistenceContracts.ts` / `metadataPersistenceProfiles.ts` and matching offline tests; relevant delivery docs | New private `apps/indexer/src/metadataPersistence.ts`, `metadataReconciliation.ts`, `metadataReuse.ts`, transaction-local query helper/tests; `metadataTransactions.ts`, `metadataTransitions.ts`; `packages/db/src/metadataOperator.ts`, `metadataOperatorDriver.ts`, `metadataOperatorBudget.ts` only for reviewed immutable receipt/branch admission; focused tests in `packages/db/test/metadataPersistence.postgres.test.ts`, `metadataReconciliation.postgres.test.ts`, `metadataReuse.postgres.test.ts` and support |
-| Interfaces      | Pure bounded decisions and private transaction-local SELECT helper; existing preparation wrapper stays read-only. No partial mutation entry points                                                                                                         | One private finite invocation controller selecting ACQUIRE or RECOVER; opaque semantic receipts bound to owner/run/fences; private C/O/F/H helpers unavailable as independent imports/exports. Acquisition handoff remains synthetic/internal, no real RPC caller                                                                                                                                                                                                                                                          |
-| Acceptance      | No behavior/authority expansion, no DML, fresh snapshot semantics preserved, package/application boundary tests unchanged                                                                                                                                  | Atomic whole-batch protocol, E01–E08 and A01–A27 as authorized; production assurance stays disabled, no mutation path callable through an application/package/public API                                                                                                                                                                                                                                                                                                                                                   |
+| Interfaces      | Pure bounded decisions and private transaction-local SELECT helper; existing preparation wrapper stays read-only. No partial mutation entry points                                                                                                         | One private finite controller selecting ACQUIRE, RECOVER, REUSE or HOLD after verified startup clearance; opaque semantic receipts bound to owner/run/fences; private C/O/F/H helpers unavailable as independent imports/exports. Acquisition handoff remains synthetic/internal, no real RPC caller                                                                                                                                                                                                                       |
+| Acceptance      | No behavior/authority expansion, no DML, historical preparation semantics preserved, package/application boundaries unchanged                                                                                                                              | Atomic whole-batch protocol, E01–E08 and A01–A30 as separately authorized; production assurance stays disabled; no application/package/public mutation path                                                                                                                                                                                                                                                                                                                                                                |
 | Tests           | Offline regression/format/link checks; isolated SELECT tests only if separately authorized; lint/types/build                                                                                                                                               | Full lint/typecheck/offline/build, uncached authorized PostgreSQL integration, exact measured profiles; separately authorized R/C fault gates before durable-restart claims                                                                                                                                                                                                                                                                                                                                                |
-| Resource budget | Existing isolated preparation 8 reserved/7 delegated; pure helpers no SQL; never add an unbudgeted preparation transaction to ACQUIRE                                                                                                                      | Proposed ACQUIRE 86 / RECOVER 58 reserved, <=4/3 attempts, original time/size/CPU caps; actual guarded measurements are mandatory                                                                                                                                                                                                                                                                                                                                                                                          |
+| Resource budget | Existing isolated preparation 8 reserved/7 delegated; pure helpers no SQL; no preparation/reuse authority promotion                                                                                                                                        | Proposed ACQUIRE 87 / RECOVER 59 / REUSE 10 / HOLD 21 reserved, <=4/3/1/1 attempts; startup G included, cooldown folded into F, original time/size/CPU caps; actual measurements mandatory                                                                                                                                                                                                                                                                                                                                 |
 | Exclusions      | All durable mutation, production assurance, new registry/schema, RPC, public API and staging                                                                                                                                                               | No schema/migration by default; no real decoder/acquisition, B2D operational integration, B3 worker, public reads/presentation, staging or infrastructure changes                                                                                                                                                                                                                                                                                                                                                          |
 | GO gate         | Separate approval plus demonstrable review-size benefit; fail if extraction expands authority                                                                                                                                                              | Closed design decisions, approved private controller/dispatch enforcement, measured complete branch envelope and authorized acceptance evidence                                                                                                                                                                                                                                                                                                                                                                            |
 | NO-GO trigger   | New callable partial writer, changed B0/ADR/policy, SQL scope expansion hidden as refactor                                                                                                                                                                 | Any unresolved fence/incident/receipt/unknown-outcome issue, cap overrun, missing required fault evidence, unsafe helper exposure or production approval injection                                                                                                                                                                                                                                                                                                                                                         |
@@ -737,30 +996,51 @@ gate; B3 supplies acquisition/strict decoding. Neither is folded into B2C-B.
 
 ## 13. Remaining decisions requiring approval
 
-| Decision                                         | Alternatives                                                                                                                                                                            | Recommendation / blocker                                                                                                                                                                                                                                                                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1: absent unknown claim and restart uncertainty | Bounded deferral; or a common absent-key synchronization protocol used by all creators/recovery, with a durable fence and exact delayed-claim proof                                     | Select deferral initially; explicitly accept its liveness limit. A plain advisory session reacquisition or unlocked SELECT is insufficient. If complete automatic missing-row recovery is required, design/approve its natural-key synchronization and durable invocation context before code; no new schema/journal is assumed |
-| D2: finite versus global incident authority      | Two-model, complete finite <=3 state holds; or separately designed broader durable policy/incident authority                                                                            | Keep finite only and fail closed outside it. Need precise exhaustive census/query and future-state exclusion policy accepted before calling confirmation/reuse authority complete                                                                                                                                               |
-| D3: receipt-specific final driver guard          | Immutable phase/statement-scoped owner permit with captured monotonic deadline; or a reviewed equivalently strong guarded dispatch mechanism                                            | Extend existing owner/driver minimally. No callback-only check, raw driver access, caller-mutable guard or runtime budget increase. Exact trusted interface and tests still need design closure                                                                                                                                 |
-| D4: branch-aware preplanned terminal admission   | Explicit one-way skip of unused success slots to a pre-reserved terminal slot; reserve multiple branch positions within phase caps; or stop and use a later independent hold invocation | Prefer a narrowly reviewed immutable branch plan/one-way skip, never productive reopening after uncertainty. Existing sequential owner cannot execute arbitrary terminal planIndex. Without this decision, report/defer; a known uncovered incident cannot be treated as safely persisted                                       |
-| D5: full SQL/time/CPU and acceptance gate        | Conservative separate profiles; or further query consolidation supported by measurements                                                                                                | Separate ACQUIRE/RECOVER; freeze exact queries and branch semantics before code authorization. 86/58 are arithmetic reservations; actual incident queries, guard integration, worst payload/CPU and restart/server fault evidence remain outstanding                                                                            |
-| D6: PR sequence                                  | One complete internal protocol PR; optional pure/read-only foundation then complete protocol                                                                                            | Optional foundation only when it reduces review size. Essential writers and read/recovery exclusions land together                                                                                                                                                                                                              |
+| Decision                                       | Alternatives                                                                                                                                                                            | Recommendation / blocker                                                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D1: blanket startup/restart clearance          | Mandatory external durable invocation journal; or blanket closed admission plus verified supervisor exclusion and fresh G backend/prepared-work census                                  | Select the blanket gate for the manual single-worker boundary; no memory-only fresh-work distinction. Exact supervisor interface, catalog visibility and 2,000 ms setup/cleanup fit need approval. Unprovable quiescence stays closed. No new schema/ADR is assumed; broader liveness or an external journal requires a separate architecture decision |
+| D2: finite versus global incident authority    | Two-model, complete finite <=3 state holds; or separately designed broader durable policy/incident authority                                                                            | Keep finite only and fail closed outside it. Need precise exhaustive census/query and future-state exclusion policy accepted before calling confirmation/reuse authority complete                                                                                                                                                                      |
+| D3: receipt-specific final driver guard        | Immutable phase/statement-scoped owner permit with captured monotonic deadline; or a reviewed equivalently strong guarded dispatch mechanism                                            | Extend existing owner/driver minimally. No callback-only check, raw driver access, caller-mutable guard or runtime budget increase. Exact trusted interface and tests still need design closure                                                                                                                                                        |
+| D4: branch-aware preplanned terminal admission | Explicit one-way skip of unused success slots to a pre-reserved terminal slot; reserve multiple branch positions within phase caps; or stop and use a later independent hold invocation | Prefer a narrowly reviewed immutable branch plan/one-way skip, never productive reopening after uncertainty. Existing sequential owner cannot execute arbitrary terminal planIndex. Without this decision, report/defer; a known uncovered incident cannot be treated as safely persisted                                                              |
+| D5: full SQL/time/CPU and acceptance gate      | Separate ACQUIRE/RECOVER/REUSE/HOLD; or further consolidation supported by measurement                                                                                                  | Revised 87/59/10/21 are estimates, combined 106 rejected. G, explicit U READ ONLY setup and cooldown are counted; actual adapter SQL, quiescence visibility, complete incident proof, worst CPU/payload and restart evidence remain gates                                                                                                              |
+| D6: PR sequence                                | One complete internal protocol PR; optional pure/read-only foundation then complete protocol                                                                                            | Optional foundation only when it reduces review size. Essential writers and read/recovery exclusions land together                                                                                                                                                                                                                                     |
+| D7: authoritative read boundary                | Dedicated READ COMMITTED/READ ONLY U with exactly one domain SELECT; or a separately proved equivalent statement-fresh mechanism                                                        | Select U with B_read at actual projection snapshot acquisition. Approve fixed driver sequence, six productive/ten reserved count, complete veto coverage and setup-to-projection hold test. Existing B2C-A remains unchanged; no schema or accepted-ADR change needed                                                                                  |
 
 These choices do not amend accepted ADRs or approve production assurance. Any
 required change to B0 semantics, existing content-addressed policy, model count or
 incident scope must be stated and separately reviewed before implementation.
-The conservative absent-claim deferral and incident restrictions deliberately
-avoid pretending unavailable authority exists; they are not proof of automatic
-recovery completeness or a production-operable system.
+The mandatory blanket startup gate, bounded deferral without clearance and finite
+incident restrictions avoid pretending unavailable authority exists. No baseline
+operator currently enforces G, U or the proposed cooldown transition. These are
+proposed mechanisms awaiting approval and proof, not automatic recovery or
+production-operability claims.
 
 ## 14. Explicit GO/NO-GO and documentation report
 
-**GO: review this proposed design and resolve D1–D6.**
+**GO: focused review of these corrections and pending D1–D7.**
 **NO-GO: B2C-B implementation until separate design approval and implementation
 authorization.** The full mutation protocol also needs measured guarded resource
 and authorized PostgreSQL/restart/durability acceptance. In particular, final
-dispatch expiry, branch-aware terminal admission, finite incident authority and
-absent-claim/restart uncertainty are not solved by existing preparation results.
+dispatch expiry, terminal admission, finite incident authority, blanket startup
+clearance and the new U snapshot boundary are not supplied by existing preparation.
+
+### PR #33 correction record
+
+The two P1 findings require approval of additional **internal** admission/read
+mechanisms, not a current schema change or amendment to accepted ADRs. The selected
+startup gate deliberately strengthens B0's already required quiescent manual
+window; an external durable journal remains an explicitly unapproved alternative.
+U preserves B0's single consistent fresh read while leaving SERIALIZABLE mutation
+and historical preparation contracts intact. The P2 deadline writer completes
+the existing B0 cooldown policy without changing its assurance identity.
+
+Re-evaluated invariants: I10 adds startup clearance after total context loss;
+I13 defines projection-time B_read and separates U from B2C-A; I14 counts G/U and
+defines the monotonic F cooldown. I05–I09/I11 retain durable three-pass allocation,
+state locks/fences, pending/confirmed separation, original contributors and all
+eight atomic recovery scenarios. I01–I04/I12/I15–I16 retain identity, assurance,
+immutable evidence, finite incidents, ingestion/public boundaries and separately
+authorized fault proof. No other B0 decision is relaxed.
 
 No persistence code, schema, migration, accepted ADR, Skill, repository instruction,
 canonical ingestion behavior, RPC, public capability or infrastructure changes.
@@ -770,20 +1050,40 @@ merge. The subsequent delivery authorization permits committing these three
 documentation files, pushing this branch and opening a Draft PR for architecture
 review; it does not authorize implementation or automatic merge.
 
+Original PR file inventory:
+
 | Exact path                                            | Change type | What changed and why                                                                                                                                                      |
 | ----------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `docs/architecture/MP-007B2C-B-PERSISTENCE-DESIGN.md` | Added       | Proposed protocol, invariant mapping, explicit authority/liveness blockers, exact arithmetic profiles, acceptance matrix and review sequence for separate design approval |
 | `tasks/MP-007.md`                                     | Modified    | Add a current proposed-design pointer and pending-approval status; preserve historical delivery/test records                                                              |
 | `tasks/NEXT.md`                                       | Modified    | Link the proposed design and name the remaining review action without authorizing implementation                                                                          |
 
-Documentation validation results: changed-file Prettier passed for all three
+Retained original-head documentation validation: changed-file Prettier passed for all three
 files; all 51 local relative links and heading/explicit anchors in those files
 resolved; `git diff --check` passed. A read-only documentation arithmetic check
 confirmed C/O/F/R/H productive counts of 20/23/17/17/17, reservations of 86/58/105
 and all fourteen required numbered sections/eight E-cases. Final diff/status
-contains only the three reported Markdown files, with no staged changes.
+contained only the three reported Markdown files, with no staged changes at that
+pre-commit check. Those 86/58/105 counts predate G and are superseded estimates.
+Correction validation must check current 87/59/106, U=10, HOLD=21, thirty planned
+acceptance groups and seven pending decisions in addition to the preserved eight
+E-cases and sixteen B0 mappings; actual results are reported with delivery.
+
+Correction validation passed: formatting for all three changed files, all 51 local
+links/anchors, whitespace/scope checks, SQL/phase/setup arithmetic, sixteen
+invariant mappings, eight E-cases, thirty planned acceptance groups and seven
+pending decisions. The unchanged measured-evidence table and historical task
+suffixes were compared against the original PR head and preserved. These are
+documentation checks, not runtime or acceptance-test measurements.
+
+| Exact correction path                                 | Change type | What and why                                                                                                                                                            |
+| ----------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/architecture/MP-007B2C-B-PERSISTENCE-DESIGN.md` | Modified    | Correct restart clearance, authoritative read snapshot and fenced cooldown; revise estimates, acceptance and pending decisions in response to all three PR #33 findings |
+| `tasks/MP-007.md`                                     | Modified    | Update the current design-review pointer with the corrected mechanisms and estimated budgets; preserve historical delivery evidence                                     |
+| `tasks/NEXT.md`                                       | Modified    | Identify focused re-review and current pending gates without authorizing implementation                                                                                 |
+
 The general lint/typecheck/test/build pipeline, database tests and RPC proof
 were not run locally: validation for this documentation-only delivery is limited
-to documentation checks. Historical measured evidence above is separated from
-design arithmetic and future gates. Opening the Draft PR may trigger the existing
-repository CI; its results must be reported separately from these local checks.
+to documentation checks. Historical measured evidence is separate from design
+arithmetic and future gates. PR updates may trigger existing repository CI;
+its results must be reported separately from these local checks.

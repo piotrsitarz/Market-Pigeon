@@ -59,10 +59,12 @@ and resource ceilings remain unchanged; B2C-A stays internal and read-only.
 **Next action: MP-007 B2C-B — Persistence Protocol Readiness and Design Closure.**
 Planning only; use the [twelve-point readiness scope](MP-007.md#current-delivery-status--2026-10-22).
 Review the [proposed persistence design](../docs/architecture/MP-007B2C-B-PERSISTENCE-DESIGN.md)
-and resolve its absent-claim/restart, finite incident, actual dispatch-expiry,
-terminal-branch admission and measured-budget gates. Proposed separate acquisition
-and recovery profiles reserve 86/58 SQL dispatches; these are unmeasured design
-reservations. Design approval and implementation authorization remain separate.
+and re-review the PR #33 corrections: blanket startup clearance independent of
+caller memory, a projection-time read snapshot and durable transient cooldown.
+Finite incident, actual dispatch-expiry, terminal admission and measured-budget
+gates remain open. Revised acquisition/recovery/read estimates are 87/59/10 SQL
+dispatches; the combined 106 exceeds 96 and is rejected. All figures are unmeasured
+design arithmetic. Design approval and implementation authorization remain separate.
 **B2C-B implementation remains NO-GO pending separate design approval.**
 
 MP-OPT-001 adds an offline-only policy foundation and
