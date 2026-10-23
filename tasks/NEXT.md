@@ -80,6 +80,15 @@ and actual producer exclusion. Reservations remain 87/59/10/21; implementation a
 D1 operational/D5 measured-feasibility approvals remain NO-GO.
 **B2C-B implementation remains NO-GO pending separate design approval.**
 
+Immediate assessment follow-up (2026-10-23): review the
+[D1/D5 feasibility proof plan](../docs/architecture/MP-007B2C-B-FEASIBILITY-PROOF.md),
+based on verified merged PRs #33/#34. D1 has no operational clearance issuer;
+87/59/10/21 remain arithmetic, not full-protocol measurements. Specify and approve
+the retained exclusion/ordered-census proof first; do not implement D5 if D1 fails.
+The proposed test-first proof and any narrow library changes require separate
+authorization, as do local database/process/fault tests. No proof execution or
+production authority follows from this documentation.
+
 MP-OPT-001 adds an offline-only policy foundation and
 [draft freshness/cost plan](../docs/architecture/MP-OPT-001-DATA-FRESHNESS.md):
 supplied evidence/coverage determines tier advice, and separate capability gates
