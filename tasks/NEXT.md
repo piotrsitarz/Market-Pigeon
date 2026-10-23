@@ -65,6 +65,19 @@ Finite incident, actual dispatch-expiry, terminal admission and measured-budget
 gates remain open. Revised acquisition/recovery/read estimates are 87/59/10 SQL
 dispatches; the combined 106 exceeds 96 and is rejected. All figures are unmeasured
 design arithmetic. Design approval and implementation authorization remain separate.
+Review the [proposed D1–D7 closure](../docs/architecture/MP-007B2C-B-DESIGN-CLOSURE.md),
+based on merged PR #33. It specifies the runtime boundaries and A01–A30/E01–E08
+acceptance gates, including restart memory loss, projection-time holds and durable
+cooldown. D1 operational supervisor/clearance authority and D5 measured resource
+and restart/crash proof remain blocked. Prefer one complete internal protocol PR;
+no extra foundation PR without demonstrated review benefit. Closure is pending
+approval; no code, database tests, fault injection or hosted execution is authorized.
+Focused review should cover the [four closure corrections](../docs/architecture/MP-007B2C-B-DESIGN-CLOSURE.md#11-four-finding-review-corrections--2026-10-23):
+authentic prerequisite receipts and 65/38 delegated path counts (F increment 18),
+startup failure retaining bounded teardown, cumulative 3,000 ms processing across
+all phases/mapping, and A07's deterministic conflict versus insertion visibility
+and actual producer exclusion. Reservations remain 87/59/10/21; implementation and
+D1 operational/D5 measured-feasibility approvals remain NO-GO.
 **B2C-B implementation remains NO-GO pending separate design approval.**
 
 MP-OPT-001 adds an offline-only policy foundation and
