@@ -19,10 +19,11 @@
     "prebuild": "pnpm db:generate",
     "pretypecheck": "pnpm db:generate",
     "build": "tsup src/index.ts src/metadataOperator.ts --format esm --dts --out-dir dist --clean",
-    "lint": "eslint src test prisma.config.ts prisma.test.config.ts vitest.config.ts vitest.postgres.config.ts",
+    "lint": "eslint src test prisma.config.ts prisma.test.config.ts vitest.config.ts vitest.postgres.config.ts vitest.portable-d1.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests --exclude test/metadataPortableD1.unit.test.ts",
     "test:postgres": "pnpm --filter @market-pigeon/chain build && tsx test/runPostgres.ts",
+    "test:portable-d1": "tsx test/runMetadataPortableD1.ts",
     "typecheck:test": "tsc --noEmit -p tsconfig.test.json"
   },
   "devDependencies": {
