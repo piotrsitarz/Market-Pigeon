@@ -890,6 +890,35 @@ export class Connection {
     return this.closing;
   }
 }
+// Admission requires an empty prepared-work census across the entire cluster,
+// including other databases. Cleanup later uses only this fixture's database/GID.
+export const TARGET_CENSUS_SQL =
+  "SELECT count(*)::int AS n,(SELECT count(*)::int FROM pg_catalog.pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres',$1)) AS databases,(SELECT count(*)::int FROM pg_catalog.pg_roles WHERE rolname !~ '^pg_' AND rolname<>$2) AS roles FROM pg_catalog.pg_prepared_xacts";
+type TargetCensus = Readonly<{ n: number; databases: number; roles: number }>;
+export async function readTargetCensus(
+  query: (sql: string, values: unknown[]) => Promise<unknown>,
+  database: string,
+  user: string,
+): Promise<TargetCensus> {
+  // Query/permission failures propagate; no fallback, default zero or retry.
+  const result = await query(TARGET_CENSUS_SQL, [database, user]);
+  requireD1(result && typeof result === "object", "D1_TARGET_CENSUS_INCOMPLETE");
+  const response = result as { rows?: unknown; rowCount?: unknown };
+  requireD1(
+    response.rowCount === 1 && Array.isArray(response.rows) && response.rows.length === 1,
+    "D1_TARGET_CENSUS_INCOMPLETE",
+  );
+  const row = response.rows[0] as Record<string, unknown> | undefined;
+  requireD1(row && typeof row === "object" && !Array.isArray(row), "D1_TARGET_CENSUS_INCOMPLETE");
+  for (const field of ["n", "databases", "roles"])
+    requireD1(
+      typeof row[field] === "number" && Number.isSafeInteger(row[field]) && row[field] >= 0,
+      "D1_TARGET_CENSUS_INCOMPLETE",
+    );
+  requireD1(row.n === 0, "D1_PREEXISTING_PREPARED_WORK");
+  requireD1(row.databases === 0 && row.roles === 0, "D1_TARGET_NOT_PRISTINE");
+  return Object.freeze({ n: row.n, databases: row.databases, roles: row.roles }) as TargetCensus;
+}
 export class Fixture {
   readonly trace: FixtureEntry[] = [];
   readonly clients = new Set<Connection>();
@@ -899,6 +928,7 @@ export class Fixture {
   private readonly admissionPassword = randomBytes(24).toString("hex");
   private admin?: Connection;
   private observer?: Connection;
+  private initialCensus?: TargetCensus;
   private created = false;
   private rolesCreated: string[] = [];
   private ddlUncertain = false;
@@ -923,6 +953,19 @@ export class Fixture {
       admission: `mp_d1_admission_${suffix}`,
       worker: `mp_d1_worker_${suffix}`,
     };
+  }
+  get initialTargetCensus(): TargetCensus {
+    requireD1(this.initialCensus, "D1_TARGET_CENSUS_UNESTABLISHED");
+    return this.initialCensus;
+  }
+  async checkTargetCensus() {
+    requireD1(this.admin, "D1_FIXTURE_NOT_INSTALLED");
+    const config = baseConfig(this.target);
+    return readTargetCensus(
+      (sql, values) => this.sql("fixture", "target.prepared", sql, values, this.admin),
+      config.database!,
+      config.user!,
+    );
   }
   private async connect(config: pg.ClientConfig, rejectPassword = false) {
     authorize(this.authorization);
@@ -1118,18 +1161,7 @@ export class Fixture {
       this.admin,
     );
     requireD1(peers.rows[0].n === 0, "D1_TARGET_NOT_EXCLUSIVE");
-    const prepared = await this.sql(
-      "fixture",
-      "target.prepared",
-      "SELECT count(*)::int AS n,(SELECT count(*)::int FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres',$1)) AS databases,(SELECT count(*)::int FROM pg_roles WHERE rolname !~ '^pg_' AND rolname<>$2) AS roles",
-      [c.database, c.user],
-      this.admin,
-    );
-    requireD1(prepared.rows[0].n === 0, "D1_PREEXISTING_PREPARED_WORK");
-    requireD1(
-      prepared.rows[0].databases === 0 && prepared.rows[0].roles === 0,
-      "D1_TARGET_NOT_PRISTINE",
-    );
+    this.initialCensus = await this.checkTargetCensus();
     const hba = (
       await this.sql(
         "fixture",

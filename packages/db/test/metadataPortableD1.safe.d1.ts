@@ -10,6 +10,7 @@ import {
   openFixture,
   participants,
   report,
+  readTargetCensus,
   seedClaim,
   within,
   type Fixture,
@@ -46,6 +47,50 @@ describe("Portable D1 ordinary PostgreSQL falsification (explicit authorization 
   async function checkpoint(w: Worker, ids: readonly number[], affected: number) {
     await w.checkpoint(ids, await w.revision(), affected);
   }
+
+  it("PD1-17: a real all-zero bootstrap census is accepted before any fixture DDL", () => {
+    expect(f.initialTargetCensus).toEqual({ n: 0, databases: 0, roles: 0 });
+    const census = f.trace.findIndex((e) => e.id === "target.prepared");
+    const ddl = f.trace.findIndex((e) => e.id === "database.create");
+    expect(census).toBeGreaterThanOrEqual(0);
+    expect(ddl).toBeGreaterThan(census);
+    expect(f.trace[census].outcome).toBe("acknowledged");
+  });
+  it("PD1-17: a real incomplete aggregate projection cannot supply census evidence", async () => {
+    await expect(
+      readTargetCensus(
+        () =>
+          f.observe(
+            "SELECT count(*)::int AS n FROM pg_catalog.pg_prepared_xacts",
+            [],
+            "census.incomplete",
+          ),
+        "unused",
+        "unused",
+      ),
+    ).rejects.toThrow("D1_TARGET_CENSUS_INCOMPLETE");
+  });
+  it("PD1-17: a real catalog permission failure is not treated as an empty census", async () => {
+    const c = await f.worker();
+    try {
+      await expect(
+        readTargetCensus(
+          () =>
+            f.sql(
+              "fixture",
+              "census.permission",
+              "SELECT count(*)::int AS n FROM pg_catalog.pg_authid",
+              [],
+              c,
+            ),
+          "unused",
+          "unused",
+        ),
+      ).rejects.toThrow("D1_SQL_42501");
+    } finally {
+      await c.close();
+    }
+  });
 
   it.each(["commit", "rollback"] as const)(
     "PD1-01: old control lock and invisible claim block takeover until %s",

@@ -18,12 +18,14 @@ import {
   LIMITS,
   participants,
   readBoundedFile,
+  readTargetCensus,
   requireDockerStorage,
   requireNativeOwnership,
   serverCode,
   validateTarget,
   verifyTarget,
   within,
+  TARGET_CENSUS_SQL,
   type InternalRow,
 } from "./metadataPortableD1Support.js";
 import { parseArguments, requireSuiteEvidence } from "./runMetadataPortableD1.js";
@@ -47,6 +49,114 @@ vi.mock("node:child_process", () => ({
 beforeEach(() => {
   vi.spyOn(pg.Client.prototype, "connect").mockImplementation(() => {
     throw new Error("OFFLINE_NETWORK_FORBIDDEN");
+  });
+});
+
+describe("Portable D1 cluster-wide target census regression", () => {
+  const clean = { n: 0, databases: 0, roles: 0 };
+  const response = (row: unknown = clean) => ({ rowCount: 1, rows: [row] });
+  const read = (value: unknown) =>
+    readTargetCensus(vi.fn().mockResolvedValue(value), "mp_d1_bootstrap", "mp_d1_fixture");
+  it("counts the real global prepared relation in the outer SELECT and preserves the other censuses", () => {
+    // Strip nested expressions and string literals, so a nested FROM cannot
+    // accidentally satisfy the outer-aggregate regression assertion.
+    let depth = 0,
+      quoted = false,
+      outer = "";
+    for (let i = 0; i < TARGET_CENSUS_SQL.length; i++) {
+      const c = TARGET_CENSUS_SQL[i];
+      if (quoted) {
+        if (c === "'" && TARGET_CENSUS_SQL[i + 1] === "'") i++;
+        else if (c === "'") quoted = false;
+      } else if (c === "'") quoted = true;
+      else if (c === "(") depth++;
+      else if (c === ")") depth--;
+      else if (depth === 0) outer += c;
+      expect(depth).toBeGreaterThanOrEqual(0);
+    }
+    expect(depth).toBe(0);
+    expect(quoted).toBe(false);
+    expect(outer.match(/\bFROM\b/gi)).toHaveLength(1);
+    expect(outer).toMatch(/\bFROM pg_catalog\.pg_prepared_xacts\s*$/);
+    expect(outer).not.toMatch(/\bWHERE\b/i);
+    expect(TARGET_CENSUS_SQL).toContain(
+      "(SELECT count(*)::int FROM pg_catalog.pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres',$1)) AS databases",
+    );
+    expect(TARGET_CENSUS_SQL).toContain(
+      "(SELECT count(*)::int FROM pg_catalog.pg_roles WHERE rolname !~ '^pg_' AND rolname<>$2) AS roles",
+    );
+    expect(TARGET_CENSUS_SQL.match(/count\(\*\)::int/g)).toHaveLength(3);
+  });
+  it("accepts one complete all-zero result through the actual preflight reader", async () => {
+    const query = vi.fn().mockResolvedValue(response());
+    const census = await readTargetCensus(query, "mp_d1_bootstrap", "mp_d1_fixture");
+    expect(census).toEqual(clean);
+    expect(Object.isFrozen(census)).toBe(true);
+    expect(query).toHaveBeenCalledExactlyOnceWith(TARGET_CENSUS_SQL, [
+      "mp_d1_bootstrap",
+      "mp_d1_fixture",
+    ]);
+  });
+  it("rejects even one prepared transaction regardless of its database", async () => {
+    await expect(read(response({ ...clean, n: 1 }))).rejects.toThrow(
+      "D1_PREEXISTING_PREPARED_WORK",
+    );
+    // Prepared work has priority even when unrelated database/role counts are nonzero.
+    await expect(read(response({ n: 1, databases: 1, roles: 3 }))).rejects.toThrow(
+      "D1_PREEXISTING_PREPARED_WORK",
+    );
+  });
+  it.each(["n", "databases", "roles"])(
+    "rejects missing or invalid %s instead of inventing zero",
+    async (field) => {
+      for (const value of [
+        undefined,
+        null,
+        "0",
+        -1,
+        0.5,
+        NaN,
+        Infinity,
+        Number.MAX_SAFE_INTEGER + 1,
+      ])
+        await expect(read(response({ ...clean, [field]: value }))).rejects.toThrow(
+          "D1_TARGET_CENSUS_INCOMPLETE",
+        );
+    },
+  );
+  it.each([
+    undefined,
+    null,
+    {},
+    { rowCount: 0, rows: [] },
+    { rowCount: null, rows: [clean] },
+    { rowCount: 1, rows: [null] },
+    { rowCount: 1, rows: [clean, clean] },
+    { rowCount: 1, rows: "missing" },
+  ])("rejects an incomplete or inconsistent aggregate result", async (value) => {
+    await expect(read(value)).rejects.toThrow("D1_TARGET_CENSUS_INCOMPLETE");
+  });
+  it.each(["databases", "roles"])(
+    "still rejects an otherwise clean target with foreign %s",
+    async (field) => {
+      await expect(read(response({ ...clean, [field]: 1 }))).rejects.toThrow(
+        "D1_TARGET_NOT_PRISTINE",
+      );
+    },
+  );
+  it.each(["42501", "42P01", undefined])(
+    "propagates permission/query/transport failure without a retry or fallback (%s)",
+    async (state) => {
+      const error = new D1Error(state ? `D1_SQL_${state}` : "D1_CONNECTION_UNKNOWN", state);
+      const query = vi.fn().mockRejectedValue(error);
+      await expect(readTargetCensus(query, "mp_d1_bootstrap", "mp_d1_fixture")).rejects.toBe(error);
+      expect(query).toHaveBeenCalledTimes(1);
+    },
+  );
+  it("cannot obtain a clean installation receipt or query port from an uninstalled fixture", async () => {
+    const f = makeFixture();
+    expect(() => f.initialTargetCensus).toThrow("D1_TARGET_CENSUS_UNESTABLISHED");
+    await expect(f.checkTargetCensus()).rejects.toThrow("D1_FIXTURE_NOT_INSTALLED");
   });
 });
 afterEach(() => {

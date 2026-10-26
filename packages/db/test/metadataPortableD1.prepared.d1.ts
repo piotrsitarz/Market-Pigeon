@@ -1,6 +1,7 @@
 // Requires separate prepared-work AND exact owned-GID cleanup authorization.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  baseConfig,
   Invocation,
   newInvocation,
   openFixture,
@@ -52,6 +53,11 @@ describe("Portable D1 prepared transaction lock retention", () => {
         )
       ).rows[0].n,
     ).toBe(1);
+    // The admin census runs on the bootstrap database. This owned prepared
+    // transaction belongs to the separate fixture database and must still veto it.
+    expect(f.initialTargetCensus).toEqual({ n: 0, databases: 0, roles: 0 });
+    expect(f.database).not.toBe(baseConfig(f.target).database);
+    await expect(f.checkTargetCensus()).rejects.toThrow("D1_PREEXISTING_PREPARED_WORK");
     const replacement = new Invocation(f);
     runs.push(replacement);
     const takeover = replacement.admit("RECOVER").then(
