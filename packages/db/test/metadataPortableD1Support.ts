@@ -788,6 +788,37 @@ export type InternalSnapshot = {
   reset: string;
   dealloc: string;
 };
+export type InternalScope = Readonly<{
+  database: string;
+  owner: string;
+  admission: string;
+  worker: string;
+  observer: string;
+}>;
+export type CapturedInternalSnapshot = InternalSnapshot & { scope: InternalScope };
+const phaseWork = {
+  "guard.timeouts": 1n,
+  "guard.open": 1n,
+  "guard.context": 1n,
+  "revision.read": 1n,
+  "checkpoint.identities": 1n,
+  "checkpoint.input": 1n,
+  "checkpoint.close": 1n,
+  "completion.read": 1n,
+};
+export const INTERNAL_PLANS = Object.freeze({
+  claim: Object.freeze({
+    ...phaseWork,
+    "admission.identity": 2n,
+    "admission.lock": 1n,
+    "admission.context": 1n,
+    "admission.input": 1n,
+    "admission.rotate": 1n,
+    "statement.touch": 3n,
+    "row.track": 3n,
+  }),
+  observation: Object.freeze({ ...phaseWork, "statement.touch": 6n, "row.track": 6n }),
+});
 export function internalDelta(before: InternalSnapshot, after: InternalSnapshot): InternalRow[] {
   requireD1(
     typeof before.reset === "string" &&
@@ -797,56 +828,285 @@ export function internalDelta(before: InternalSnapshot, after: InternalSnapshot)
       before.dealloc === after.dealloc,
     "D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION",
   );
-  const key = (r: InternalRow) => `${r.roleid}:${r.queryid}:${r.toplevel}`;
-  for (const rows of [before.rows, after.rows]) {
-    requireD1(
-      rows.length <= 128 && new Set(rows.map(key)).size === rows.length,
-      "D1_INTERNAL_IDENTITY",
-    );
-    for (const r of rows)
-      requireD1(
-        /^-?\d{1,20}$/.test(r.queryid) &&
-          /^\d{1,10}$/.test(r.roleid) &&
-          typeof r.toplevel === "boolean" &&
-          /^[a-z.]{1,64}$/.test(r.operation) &&
-          [r.calls, r.rows, r.wal_bytes].every((v) => /^\d{1,30}$/.test(v)) &&
-          Number.isFinite(r.total_exec_time) &&
-          r.total_exec_time >= 0,
-        "D1_INTERNAL_COUNTER_INVALID",
-      );
-  }
-  const previous = new Map(before.rows.map((r) => [key(r), r]));
-  const remaining = new Set(after.rows.map(key));
+  for (const rows of [before.rows, after.rows]) requireInternalRows(rows);
+  const previous = new Map(before.rows.map((r) => [internalKey(r), r]));
+  const remaining = new Set(after.rows.map(internalKey));
   requireD1(
-    before.rows.every((r) => remaining.has(key(r))),
+    before.rows.every((r) => remaining.has(internalKey(r))),
     "D1_INCONCLUSIVE_INTERNAL_EVICTION",
   );
   return after.rows
     .map((r) => {
-      const p = previous.get(key(r));
+      const p = previous.get(internalKey(r));
       requireD1(!p || p.operation === r.operation, "D1_INTERNAL_IDENTITY");
       const subtract = (field: "calls" | "rows" | "wal_bytes") => {
-        requireD1(
-          /^\d+$/.test(r[field]) && (!p || /^\d+$/.test(p[field])),
-          "D1_INTERNAL_COUNTER_INVALID",
-        );
         const n = BigInt(r[field]) - BigInt(p?.[field] ?? "0");
         requireD1(n >= 0n, "D1_INCONCLUSIVE_INTERNAL_RESET");
         return n.toString();
       };
-      requireD1(
-        Number.isFinite(r.total_exec_time) && r.total_exec_time >= (p?.total_exec_time ?? 0),
-        "D1_INCONCLUSIVE_INTERNAL_RESET",
-      );
-      return {
+      requireD1(r.total_exec_time >= (p?.total_exec_time ?? 0), "D1_INCONCLUSIVE_INTERNAL_RESET");
+      const delta = {
         ...r,
         calls: subtract("calls"),
         rows: subtract("rows"),
         wal_bytes: subtract("wal_bytes"),
         total_exec_time: r.total_exec_time - (p?.total_exec_time ?? 0),
       };
+      requireD1(
+        delta.calls !== "0" ||
+          (delta.rows === "0" && delta.wal_bytes === "0" && delta.total_exec_time === 0),
+        "D1_INTERNAL_COUNTER_WITHOUT_CALLS",
+      );
+      return delta;
     })
     .filter((r) => BigInt(r.calls) > 0n);
+}
+const internalKey = (r: InternalRow) => `${r.roleid}:${r.queryid}:${r.toplevel}`;
+function requireInternalRows(rows: unknown): asserts rows is InternalRow[] {
+  requireD1(
+    Array.isArray(rows) &&
+      rows.length <= 128 &&
+      rows.every((r) => r && typeof r === "object") &&
+      new Set(rows.map(internalKey)).size === rows.length,
+    "D1_INTERNAL_IDENTITY",
+  );
+  for (const r of rows)
+    requireD1(
+      typeof r.queryid === "string" &&
+        /^-?\d{1,20}$/.test(r.queryid) &&
+        r.queryid !== "0" &&
+        typeof r.roleid === "string" &&
+        /^\d{1,10}$/.test(r.roleid) &&
+        typeof r.toplevel === "boolean" &&
+        typeof r.operation === "string" &&
+        /^[a-z.]{1,64}$/.test(r.operation) &&
+        [r.calls, r.rows, r.wal_bytes].every(
+          (v) => typeof v === "string" && /^\d{1,30}$/.test(v),
+        ) &&
+        Number.isFinite(r.total_exec_time) &&
+        r.total_exec_time >= 0,
+      "D1_INTERNAL_COUNTER_INVALID",
+    );
+}
+
+function requireInternalScope(snapshot: CapturedInternalSnapshot) {
+  const s = snapshot.scope;
+  requireD1(
+    s &&
+      [s.database, s.owner, s.admission, s.worker, s.observer].every(
+        (v) => typeof v === "string" && /^[1-9]\d{0,9}$/.test(v),
+      ) &&
+      new Set([s.owner, s.admission, s.worker, s.observer]).size === 4,
+    "D1_INTERNAL_SCOPE",
+  );
+  requireD1(
+    typeof snapshot.reset === "string" &&
+      /^[0-9 .:+-]{1,64}$/.test(snapshot.reset) &&
+      typeof snapshot.dealloc === "string" &&
+      /^\d{1,30}$/.test(snapshot.dealloc),
+    "D1_INTERNAL_EPOCH",
+  );
+  internalDelta(snapshot, snapshot);
+  requireD1(
+    snapshot.rows.every(
+      (r) => r.operation === "unclassified" || Object.hasOwn(INTERNAL_PLANS.claim, r.operation),
+    ),
+    "D1_INTERNAL_OPERATION",
+  );
+}
+
+function projectInternalRow({
+  queryid,
+  roleid,
+  toplevel,
+  calls,
+  rows,
+  total_exec_time,
+  wal_bytes,
+  operation,
+}: InternalRow): InternalRow {
+  return { queryid, roleid, toplevel, calls, rows, total_exec_time, wal_bytes, operation };
+}
+
+// Exactly three existing observer dispatches. No SQL text or parameter values leave this reader.
+export async function readInternalSnapshot(
+  query: (
+    sql: string,
+    values: unknown[],
+    id: string,
+  ) => Promise<{ rowCount: number | null; rows: Record<string, unknown>[] }>,
+  roles: Roles,
+): Promise<CapturedInternalSnapshot> {
+  const support = await query(
+    `SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_stat_statements') AS installed,current_setting('pg_stat_statements.track',true) AS tracking,current_setting('pg_stat_statements.track_utility',true) AS utilities,current_setting('compute_query_id') AS query_id,stats_reset::text AS reset,dealloc::text,
+    (SELECT oid::text FROM pg_database WHERE datname=current_database()) AS database,
+    (SELECT oid::text FROM pg_roles WHERE rolname=$1) AS owner,
+    (SELECT oid::text FROM pg_roles WHERE rolname=$2) AS admission,
+    (SELECT oid::text FROM pg_roles WHERE rolname=$3) AS worker,
+    current_user::regrole::oid::text AS observer FROM public.pg_stat_statements_info`,
+    [roles.owner, roles.admission, roles.worker],
+    "internal.support",
+  );
+  requireD1(support.rowCount === 1 && support.rows.length === 1, "D1_INTERNAL_INCOMPLETE");
+  const s = support.rows[0];
+  requireD1(
+    s &&
+      s.installed === true &&
+      s.tracking === "all" &&
+      s.utilities === "off" &&
+      s.query_id === "on",
+    "D1_INCONCLUSIVE_INTERNAL_VISIBILITY",
+  );
+  const result = await query(
+    `SELECT queryid::text,userid::text AS roleid,toplevel,calls::text,rows::text,total_exec_time,wal_bytes::text,
+    CASE WHEN regexp_count(query, '/\\*mp_d1:')=1 THEN coalesce(substring(query FROM '/\\*mp_d1:([a-z.]+)\\*/'),'unclassified') ELSE 'unclassified' END AS operation
+    FROM public.pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) ORDER BY userid,queryid,toplevel LIMIT 129`,
+    [],
+    "internal.snapshot",
+  );
+  requireD1(result.rowCount === result.rows.length, "D1_INTERNAL_INCOMPLETE");
+  requireD1(result.rows.length <= 128, "D1_INTERNAL_ROW_LIMIT");
+  const epoch = await query(
+    "SELECT stats_reset::text AS reset,dealloc::text FROM public.pg_stat_statements_info",
+    [],
+    "internal.epoch",
+  );
+  requireD1(
+    epoch.rowCount === 1 && epoch.rows.length === 1 && epoch.rows[0],
+    "D1_INTERNAL_INCOMPLETE",
+  );
+  const e = epoch.rows[0];
+  requireD1(
+    e.reset === s.reset && e.dealloc === s.dealloc,
+    "D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION",
+  );
+  const oid = (value: unknown) => {
+    requireD1(typeof value === "string" && /^[1-9]\d{0,9}$/.test(value), "D1_INTERNAL_SCOPE");
+    return value;
+  };
+  requireD1(typeof e.reset === "string" && typeof e.dealloc === "string", "D1_INTERNAL_EPOCH");
+  requireInternalRows(result.rows);
+  const captured: CapturedInternalSnapshot = {
+    scope: {
+      database: oid(s.database),
+      owner: oid(s.owner),
+      admission: oid(s.admission),
+      worker: oid(s.worker),
+      observer: oid(s.observer),
+    },
+    rows: result.rows.map(projectInternalRow),
+    reset: e.reset,
+    dealloc: e.dealloc,
+  };
+  requireInternalScope(captured);
+  boundedJson(captured, 65_536);
+  return captured;
+}
+
+export function reconcileInternal(
+  before: CapturedInternalSnapshot,
+  after: CapturedInternalSnapshot,
+  plan: keyof typeof INTERNAL_PLANS,
+) {
+  requireInternalScope(before);
+  requireInternalScope(after);
+  requireD1(
+    Object.keys(before.scope).every(
+      (k) => before.scope[k as keyof InternalScope] === after.scope[k as keyof InternalScope],
+    ),
+    "D1_INTERNAL_SCOPE_CHANGED",
+  );
+  const queryOperations = new Map<string, string>();
+  const operationQueries = new Map<string, string>();
+  for (const r of [...before.rows, ...after.rows]) {
+    if (r.operation === "unclassified") continue;
+    requireD1(r.roleid === after.scope.owner, "D1_INTERNAL_ROLE");
+    requireD1(
+      !queryOperations.has(r.queryid) || queryOperations.get(r.queryid) === r.operation,
+      "D1_INTERNAL_OPERATION_ALIAS",
+    );
+    requireD1(
+      !operationQueries.has(r.operation) || operationQueries.get(r.operation) === r.queryid,
+      `D1_INTERNAL_IDENTITY_${r.operation}`,
+    );
+    queryOperations.set(r.queryid, r.operation);
+    operationQueries.set(r.operation, r.queryid);
+  }
+  const delta = internalDelta(before, after);
+  const expected = INTERNAL_PLANS[plan];
+  // SECURITY DEFINER work belongs to the private owner at either nesting flag.
+  // Preserve the old rejection of ALL unclassified nested work, too.
+  for (const r of delta) {
+    requireD1(
+      r.operation !== "unclassified" || (r.toplevel && r.roleid !== after.scope.owner),
+      "D1_INTERNAL_UNCLASSIFIED",
+    );
+    requireD1(
+      [after.scope.owner, after.scope.admission, after.scope.worker, after.scope.observer].includes(
+        r.roleid,
+      ),
+      "D1_INTERNAL_ROLE",
+    );
+    if (r.operation !== "unclassified") {
+      requireD1(r.roleid === after.scope.owner, "D1_INTERNAL_ROLE");
+      requireD1(Object.hasOwn(expected, r.operation), "D1_INTERNAL_UNEXPECTED_OPERATION");
+    }
+  }
+  const internal = delta.filter((r) => r.operation !== "unclassified");
+  for (const [operation, count] of Object.entries(expected)) {
+    const records = internal.filter((r) => r.operation === operation);
+    // Comments are not query identity: never merge different query IDs into a count.
+    requireD1(
+      new Set(records.map((r) => r.queryid)).size === 1,
+      `D1_INTERNAL_IDENTITY_${operation}`,
+    );
+    requireD1(
+      records.reduce((sum, r) => sum + BigInt(r.calls), 0n) === count,
+      `D1_INTERNAL_CALLS_${operation}`,
+    );
+  }
+  return { delta, internal };
+}
+
+// Raw aggregate evidence, both flags, zero-delta baseline rows and epochs included.
+// Fixed projections exclude query text, connection data and unexpected result fields.
+export function internalEvidenceFrames(
+  snapshot: CapturedInternalSnapshot,
+  stage: "before" | "after" | "delta",
+) {
+  requireInternalScope(snapshot);
+  const rows = snapshot.rows.map(projectInternalRow);
+  const parts = Math.max(1, Math.ceil(rows.length / 8));
+  return Array.from({ length: parts }, (_, part) => {
+    const { database, owner, admission, worker, observer } = snapshot.scope;
+    const frame = {
+      stage,
+      scope: { database, owner, admission, worker, observer },
+      reset: snapshot.reset,
+      dealloc: snapshot.dealloc,
+      rowCount: rows.length,
+      part,
+      parts,
+      rows: rows.slice(part * 8, (part + 1) * 8),
+    };
+    boundedJson(frame, 3500);
+    return frame;
+  });
+}
+
+export function reportInternal(
+  id: string,
+  before: CapturedInternalSnapshot,
+  after: CapturedInternalSnapshot,
+) {
+  // Emit before reconciliation, including when a missing operation or epoch change rejects it.
+  for (const [stage, snapshot] of [
+    ["before", before],
+    ["after", after],
+  ] as const)
+    for (const frame of internalEvidenceFrames(snapshot, stage)) report(id, frame);
+  const delta = internalDelta(before, after);
+  for (const frame of internalEvidenceFrames({ ...after, rows: delta }, "delta")) report(id, frame);
 }
 type FixtureEntry = {
   category: "fixture" | "observer" | "cleanup";
@@ -1353,43 +1613,7 @@ export class Fixture {
     );
   }
   async internal() {
-    const supported = (
-      await this.observe(
-        "SELECT EXISTS(SELECT 1 FROM pg_extension WHERE extname='pg_stat_statements') AS installed,current_setting('pg_stat_statements.track',true) AS tracking,stats_reset::text AS reset,dealloc::text FROM public.pg_stat_statements_info",
-        [],
-        "internal.support",
-      )
-    ).rows[0];
-    requireD1(
-      supported.installed && supported.tracking === "all",
-      "D1_INCONCLUSIVE_INTERNAL_VISIBILITY",
-    );
-    // Never return SQL or values. Unlabelled nested work is evidence, not silently omitted.
-    const result = await this.observe(
-      `SELECT queryid::text,userid::text AS roleid,toplevel,calls::text,rows::text,total_exec_time,wal_bytes::text,
-      CASE WHEN query ~ '/\\*mp_d1:[a-z.]+\\*/' THEN substring(query FROM '/\\*mp_d1:([a-z.]+)\\*/') ELSE 'unclassified' END AS operation
-      FROM public.pg_stat_statements WHERE dbid=(SELECT oid FROM pg_database WHERE datname=current_database()) ORDER BY queryid LIMIT 129`,
-      [],
-      "internal.snapshot",
-    );
-    requireD1(result.rows.length <= 128, "D1_INTERNAL_ROW_LIMIT");
-    boundedJson(result.rows, 65_536);
-    const epoch = (
-      await this.observe(
-        "SELECT stats_reset::text AS reset,dealloc::text FROM public.pg_stat_statements_info",
-        [],
-        "internal.epoch",
-      )
-    ).rows[0];
-    requireD1(
-      epoch.reset === supported.reset && epoch.dealloc === supported.dealloc,
-      "D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION",
-    );
-    return {
-      rows: result.rows as InternalRow[],
-      reset: epoch.reset as string,
-      dealloc: epoch.dealloc as string,
-    };
+    return readInternalSnapshot((sql, values, id) => this.observe(sql, values, id), this.roles);
   }
   async prepare(w: Worker) {
     requireD1(
