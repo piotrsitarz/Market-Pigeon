@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   D1Error,
   Invocation,
-  internalDelta,
+  reconcileInternal,
+  reportInternal,
   newInvocation,
   openFixture,
   participants,
@@ -481,42 +482,14 @@ describe("Portable D1 ordinary PostgreSQL falsification (explicit authorization 
     // Admission + opening + three statement guards + three row trackers + checkpoint.
     expect((await f.state()).revision).toBe("9");
     const after = await f.internal();
-    const delta = internalDelta(before, after);
-    const internal = delta.filter((r) => !r.toplevel);
+    reportInternal("PD1-18-internal-statistics", before, after);
+    const { internal } = reconcileInternal(before, after, "claim");
     report("PD1-18-internal", {
       client: i.ledger.snapshot(),
       fixture: f.accounting(),
       internal,
     });
-    expect(internal.length).toBeGreaterThan(0);
-    // Unclassified nested commands block a clean accounting verdict.
-    expect(internal.filter((r) => r.operation === "unclassified")).toEqual([]);
-    for (const id of [
-      "admission.lock",
-      "admission.context",
-      "admission.input",
-      "admission.rotate",
-      "guard.timeouts",
-      "guard.open",
-      "guard.context",
-      "revision.read",
-      "checkpoint.identities",
-      "checkpoint.input",
-      "checkpoint.close",
-      "completion.read",
-    ])
-      expect(
-        internal.filter((r) => r.operation === id).reduce((sum, r) => sum + BigInt(r.calls), 0n),
-      ).toBe(1n);
-    for (const id of ["statement.touch", "row.track"])
-      expect(
-        internal.filter((r) => r.operation === id).reduce((sum, r) => sum + BigInt(r.calls), 0n),
-      ).toBe(3n);
-    expect(
-      internal
-        .filter((r) => r.operation === "admission.identity")
-        .reduce((sum, r) => sum + BigInt(r.calls), 0n),
-    ).toBe(2n);
+    expect(internal.reduce((sum, r) => sum + BigInt(r.calls), 0n)).toBe(20n);
   });
   it("PD1-18: a six-effect three-participant observation specimen accounts for maximum guard work", async () => {
     const i = new Invocation(f, 42, 3);
@@ -533,18 +506,15 @@ describe("Portable D1 ordinary PostgreSQL falsification (explicit authorization 
     for (const id of [1, 2, 3]) await w.update(id);
     await w.checkpoint([1, 2, 3], (revision + 12n).toString(), 6);
     await w.commit();
-    const internal = internalDelta(before, await f.internal()).filter((r) => !r.toplevel);
+    const after = await f.internal();
+    reportInternal("PD1-18-six-effects-statistics", before, after);
+    const { internal } = reconcileInternal(before, after, "observation");
     report("PD1-18-six-effects", {
       client: i.ledger.snapshot(),
       fixture: f.accounting(),
       internal,
     });
-    expect(internal.filter((r) => r.operation === "unclassified")).toEqual([]);
     expect(internal.reduce((sum, r) => sum + BigInt(r.calls), 0n)).toBe(20n);
-    for (const id of ["statement.touch", "row.track"])
-      expect(
-        internal.filter((r) => r.operation === id).reduce((sum, r) => sum + BigInt(r.calls), 0n),
-      ).toBe(6n);
     expect(i.ledger.snapshot()).toMatchObject({ reserved: 42, delegated: 39, attempts: 3 });
     expect((await f.state()).revision).toBe("23");
     expect(await f.probes()).toHaveLength(6);

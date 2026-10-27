@@ -12,6 +12,8 @@ import {
   Fixture,
   fixtureSql,
   internalDelta,
+  internalEvidenceFrames,
+  INTERNAL_PLANS,
   Invocation,
   latch,
   Ledger,
@@ -19,6 +21,9 @@ import {
   participants,
   readBoundedFile,
   readTargetCensus,
+  readInternalSnapshot,
+  reconcileInternal,
+  reportInternal,
   requireDockerStorage,
   requireNativeOwnership,
   serverCode,
@@ -27,6 +32,7 @@ import {
   within,
   TARGET_CENSUS_SQL,
   type InternalRow,
+  type CapturedInternalSnapshot,
 } from "./metadataPortableD1Support.js";
 import { parseArguments, requireSuiteEvidence } from "./runMetadataPortableD1.js";
 import {
@@ -208,6 +214,378 @@ const staleRequest: ChildRequest = {
     manifest: {},
   },
 };
+describe("Portable D1 semantic internal-work accounting regression (offline)", () => {
+  const scope = { database: "10", owner: "20", admission: "21", worker: "22", observer: "23" };
+  const capture = (rows: readonly InternalRow[] = []): CapturedInternalSnapshot => ({
+    scope,
+    rows,
+    reset: "2026-10-26 17:00:00+00",
+    dealloc: "0",
+  });
+  const specimen = (plan: keyof typeof INTERNAL_PLANS = "claim", top = true): InternalRow[] =>
+    // Independent fixtures keep an accidental weakening of the test oracle visible.
+    Object.entries({
+      "guard.timeouts": 1,
+      "guard.open": 1,
+      "guard.context": 1,
+      "revision.read": 1,
+      "checkpoint.identities": 1,
+      "checkpoint.input": 1,
+      "checkpoint.close": 1,
+      "completion.read": 1,
+      ...(plan === "claim"
+        ? {
+            "admission.identity": 2,
+            "admission.lock": 1,
+            "admission.context": 1,
+            "admission.input": 1,
+            "admission.rotate": 1,
+          }
+        : {}),
+      "statement.touch": plan === "claim" ? 3 : 6,
+      "row.track": plan === "claim" ? 3 : 6,
+    }).map(([operation, calls], index) => ({
+      operation,
+      calls: String(calls),
+      queryid: String(index + 1),
+      roleid: scope.owner,
+      toplevel: operation === "completion.read" && top,
+      rows: "1",
+      wal_bytes: "0",
+      total_exec_time: 0.1,
+    }));
+  const reconcile = (rows: InternalRow[], plan: keyof typeof INTERNAL_PLANS = "claim") =>
+    reconcileInternal(capture(), capture(rows), plan);
+  it.each(["claim", "observation"] as const)(
+    "requires the complete %s plan with completion at either nesting flag",
+    (plan) => {
+      for (const top of [true, false]) {
+        const { internal } = reconcile(specimen(plan, top), plan);
+        expect(internal.reduce((n, r) => n + BigInt(r.calls), 0n)).toBe(20n);
+        expect(internal.find((r) => r.operation === "completion.read")).toMatchObject({
+          calls: "1",
+          toplevel: top,
+        });
+      }
+    },
+  );
+  it("rejects the historical nesting filter and absent completion instead of counting zero work", () => {
+    const rows = specimen();
+    expect(() => reconcile(rows.filter((r) => !r.toplevel))).toThrow(
+      "D1_INTERNAL_IDENTITY_completion.read",
+    );
+    expect(() => reconcile(rows.filter((r) => r.operation !== "completion.read"))).toThrow(
+      "D1_INTERNAL_IDENTITY_completion.read",
+    );
+  });
+  it("requires every operation, including all six-effect observation operations", () => {
+    for (const plan of ["claim", "observation"] as const)
+      for (const { operation } of specimen(plan))
+        expect(() =>
+          reconcile(
+            specimen(plan).filter((r) => r.operation !== operation),
+            plan,
+          ),
+        ).toThrow(`D1_INTERNAL_IDENTITY_${operation}`);
+  });
+  it("rejects zero delta and overcounted completion, even when a record exists", () => {
+    const rows = specimen();
+    const baseline = rows.map((r) => ({ ...r, calls: "0", rows: "0", total_exec_time: 0 }));
+    expect(() => reconcileInternal(capture(rows), capture(rows), "claim")).toThrow(
+      "D1_INTERNAL_IDENTITY",
+    );
+    for (const calls of ["0", "2"])
+      expect(() =>
+        reconcileInternal(
+          capture(baseline),
+          capture(
+            rows.map((r) =>
+              r.operation === "completion.read"
+                ? { ...r, calls, rows: calls, total_exec_time: Number(calls) }
+                : r,
+            ),
+          ),
+          "claim",
+        ),
+      ).toThrow(
+        calls === "0"
+          ? "D1_INTERNAL_IDENTITY_completion.read"
+          : "D1_INTERNAL_CALLS_completion.read",
+      );
+  });
+  it("rejects duplicate keys, split operation identities and excess work across nesting flags", () => {
+    const rows = specimen(),
+      completion = rows.find((r) => r.operation === "completion.read")!;
+    expect(() => reconcile([...rows, completion])).toThrow("D1_INTERNAL_IDENTITY");
+    expect(() => reconcile([...rows, { ...completion, queryid: "999" }])).toThrow(
+      "D1_INTERNAL_IDENTITY_completion.read",
+    );
+    expect(() => reconcile([...rows, { ...completion, toplevel: false }])).toThrow(
+      "D1_INTERNAL_CALLS_completion.read",
+    );
+  });
+  it("keeps identity stable and preserves both nesting keys in the delta", () => {
+    const r = specimen()[0];
+    const before = capture([{ ...r, calls: "3" }]);
+    const after = capture([
+      { ...r, calls: "4" },
+      { ...r, toplevel: true },
+    ]);
+    expect(internalDelta(before, after)).toHaveLength(2);
+    expect(() =>
+      internalDelta(before, capture([{ ...r, calls: "4", operation: "completion.read" }])),
+    ).toThrow("D1_INTERNAL_IDENTITY");
+  });
+  it("rejects cross-flag operation aliases and identity drift even if the old key has zero delta", () => {
+    const rows = specimen(),
+      completion = rows.find((r) => r.operation === "completion.read")!;
+    expect(() =>
+      reconcile(
+        rows.map((r) =>
+          r.operation === "completion.read" ? { ...r, queryid: rows[0].queryid } : r,
+        ),
+      ),
+    ).toThrow("D1_INTERNAL_OPERATION_ALIAS");
+    expect(() =>
+      reconcileInternal(
+        capture([{ ...completion, queryid: "999" }]),
+        capture([...rows, { ...completion, queryid: "999" }]),
+        "claim",
+      ),
+    ).toThrow("D1_INTERNAL_IDENTITY_completion.read");
+  });
+  it("binds semantic work to the private owner and rejects every unexplained nested or owner statement", () => {
+    const rows = specimen();
+    expect(() =>
+      reconcile(
+        rows.map((r) => (r.operation === "completion.read" ? { ...r, roleid: scope.worker } : r)),
+      ),
+    ).toThrow("D1_INTERNAL_ROLE");
+    for (const toplevel of [true, false])
+      expect(() =>
+        reconcile([...rows, { ...rows[0], queryid: "999", operation: "unclassified", toplevel }]),
+      ).toThrow("D1_INTERNAL_UNCLASSIFIED");
+    expect(() =>
+      reconcile([
+        ...rows,
+        { ...rows[0], queryid: "999", operation: "unclassified", roleid: scope.worker },
+      ]),
+    ).toThrow("D1_INTERNAL_UNCLASSIFIED");
+    expect(() =>
+      reconcile([
+        ...rows,
+        { ...rows[0], queryid: "999", operation: "unclassified", roleid: "999", toplevel: true },
+      ]),
+    ).toThrow("D1_INTERNAL_ROLE");
+  });
+  it("retains caller/observer aggregates without reclassifying them as internal or client dispatch counts", () => {
+    const caller = {
+      ...specimen()[0],
+      queryid: "999",
+      roleid: scope.worker,
+      toplevel: true,
+      operation: "unclassified",
+      calls: "999",
+    };
+    const result = reconcile([...specimen(), caller]);
+    expect(result.delta).toContainEqual(caller);
+    expect(result.internal).not.toContainEqual(caller);
+  });
+  it("rejects unexpected, malformed and aliased operation attribution", () => {
+    const rows = specimen();
+    expect(() =>
+      reconcile(
+        rows.map((r) => (r.operation === "completion.read" ? { ...r, operation: "other" } : r)),
+      ),
+    ).toThrow("D1_INTERNAL_OPERATION");
+    expect(() =>
+      reconcile(
+        specimen("observation").concat({ ...rows[0], queryid: "999", operation: "admission.lock" }),
+        "observation",
+      ),
+    ).toThrow("D1_INTERNAL_UNEXPECTED_OPERATION");
+    expect(() =>
+      reconcile(
+        rows.map((r) =>
+          r.operation === "completion.read" ? { ...r, operation: "guard.context" } : r,
+        ),
+      ),
+    ).toThrow("D1_INTERNAL_IDENTITY_guard.context");
+  });
+  it("rejects changed database/roles, resets, eviction and partial baselines", () => {
+    const rows = specimen();
+    for (const key of Object.keys(scope))
+      expect(() =>
+        reconcileInternal(
+          capture(),
+          { ...capture(rows), scope: { ...scope, [key]: "999" } },
+          "claim",
+        ),
+      ).toThrow("D1_INTERNAL_SCOPE_CHANGED");
+    expect(() => reconcileInternal(capture(), { ...capture(rows), dealloc: "1" }, "claim")).toThrow(
+      "D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION",
+    );
+    expect(() =>
+      reconcileInternal(capture(), { ...capture(rows), reset: "2026-10-27 17:00:00+00" }, "claim"),
+    ).toThrow("D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION");
+    expect(() => reconcileInternal(capture(rows), capture(rows.slice(1)), "claim")).toThrow(
+      "D1_INCONCLUSIVE_INTERNAL_EVICTION",
+    );
+  });
+  it.each([null, undefined, 1, "-1", "1.1", "", "1e3"])(
+    "rejects incomplete/non-integer counters: %s",
+    (calls) => {
+      const rows = specimen();
+      expect(() => reconcile([{ ...rows[0], calls } as InternalRow, ...rows.slice(1)])).toThrow(
+        "D1_INTERNAL_COUNTER_INVALID",
+      );
+    },
+  );
+  it("rejects counters/time advancing without any execution call", () => {
+    const r = specimen()[0];
+    expect(() => internalDelta(capture([r]), capture([{ ...r, rows: "2" }]))).toThrow(
+      "D1_INTERNAL_COUNTER_WITHOUT_CALLS",
+    );
+  });
+  const support = () => ({
+    installed: true,
+    tracking: "all",
+    utilities: "off",
+    query_id: "on",
+    reset: capture().reset,
+    dealloc: "0",
+    ...scope,
+  });
+  const response = (rows: Record<string, unknown>[]) => ({ rows, rowCount: rows.length });
+  const responses = () => [
+    response([support()]),
+    response(specimen()),
+    response([{ reset: capture().reset, dealloc: "0" }]),
+  ];
+  const reader = (results = responses()) => {
+    const query = vi.fn();
+    for (const result of results) query.mockResolvedValueOnce(result);
+    return { query, read: () => readInternalSnapshot(query, roles) };
+  };
+  it("collects a complete unfiltered snapshot with three SELECT dispatches and explicit role binding", async () => {
+    const { query, read } = reader();
+    const snapshot = await read();
+    expect(snapshot).toEqual(capture(specimen()));
+    expect(query).toHaveBeenCalledTimes(3);
+    expect(query.mock.calls.map((c) => c[2])).toEqual([
+      "internal.support",
+      "internal.snapshot",
+      "internal.epoch",
+    ]);
+    expect(query.mock.calls[0][1]).toEqual([roles.owner, roles.admission, roles.worker]);
+    for (const [sql] of query.mock.calls) expect(sql.trim()).toMatch(/^SELECT /);
+    const sql = query.mock.calls[1][0];
+    expect(sql).not.toMatch(/toplevel\s*=/i);
+    expect(sql).toContain("regexp_count(query, '/\\*mp_d1:')=1");
+    expect(sql).toContain("LIMIT 129");
+  });
+  it("discards unexpected raw fields at the reader boundary and never retries collection errors", async () => {
+    const results = responses();
+    results[1] = response(
+      specimen().map((r) => ({ ...r, query: "SECRET_SQL", password: "SECRET_PASSWORD" })),
+    );
+    expect(JSON.stringify(await reader(results).read())).not.toContain("SECRET");
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce(results[0])
+      .mockRejectedValueOnce(new D1Error("D1_SYNTHETIC_COLLECTION_ERROR"));
+    await expect(readInternalSnapshot(query, roles)).rejects.toThrow(
+      "D1_SYNTHETIC_COLLECTION_ERROR",
+    );
+    expect(query).toHaveBeenCalledTimes(2);
+  });
+  it.each([0, 1, 2])(
+    "rejects partial and duplicate reader result sets at dispatch %s",
+    async (index) => {
+      for (const rowCount of [0, null, 999]) {
+        const results = responses();
+        results[index] = { ...results[index], rowCount } as (typeof results)[number];
+        await expect(reader(results).read()).rejects.toThrow("D1_INTERNAL_INCOMPLETE");
+      }
+      if (index !== 1) {
+        const results = responses();
+        results[index] = response([...results[index].rows, ...results[index].rows]);
+        await expect(reader(results).read()).rejects.toThrow("D1_INTERNAL_INCOMPLETE");
+      }
+    },
+  );
+  it.each(["installed", "tracking", "utilities", "query_id"])(
+    "fails closed on missing instrumentation: %s",
+    async (key) => {
+      const results = responses();
+      results[0] = response([{ ...support(), [key]: null }]);
+      const { query, read } = reader(results);
+      await expect(read()).rejects.toThrow("D1_INCONCLUSIVE_INTERNAL_VISIBILITY");
+      expect(query).toHaveBeenCalledTimes(1);
+    },
+  );
+  it("rejects truncation, reset during collection and missing ownership identity", async () => {
+    const results = responses();
+    results[1] = response(Array.from({ length: 129 }, () => specimen()[0]));
+    await expect(reader(results).read()).rejects.toThrow("D1_INTERNAL_ROW_LIMIT");
+    const reset = responses();
+    reset[2] = response([{ reset: capture().reset, dealloc: "1" }]);
+    await expect(reader(reset).read()).rejects.toThrow(
+      "D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION",
+    );
+    const missing = responses();
+    missing[0] = response([{ ...support(), owner: null }]);
+    await expect(reader(missing).read()).rejects.toThrow("D1_INTERNAL_SCOPE");
+  });
+  it("emits lossless bounded frames with row counts/part indexes and no extra fields or SQL", () => {
+    const rows = specimen().map((r) => ({
+      ...r,
+      query: "SECRET_SQL",
+      password: "SECRET_PASSWORD",
+    }));
+    const frames = internalEvidenceFrames(
+      {
+        ...capture(rows),
+        scope: { ...scope, password: "SECRET_SCOPE" },
+      } as CapturedInternalSnapshot,
+      "after",
+    );
+    expect(frames).toHaveLength(2);
+    expect(frames.flatMap((f) => f.rows)).toEqual(specimen());
+    expect(frames.map((f) => f.part)).toEqual([0, 1]);
+    for (const frame of frames) {
+      expect(frame).toMatchObject({ rowCount: rows.length, parts: 2, scope, stage: "after" });
+      expect(Buffer.byteLength(JSON.stringify(frame))).toBeLessThanOrEqual(3500);
+      expect(JSON.stringify(frame)).not.toContain("SECRET");
+    }
+    expect(internalEvidenceFrames(capture(), "before")).toMatchObject([
+      { rowCount: 0, part: 0, parts: 1, rows: [] },
+    ]);
+  });
+  it("retains all raw aggregate evidence before a missing-operation verdict, without inventing completion", () => {
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    const after = capture(specimen().filter((r) => r.operation !== "completion.read"));
+    reportInternal("PD1-offline-accounting", capture(), after);
+    const frames = log.mock.calls.map(([s]) => JSON.parse(s).details);
+    expect(frames.map((f) => f.stage)).toEqual(["before", "after", "after", "delta", "delta"]);
+    expect(frames.filter((f) => f.stage === "delta").flatMap((f) => f.rows)).toEqual(after.rows);
+    expect(() => reconcileInternal(capture(), after, "claim")).toThrow(
+      "D1_INTERNAL_IDENTITY_completion.read",
+    );
+  });
+  it("retains both raw snapshots before rejecting a reset and emits no invented delta", () => {
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
+    expect(() =>
+      reportInternal("PD1-offline-reset", capture(), { ...capture(specimen()), dealloc: "1" }),
+    ).toThrow("D1_INCONCLUSIVE_INTERNAL_RESET_OR_EVICTION");
+    expect(log.mock.calls.map(([s]) => JSON.parse(s).details.stage)).toEqual([
+      "before",
+      "after",
+      "after",
+    ]);
+  });
+});
+
 describe("Portable D1 offline admission and accounting", () => {
   it.each([
     {},

@@ -1,0 +1,969 @@
+{
+  "event": "d1_controlled_replacement",
+  "baseline": "9d9940c935ede3a2d2b7d0ef16d9e87f0830f5d1",
+  "originalAttempt": {
+    "event": "d1_provisioning_stopped",
+    "baseline": "9d9940c935ede3a2d2b7d0ef16d9e87f0830f5d1",
+    "status": "INCONCLUSIVE",
+    "stage": "docker_start",
+    "reason": "local_log_driver_compression_incompatible_with_max_file_1",
+    "containerId": "4d84d69e9e41857f0d98c8c04231a481a203fbf552550be13a4824eaffcdbc80",
+    "containerName": "mp-b2ba-c5cefb2149904caeaaed3d126144c41a",
+    "runId": "c5cefb2149904caeaaed3d126144c41a",
+    "image": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "imageId": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "dockerEndpoint": "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "ownershipVerified": true,
+    "containerStatus": "created",
+    "running": false,
+    "pid": 0,
+    "startedAt": "0001-01-01T00:00:00Z",
+    "hostPort": null,
+    "serverVersion": null,
+    "systemIdentifier": null,
+    "targetManifestCreated": false,
+    "preflightStatus": "NOT_RUN",
+    "fixtureInstalled": false,
+    "proofExecuted": false,
+    "resources": {
+      "portBindings": {
+        "5432/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": ""
+          }
+        ]
+      },
+      "privileged": false,
+      "pidMode": "",
+      "networkMode": "bridge",
+      "memoryBytes": 536870912,
+      "nanoCpus": 1000000000,
+      "logConfig": {
+        "Type": "local",
+        "Config": {
+          "max-file": "1",
+          "max-size": "1m"
+        }
+      },
+      "pidsLimit": 64,
+      "memorySwapBytes": 536870912,
+      "tmpfs": {
+        "/var/lib/postgresql/data": "rw,size=256m"
+      },
+      "restartPolicy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      },
+      "mounts": []
+    },
+    "preExistingResourcesTargeted": false,
+    "cleanupPerformed": false,
+    "observedAtUtc": "2026-10-26T18:01:43.3224283Z"
+  },
+  "originalRemoval": {
+    "containerId": "4d84d69e9e41857f0d98c8c04231a481a203fbf552550be13a4824eaffcdbc80",
+    "containerName": "mp-b2ba-c5cefb2149904caeaaed3d126144c41a",
+    "runId": "c5cefb2149904caeaaed3d126144c41a",
+    "identityStateResourcesVerified": true,
+    "mountsAndAssociatedVolumes": 0,
+    "inspectionArrayDecoded": true,
+    "status": "REMOVED_ABSENCE_CONFIRMED",
+    "force": false,
+    "deleteVolumes": false,
+    "removedAtUtc": "2026-10-26T18:22:48.4312853Z",
+    "otherInventoryUnchanged": true
+  },
+  "untouchedInventory": [
+    "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be|market_pigeon-postgres-1|running|127.0.0.1:5432-\u003e5432/tcp",
+    "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe|market-pigeon-postgres|exited|0.0.0.0:5432-\u003e5432/tcp",
+    "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981|eco-postgres|exited|0.0.0.0:5432-\u003e5432/tcp",
+    "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183|odoo-odoo-1|exited|",
+    "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832|odoo-db-1|exited|5432/tcp",
+    "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329|multi-container-app-todo-app-1|exited|",
+    "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27|multi-container-app-todo-database-1|exited|",
+    "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959|welcome-to-docker|exited|"
+  ],
+  "replacement": {
+    "status": "VERIFIED_READONLY_PREFLIGHT_PASS",
+    "creationAttempts": 1,
+    "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+    "containerName": "mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+    "runId": "d4c57f8212764b36a98d5f65584c4761",
+    "image": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "dockerEndpoint": "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "targetFile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\target.json",
+    "preflightStatus": "PASS",
+    "fixtureInstalled": false,
+    "proofExecuted": true,
+    "preflightScriptSha256": "C2E38EC33BFC2C4A83ABA1745BF43E91380EEC1397045B09190B6736462F30CF",
+    "planSha256AtProvisioning": "B88E20737949D86405508C567178B34D6DF0B4C957A320538F4E95659F83D592",
+    "imageId": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "port": 65462,
+    "host": "127.0.0.1",
+    "manifestPrivate": true,
+    "manifestBytes": 354,
+    "otherInventoryUnchanged": true,
+    "createdAtUtc": "2026-10-26T18:24:01.1449199Z",
+    "logging": {
+      "compress": "false",
+      "driver": "local",
+      "maxSize": "1m",
+      "maxFile": "1"
+    },
+    "preflightReceipt": {
+      "event": "d1_readonly_preflight_passed",
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "runId": "d4c57f8212764b36a98d5f65584c4761",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "version": 160011,
+      "systemIdentifier": "7701044041030340647",
+      "census": {
+        "n": 0,
+        "databases": 0,
+        "roles": 0
+      },
+      "sqlDispatches": 5,
+      "readOnly": true,
+      "passwordRejection": "28P01",
+      "peerBackends": 0,
+      "hbaRuleCount": 7,
+      "settingsVerified": 22,
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "fixtureInstalled": false
+    },
+    "preflightExitCode": 0,
+    "preflightCompletedAtUtc": "2026-10-26T18:25:06.0876739Z",
+    "verifiedLimits": {
+      "memoryBytes": 536870912,
+      "memoryPlusSwapBytes": 536870912,
+      "cpus": 1,
+      "pids": 64,
+      "pgdataTmpfsMiB": 256,
+      "maxConnections": 16,
+      "basis": "independent_preflight_resource_and_settings_predicates"
+    },
+    "durabilityVerified": {
+      "fsync": "on",
+      "primary": true,
+      "synchronousCommit": "on",
+      "fullPageWrites": "on"
+    },
+    "preparedTransactionsEnabled": false,
+    "cleanup": {
+      "performed": false,
+      "authorizationRequired": true,
+      "verifyFullIdNameNoncePurposeImageMounts": true,
+      "requireAuthorizedGracefulStop": true,
+      "requireState": "exited",
+      "requireRunning": false,
+      "requirePid": 0,
+      "force": false,
+      "removeVolumes": false,
+      "commandAfterChecks": "docker --host npipe:////./pipe/dockerDesktopLinuxEngine rm f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "confirmExactIdAbsence": true
+    }
+  },
+  "proofExecuted": true,
+  "fixtureInstalled": false,
+  "safeExecution": {
+    "status": "FAIL_STOPPED_NO_RERUN",
+    "group": "safe",
+    "launcherAttempts": 1,
+    "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+    "host": "127.0.0.1",
+    "port": 65462,
+    "systemIdentifier": "7701044041030340647",
+    "targetFile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\target.json",
+    "manifestSha256": "1CEA2D7FCA8D88579EBC36E4DA4F3479A3435B97166F785A476D5F2245AFDCFD",
+    "manifestPrivate": true,
+    "baseline": "9d9940c935ede3a2d2b7d0ef16d9e87f0830f5d1",
+    "harnessSha256": {
+      "packages/db/test/runMetadataPortableD1.ts": "12043085122852C9FDCC18E4079CEBB1FA35E74CC37C4A90368D0B8CBBB4736F",
+      "packages/db/test/metadataPortableD1Support.ts": "44D2AD76886D93A96079A7CD154CA5EB65CFC0E2223B6CA144030D263C820086",
+      "packages/db/test/metadataPortableD1.safe.d1.ts": "8AE5640D2A1750B2203741394073E4266CD2355D897CC18CF3BEB9B8B510A78F",
+      "packages/db/test/postgresHarness.ts": "0D8B333E7D31B48DCD54B90D6D1B6826903A990BEF40CB6181E49B38C970138B",
+      "packages/db/test/dockerTestSupport.ts": "269BA6CD0123DC541675D8A49EFC88BFD5D7DA009603B5F0A4F33BC083BBB2BB",
+      "packages/db/vitest.portable-d1.config.ts": "EA587305EB2D3C7C2BA9CA633490E77DE86B77DC856FF029424AEFE8D886850A",
+      "packages/db/package.json": "03B3CBD84C0AFA561A26990555341A2B6FF0A5D94414E7759EDD0BC413CA351E",
+      "pnpm-lock.yaml": "630507FCE32C0E5095BB67CE8653F5BDDBA049CB6EB71607F6B874E05082B1E2"
+    },
+    "otherInventoryBefore": [
+      "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be|market_pigeon-postgres-1|running|127.0.0.1:5432-\u003e5432/tcp",
+      "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe|market-pigeon-postgres|exited|0.0.0.0:5432-\u003e5432/tcp",
+      "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981|eco-postgres|exited|0.0.0.0:5432-\u003e5432/tcp",
+      "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183|odoo-odoo-1|exited|",
+      "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832|odoo-db-1|exited|5432/tcp",
+      "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329|multi-container-app-todo-app-1|exited|",
+      "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27|multi-container-app-todo-database-1|exited|",
+      "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959|welcome-to-docker|exited|"
+    ],
+    "proofExecuted": true,
+    "preflightStatus": "PASS",
+    "preflightStartedAtUtc": "2026-10-26T18:48:23.8734958Z",
+    "preflightReceipt": {
+      "event": "d1_readonly_preflight_passed",
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "runId": "d4c57f8212764b36a98d5f65584c4761",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "version": 160011,
+      "systemIdentifier": "7701044041030340647",
+      "census": {
+        "n": 0,
+        "databases": 0,
+        "roles": 0
+      },
+      "sqlDispatches": 5,
+      "readOnly": true,
+      "passwordRejection": "28P01",
+      "peerBackends": 0,
+      "hbaRuleCount": 7,
+      "settingsVerified": 22,
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "fixtureInstalled": false
+    },
+    "environmentAllowlistVerified": true,
+    "preflightExitCode": 0,
+    "preflightCompletedAtUtc": "2026-10-26T18:48:25.9376567Z",
+    "launchStartedAtUtc": "2026-10-26T18:50:05.0812406Z",
+    "launcherCommand": "pnpm.cmd --filter @market-pigeon/db test:portable-d1 --group safe --target-file \u003cverified-private-manifest\u003e --execute AUTHORIZED_DISPOSABLE_D1_EXECUTION",
+    "resourceSampleBefore": {
+      "peak": false,
+      "sample": "0.00%|71.36MiB / 512MiB|6|23.2MB / 8.19kB|9.46kB / 7.42kB",
+      "format": "cpuPercent|memoryUsageAndLimit|pids|blockIO|netIO"
+    },
+    "launcherExitCode": 1,
+    "launcherCompletedNormally": false,
+    "launchElapsedMs": 49977.679,
+    "launchCompletedAtUtc": "2026-10-26T18:50:55.1176875Z",
+    "sanitizedOutput": [
+      "$ tsx test/runMetadataPortableD1.ts \"--group\" \"safe\" \"--target-file\" \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\\\target.json\" \"--execute\" \"AUTHORIZED_DISPOSABLE_D1_EXECUTION\"",
+      "",
+      " RUN  v3.2.7 C:/Users/Administrator/Desktop/playground/Market_Pigeon/packages/db",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until commit",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-01-commit\",\"details\":{\"old\":{\"reserved\":48,\"attempts\":2,\"attempted\":16,\"denied\":0,\"delegated\":16,\"acknowledged\":16,\"rejected\":0,\"unresolved\":0,\"setupMs\":30.08939999999984,\"cleanupMs\":3.082999999999629,\"processingMs\":48.01299999999992,\"ordinaryMs\":95.5011000000004,\"terminalMs\":0},\"replacement\":{\"reserved\":32,\"attempts\":1,\"attempted\":6,\"denied\":0,\"delegated\":6,\"acknowledged\":5,\"rejected\":1,\"unresolved\":0,\"setupMs\":59.05029999999988,\"cleanupMs\":0,\"processingMs\":48.11939999999868,\"ordinaryMs\":0,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until rollback",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-01-rollback\",\"details\":{\"old\":{\"reserved\":48,\"attempts\":2,\"attempted\":14,\"denied\":0,\"delegated\":14,\"acknowledged\":14,\"rejected\":0,\"unresolved\":0,\"setupMs\":23.53349999999955,\"cleanupMs\":2.753099999999904,\"processingMs\":24.669200000001183,\"ordinaryMs\":62.3091000000004,\"terminalMs\":0},\"replacement\":{\"reserved\":32,\"attempts\":1,\"attempted\":8,\"denied\":0,\"delegated\":8,\"acknowledged\":8,\"rejected\":0,\"unresolved\":0,\"setupMs\":40.203599999999824,\"cleanupMs\":0,\"processingMs\":30.898800000000847,\"ordinaryMs\":0,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 1 participant probe effects and checkpoint commit together",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-09-commit\",\"details\":{\"n\":1,\"ledger\":{\"reserved\":48,\"attempts\":2,\"attempted\":18,\"denied\":0,\"delegated\":18,\"acknowledged\":18,\"rejected\":0,\"unresolved\":0,\"setupMs\":49.908299999999144,\"cleanupMs\":0,\"processingMs\":57.64480000000549,\"ordinaryMs\":61.00459999999657,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 3 participant probe effects and checkpoint commit together",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-09-commit\",\"details\":{\"n\":3,\"ledger\":{\"reserved\":48,\"attempts\":2,\"attempted\":22,\"denied\":0,\"delegated\":22,\"acknowledged\":22,\"rejected\":0,\"unresolved\":0,\"setupMs\":49.176800000001094,\"cleanupMs\":0,\"processingMs\":70.00179999999091,\"ordinaryMs\":66.40710000000036,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal\",\"details\":{\"client\":{\"reserved\":24,\"attempts\":2,\"attempted\":22,\"denied\":0,\"delegated\":22,\"acknowledged\":22,\"rejected\":0,\"unresolved\":0,\"setupMs\":52.2497000000003,\"cleanupMs\":0,\"processingMs\":85.04690000000119,\"ordinaryMs\":84.45079999999871,\"terminalMs\":0},\"fixture\":{\"categories\":{\"fixture\":{\"attempted\":39,\"delegated\":39,\"acknowledged\":39,\"rejected\":0,\"unresolved\":0,\"denied\":0},\"observer\":{\"attempted\":7,\"delegated\":7,\"acknowledged\":7,\"rejected\":0,\"unresolved\":0,\"denied\":0},\"cleanup\":{\"attempted\":0,\"delegated\":0,\"acknowledged\":0,\"rejected\":0,\"unresolved\":0,\"denied\":0}},\"fixtureAttempted\":46,\"fixtureDelegated\":46,\"invocationCharges\":22,\"childReserved\":0,\"childConnectionReserved\":0,\"cleanup\":0,\"ddlUncertain\":false,\"connectionAttempts\":7,\"passwordRejections\":3},\"internal\":[{\"queryid\":\"146544405889472781\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":1.297121,\"wal_bytes\":\"1032\",\"operation\":\"row.track\"},{\"queryid\":\"-1667289899788238938\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.5876539999999999,\"wal_bytes\":\"308\",\"operation\":\"guard.open\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.019402000000000003,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"3888786654308136570\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.181116,\"wal_bytes\":\"0\",\"operation\":\"admission.identity\"},{\"queryid\":\"399008511786698407\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.079808,\"wal_bytes\":\"0\",\"operation\":\"admission.input\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.028603,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"4681441586080603930\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.205119,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.030803000000000004,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"-6361209113911984126\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.033303000000000006,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"6422805978972529601\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.077507,\"wal_bytes\":\"54\",\"operation\":\"admission.lock\"},{\"queryid\":\"6924636269179363951\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.288426,\"wal_bytes\":\"674\",\"operation\":\"checkpoint.close\"},{\"queryid\":\"6966465332370866968\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.035404000000000005,\"wal_bytes\":\"0\",\"operation\":\"admission.context\"},{\"queryid\":\"-7288888064625472259\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.475844,\"wal_bytes\":\"278\",\"operation\":\"admission.rotate\"},{\"queryid\":\"8929567770978092081\",\"roleid\":\"20398\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":1.2742179999999999,\"wal_bytes\":\"933\",\"operation\":\"statement.touch\"}]}}",
+      "",
+      " ❯ test/metadataPortableD1.safe.d1.ts (43 tests | 1 failed) 40220ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: a real all-zero bootstrap census is accepted before any fixture DDL  942ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: a real incomplete aggregate projection cannot supply census evidence  800ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: a real catalog permission failure is not treated as an empty census  782ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until commit  1057ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until rollback  923ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-02/05: takeover commits before a stale worker reconnects and guards  948ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SELECT * FROM mp_d1.execution_control  776ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SELECT mp_d1.admission_read()  732ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SELECT mp_d1.rotate(0,\u002700000000-0000-0000-0000-000000000001\u0027,decode(repeat(\u002700\u0027,32),\u0027hex\u0027),\u0027ACQUIRE\u0027,\u002700000000-0000-0000-0000-000000000001\u0027,ARRAY[1])  967ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: DELETE FROM mp_d1.probe  1082ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: TRUNCATE mp_d1.probe  999ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: ALTER TABLE mp_d1.probe DISABLE TRIGGER ALL  867ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SET session_replication_role=replica  901ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: CREATE TABLE mp_d1.evil(id integer)  1069ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: CREATE TEMP TABLE execution_control(id integer)  977ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: COPY mp_d1.probe FROM \u0027/nonexistent-d1-fixture-file\u0027  991ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-05/06: direct DML, forged GUCs and role escalation cannot mint authority  1252ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-07: a SERIALIZABLE snapshot established before takeover cannot write  1129ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 1 participant probe effects and checkpoint commit together  1008ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 3 participant probe effects and checkpoint commit together  946ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: last CAS failure rolls back all three participants and checkpoint  1242ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: a fourth participant aborts rather than truncating the set  903ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: recovery cannot truncate an already sealed three-participant manifest  1130ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: missing checkpoint rejects commit  796ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: missing checkpoint rejects immediate  878ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: protected DML after checkpoint is denied  831ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: forcing completion immediately cannot reopen protected DML  779ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: deferred completion rejects asynchronous durability at COMMIT  901ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: a second guard in the same transaction cannot reopen a completed phase  1267ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: rolling back the guard savepoint cannot retain working authority  1331ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: ON CONFLICT DO NOTHING does not count a candidate as an affected participant  1047ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-13: the seventh protected statement is rejected by the database  803ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-13: one bulk statement cannot hide seven affected rows  896ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06/13: expired authority cannot open a write phase  910ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong secret is rejected  803ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong run is rejected  959ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong intent is rejected  971ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong generation is rejected  1002ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong profile is rejected  872ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: missing control state cannot be replaced or admitted  847ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: exhausted control state cannot be replaced or admitted  960ms",
+      "   × Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled 942ms",
+      "     → expected 0n to be 1n // Object.is equality",
+      "   · Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-18: a six-effect three-participant observation specimen accounts for maximum guard work",
+      "System.Management.Automation.RemoteException",
+      "⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯",
+      "System.Management.Automation.RemoteException",
+      " FAIL  test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled",
+      "AssertionError: expected 0n to be 1n // Object.is equality",
+      "System.Management.Automation.RemoteException",
+      "- Expected",
+      "+ Received",
+      "System.Management.Automation.RemoteException",
+      "- 1n",
+      "+ 0n",
+      "System.Management.Automation.RemoteException",
+      " ❯ test/metadataPortableD1.safe.d1.ts:510:9",
+      "    508|       expect(",
+      "    509|         internal.filter((r) =\u003e r.operation === id).reduce((sum, r) =\u003e …",
+      "    510|       ).toBe(1n);",
+      "       |         ^",
+      "    511|     for (const id of [\"statement.touch\", \"row.track\"])",
+      "    512|       expect(",
+      "System.Management.Automation.RemoteException",
+      "⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯",
+      "System.Management.Automation.RemoteException",
+      "",
+      " Test Files  1 failed (1)",
+      "      Tests  1 failed | 41 passed (43)",
+      "   Start at  19:50:12",
+      "   Duration  42.34s (transform 171ms, setup 0ms, collect 400ms, tests 40.22s, environment 0ms, prepare 1.16s)",
+      "",
+      "D1_SUITE_NOT_PASSED",
+      "C:\\Users\\Administrator\\Desktop\\playground\\Market_Pigeon\\packages\\db:",
+      "[ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL] @market-pigeon/db@0.1.0 test:portable-d1: `tsx test/runMetadataPortableD1.ts \"--group\" \"safe\" \"--target-file\" \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\\\target.json\" \"--execute\" \"AUTHORIZED_DISPOSABLE_D1_EXECUTION\"`",
+      "Exit status 1"
+    ],
+    "capturedBytes": 14943,
+    "outputOverflow": false,
+    "redactionCount": 0,
+    "resourceSampleAfter": {
+      "peak": false,
+      "sample": "8.76%|103.2MiB / 512MiB|6|23.2MB / 8.19kB|1.43MB / 629kB",
+      "format": "cpuPercent|memoryUsageAndLimit|pids|blockIO|netIO"
+    },
+    "cleanupAudit": {
+      "status": "PASS",
+      "exitCode": 0,
+      "readOnly": true,
+      "elapsedMs": 1956.359,
+      "completedAtUtc": "2026-10-26T18:53:19.7950719Z",
+      "destructiveCleanupPerformed": false,
+      "suiteRerun": false,
+      "receipt": {
+        "event": "d1_readonly_preflight_passed",
+        "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+        "runId": "d4c57f8212764b36a98d5f65584c4761",
+        "host": "127.0.0.1",
+        "port": 65462,
+        "version": 160011,
+        "systemIdentifier": "7701044041030340647",
+        "census": {
+          "n": 0,
+          "databases": 0,
+          "roles": 0
+        },
+        "sqlDispatches": 5,
+        "readOnly": true,
+        "passwordRejection": "28P01",
+        "peerBackends": 0,
+        "hbaRuleCount": 7,
+        "settingsVerified": 22,
+        "logging": {
+          "driver": "local",
+          "maxSize": "1m",
+          "maxFile": "1",
+          "compress": "false"
+        },
+        "fixtureInstalled": false
+      },
+      "otherInventoryUnchanged": true
+    },
+    "classification": "FAIL",
+    "testCounts": {
+      "collected": 43,
+      "passed": 41,
+      "failed": 1,
+      "notRun": 1,
+      "testFiles": 1
+    },
+    "failure": {
+      "case": "PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled",
+      "location": "packages/db/test/metadataPortableD1.safe.d1.ts:510",
+      "kind": "INTERNAL_STATISTICS_ASSERTION",
+      "postgresSqlState": null,
+      "operation": "completion.read",
+      "expectedCalls": "1",
+      "observedCallsInRetainedNestedSubset": "0",
+      "launcherCode": "D1_SUITE_NOT_PASSED",
+      "observed": "All other operation counts in the failing assertion loop were one. The retained internal rows exclude toplevel=true before reporting and asserting.",
+      "sourceSupportedInference": "The oracle conflates semantic internal work with pg_stat_statements executor nesting. Deferred completion SQL executes during transaction-end processing and can be classified toplevel=true; the filter can discard it. That top-level row was not retained, so its actual runtime flag/count is not proved by this transcript.",
+      "evidenceGap": "The complete before/after delta, including top-level rows, was not emitted. No diagnostic write or experiment was run to replace that missing evidence.",
+      "proposedTestOnlyFix": "Retain the complete bounded delta and reconcile semantic tagged operations across toplevel flags; require the completion call and fail on missing/duplicate/reset/unclassified evidence. Add operation-specific assertion context. Review before any newly authorized rerun.",
+      "fixApplied": false,
+      "primarySources": [
+        "https://github.com/postgres/postgres/blob/REL_16_11/contrib/pg_stat_statements/pg_stat_statements.c#L1186",
+        "https://github.com/postgres/postgres/blob/REL_16_11/src/backend/access/transam/xact.c#L2041",
+        "https://github.com/postgres/postgres/blob/REL_16_11/src/backend/tcop/postgres.c#L1220"
+      ]
+    },
+    "evidenceEvents": [
+      {
+        "event": "portable_d1_evidence",
+        "id": "PD1-01-commit",
+        "details": {
+          "old": {
+            "reserved": 48,
+            "attempts": 2,
+            "attempted": 16,
+            "denied": 0,
+            "delegated": 16,
+            "acknowledged": 16,
+            "rejected": 0,
+            "unresolved": 0,
+            "setupMs": 30.08939999999984,
+            "cleanupMs": 3.082999999999629,
+            "processingMs": 48.01299999999992,
+            "ordinaryMs": 95.5011000000004,
+            "terminalMs": 0
+          },
+          "replacement": {
+            "reserved": 32,
+            "attempts": 1,
+            "attempted": 6,
+            "denied": 0,
+            "delegated": 6,
+            "acknowledged": 5,
+            "rejected": 1,
+            "unresolved": 0,
+            "setupMs": 59.05029999999988,
+            "cleanupMs": 0,
+            "processingMs": 48.11939999999868,
+            "ordinaryMs": 0,
+            "terminalMs": 0
+          }
+        }
+      },
+      {
+        "event": "portable_d1_evidence",
+        "id": "PD1-01-rollback",
+        "details": {
+          "old": {
+            "reserved": 48,
+            "attempts": 2,
+            "attempted": 14,
+            "denied": 0,
+            "delegated": 14,
+            "acknowledged": 14,
+            "rejected": 0,
+            "unresolved": 0,
+            "setupMs": 23.53349999999955,
+            "cleanupMs": 2.753099999999904,
+            "processingMs": 24.669200000001183,
+            "ordinaryMs": 62.3091000000004,
+            "terminalMs": 0
+          },
+          "replacement": {
+            "reserved": 32,
+            "attempts": 1,
+            "attempted": 8,
+            "denied": 0,
+            "delegated": 8,
+            "acknowledged": 8,
+            "rejected": 0,
+            "unresolved": 0,
+            "setupMs": 40.203599999999824,
+            "cleanupMs": 0,
+            "processingMs": 30.898800000000847,
+            "ordinaryMs": 0,
+            "terminalMs": 0
+          }
+        }
+      },
+      {
+        "event": "portable_d1_evidence",
+        "id": "PD1-09-commit",
+        "details": {
+          "n": 1,
+          "ledger": {
+            "reserved": 48,
+            "attempts": 2,
+            "attempted": 18,
+            "denied": 0,
+            "delegated": 18,
+            "acknowledged": 18,
+            "rejected": 0,
+            "unresolved": 0,
+            "setupMs": 49.908299999999144,
+            "cleanupMs": 0,
+            "processingMs": 57.64480000000549,
+            "ordinaryMs": 61.00459999999657,
+            "terminalMs": 0
+          }
+        }
+      },
+      {
+        "event": "portable_d1_evidence",
+        "id": "PD1-09-commit",
+        "details": {
+          "n": 3,
+          "ledger": {
+            "reserved": 48,
+            "attempts": 2,
+            "attempted": 22,
+            "denied": 0,
+            "delegated": 22,
+            "acknowledged": 22,
+            "rejected": 0,
+            "unresolved": 0,
+            "setupMs": 49.176800000001094,
+            "cleanupMs": 0,
+            "processingMs": 70.00179999999091,
+            "ordinaryMs": 66.40710000000036,
+            "terminalMs": 0
+          }
+        }
+      },
+      {
+        "event": "portable_d1_evidence",
+        "id": "PD1-18-internal",
+        "details": {
+          "client": {
+            "reserved": 24,
+            "attempts": 2,
+            "attempted": 22,
+            "denied": 0,
+            "delegated": 22,
+            "acknowledged": 22,
+            "rejected": 0,
+            "unresolved": 0,
+            "setupMs": 52.2497000000003,
+            "cleanupMs": 0,
+            "processingMs": 85.04690000000119,
+            "ordinaryMs": 84.45079999999871,
+            "terminalMs": 0
+          },
+          "fixture": {
+            "categories": {
+              "fixture": {
+                "attempted": 39,
+                "delegated": 39,
+                "acknowledged": 39,
+                "rejected": 0,
+                "unresolved": 0,
+                "denied": 0
+              },
+              "observer": {
+                "attempted": 7,
+                "delegated": 7,
+                "acknowledged": 7,
+                "rejected": 0,
+                "unresolved": 0,
+                "denied": 0
+              },
+              "cleanup": {
+                "attempted": 0,
+                "delegated": 0,
+                "acknowledged": 0,
+                "rejected": 0,
+                "unresolved": 0,
+                "denied": 0
+              }
+            },
+            "fixtureAttempted": 46,
+            "fixtureDelegated": 46,
+            "invocationCharges": 22,
+            "childReserved": 0,
+            "childConnectionReserved": 0,
+            "cleanup": 0,
+            "ddlUncertain": false,
+            "connectionAttempts": 7,
+            "passwordRejections": 3
+          },
+          "internal": [
+            {
+              "queryid": "146544405889472781",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "3",
+              "rows": "3",
+              "total_exec_time": 1.297121,
+              "wal_bytes": "1032",
+              "operation": "row.track"
+            },
+            {
+              "queryid": "-1667289899788238938",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.5876539999999999,
+              "wal_bytes": "308",
+              "operation": "guard.open"
+            },
+            {
+              "queryid": "-3287123049103047781",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.019402000000000003,
+              "wal_bytes": "0",
+              "operation": "guard.timeouts"
+            },
+            {
+              "queryid": "3888786654308136570",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "2",
+              "rows": "2",
+              "total_exec_time": 0.181116,
+              "wal_bytes": "0",
+              "operation": "admission.identity"
+            },
+            {
+              "queryid": "399008511786698407",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.079808,
+              "wal_bytes": "0",
+              "operation": "admission.input"
+            },
+            {
+              "queryid": "-4570039809799455441",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.028603,
+              "wal_bytes": "0",
+              "operation": "checkpoint.input"
+            },
+            {
+              "queryid": "4681441586080603930",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.205119,
+              "wal_bytes": "0",
+              "operation": "checkpoint.identities"
+            },
+            {
+              "queryid": "-5930568289726710492",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.030803000000000004,
+              "wal_bytes": "0",
+              "operation": "guard.context"
+            },
+            {
+              "queryid": "-6361209113911984126",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.033303000000000006,
+              "wal_bytes": "0",
+              "operation": "revision.read"
+            },
+            {
+              "queryid": "6422805978972529601",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.077507,
+              "wal_bytes": "54",
+              "operation": "admission.lock"
+            },
+            {
+              "queryid": "6924636269179363951",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.288426,
+              "wal_bytes": "674",
+              "operation": "checkpoint.close"
+            },
+            {
+              "queryid": "6966465332370866968",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.035404000000000005,
+              "wal_bytes": "0",
+              "operation": "admission.context"
+            },
+            {
+              "queryid": "-7288888064625472259",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "1",
+              "rows": "1",
+              "total_exec_time": 0.475844,
+              "wal_bytes": "278",
+              "operation": "admission.rotate"
+            },
+            {
+              "queryid": "8929567770978092081",
+              "roleid": "20398",
+              "toplevel": false,
+              "calls": "3",
+              "rows": "3",
+              "total_exec_time": 1.2742179999999999,
+              "wal_bytes": "933",
+              "operation": "statement.touch"
+            }
+          ]
+        }
+      }
+    ],
+    "clientLedgerSnapshots": [
+      {
+        "case": "PD1-01-commit",
+        "actor": "old",
+        "reserved": 48,
+        "attempts": 2,
+        "attempted": 16,
+        "denied": 0,
+        "delegated": 16,
+        "acknowledged": 16,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 30.08939999999984,
+        "cleanupMs": 3.082999999999629,
+        "processingMs": 48.01299999999992,
+        "ordinaryMs": 95.5011000000004,
+        "terminalMs": 0
+      },
+      {
+        "case": "PD1-01-commit",
+        "actor": "replacement",
+        "reserved": 32,
+        "attempts": 1,
+        "attempted": 6,
+        "denied": 0,
+        "delegated": 6,
+        "acknowledged": 5,
+        "rejected": 1,
+        "unresolved": 0,
+        "setupMs": 59.05029999999988,
+        "cleanupMs": 0,
+        "processingMs": 48.11939999999868,
+        "ordinaryMs": 0,
+        "terminalMs": 0
+      },
+      {
+        "case": "PD1-01-rollback",
+        "actor": "old",
+        "reserved": 48,
+        "attempts": 2,
+        "attempted": 14,
+        "denied": 0,
+        "delegated": 14,
+        "acknowledged": 14,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 23.53349999999955,
+        "cleanupMs": 2.753099999999904,
+        "processingMs": 24.669200000001183,
+        "ordinaryMs": 62.3091000000004,
+        "terminalMs": 0
+      },
+      {
+        "case": "PD1-01-rollback",
+        "actor": "replacement",
+        "reserved": 32,
+        "attempts": 1,
+        "attempted": 8,
+        "denied": 0,
+        "delegated": 8,
+        "acknowledged": 8,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 40.203599999999824,
+        "cleanupMs": 0,
+        "processingMs": 30.898800000000847,
+        "ordinaryMs": 0,
+        "terminalMs": 0
+      },
+      {
+        "case": "PD1-09-commit",
+        "n": 1,
+        "reserved": 48,
+        "attempts": 2,
+        "attempted": 18,
+        "denied": 0,
+        "delegated": 18,
+        "acknowledged": 18,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 49.908299999999144,
+        "cleanupMs": 0,
+        "processingMs": 57.64480000000549,
+        "ordinaryMs": 61.00459999999657,
+        "terminalMs": 0
+      },
+      {
+        "case": "PD1-09-commit",
+        "n": 3,
+        "reserved": 48,
+        "attempts": 2,
+        "attempted": 22,
+        "denied": 0,
+        "delegated": 22,
+        "acknowledged": 22,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 49.176800000001094,
+        "cleanupMs": 0,
+        "processingMs": 70.00179999999091,
+        "ordinaryMs": 66.40710000000036,
+        "terminalMs": 0
+      },
+      {
+        "case": "PD1-18-internal",
+        "reserved": 24,
+        "attempts": 2,
+        "attempted": 22,
+        "denied": 0,
+        "delegated": 22,
+        "acknowledged": 22,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 52.2497000000003,
+        "cleanupMs": 0,
+        "processingMs": 85.04690000000119,
+        "ordinaryMs": 84.45079999999871,
+        "terminalMs": 0
+      }
+    ],
+    "reportedSnapshotTotals": {
+      "scope": "Only seven snapshots emitted by five evidence events; some precede invocation/fixture cleanup. Not total suite SQL or full 94/96 ACQUIRE.",
+      "snapshots": 7,
+      "delegated": 106,
+      "acknowledged": 105,
+      "rejected": 1,
+      "unresolved": 0
+    },
+    "internalStatistics": {
+      "scope": "Three-participant claim specimen only, retained toplevel=false subset; incomplete accounting gate failed.",
+      "rows": 14,
+      "calls": "19",
+      "walBytes": "3279",
+      "summedRecordedExecutionMs": 4.614328,
+      "loopCounts": {
+        "admission.lock": "1",
+        "admission.context": "1",
+        "admission.input": "1",
+        "admission.rotate": "1",
+        "guard.timeouts": "1",
+        "guard.open": "1",
+        "guard.context": "1",
+        "revision.read": "1",
+        "checkpoint.identities": "1",
+        "checkpoint.input": "1",
+        "checkpoint.close": "1",
+        "completion.read": "0"
+      },
+      "rowTrackingCalls": "3",
+      "statementGuardCalls": "3",
+      "aggregateIsHardwareCpu": false,
+      "completeProtocolMeasured": false,
+      "missingCompletion": true
+    },
+    "expectedSqlStateEvidence": [
+      {
+        "state": "28P01",
+        "basis": "Direct independent preflight receipt; wrong password rejected."
+      },
+      {
+        "state": "42501",
+        "basis": "Passed runtime assertions for catalog/control/admission/DDL/trigger/replica/COPY permissions and role escalation."
+      },
+      {
+        "state": "40001",
+        "basis": "Passed exact runtime assertion for SERIALIZABLE snapshot established before takeover."
+      },
+      {
+        "state": "P0001",
+        "basis": "Passed exact runtime assertions for stale/forged/expired authority, scope and checkpoint denials."
+      },
+      {
+        "state": "P0002",
+        "basis": "Passed exact runtime assertion for missing permanent control row."
+      },
+      {
+        "acceptedSet": ["P0001", "22P02"],
+        "basis": "Savepoint authority test passed its allowed SQLSTATE regex; exact member was not emitted."
+      },
+      {
+        "acceptedSet": ["40001", "55P03", "57014", "D1_DEADLINE"],
+        "basis": "Commit-order takeover failed safely and emitted one rejected dispatch; the exact error member was not emitted."
+      }
+    ],
+    "measuredInvariants": [
+      "Old control lock and invisible claim blocked takeover before both old COMMIT and ROLLBACK.",
+      "Old COMMIT schedule: old 16 dispatches; replacement 6 with 5 acknowledged and 1 rejected, no unresolved. ROLLBACK schedule: old 14; replacement 8 acknowledged.",
+      "Stale reconnect, forged context, direct DML and privilege escalation denials passed; no unauthorized committed effect was observed.",
+      "Earlier SERIALIZABLE snapshot was rejected with 40001.",
+      "One/three participant effects and checkpoint committed together; last-CAS failure rolled back all three; fourth/truncated participant manifests denied.",
+      "Checkpoint/durability/phase reopening/savepoint/bounds/control exhaustion tests passed.",
+      "Restricted roles, ownership, function grants/search paths and enabled guards passed fixture installation checks before executed test bodies."
+    ],
+    "notMeasured": [
+      "Final six-effect observation specimen not run after bail.",
+      "Full before/after SQL statistics delta and actual completion.read toplevel row.",
+      "Final SQL totals for every invocation/fixture/cleanup across the suite.",
+      "Peak CPU/memory/PID use or hardware CPU attribution.",
+      "Process/fault/prepared groups, full B0 recovery and full three-participant 94/96 D5 feasibility."
+    ],
+    "timeAccounting": {
+      "wrapperElapsedMs": 49977.679,
+      "vitestReportedDuration": "Duration  42.34s (transform 171ms, setup 0ms, collect 400ms, tests 40.22s, environment 0ms, prepare 1.16s)",
+      "testBodyAndHooksReportedMs": 40220,
+      "executedCaseMinMs": 732,
+      "executedCaseMaxMs": 1331,
+      "resourceSamplesArePeaks": false
+    },
+    "cleanupStatus": "PASS_OWNED_FIXTURES_ABSENT_CONTAINER_RETAINED",
+    "fixtureInstallationStatus": "INSTALLED_FOR_EXECUTED_CASES_AND_REMOVED_BY_HARNESS",
+    "fixtureObjectsRemaining": false,
+    "harnessUnchangedAfter": true,
+    "wrapperNonzeroExplanation": "Existing helper throws on native exit 1; completedNormally=false records that rejection, not an injected termination.",
+    "nextStages": "NO_GO_PENDING_REVIEWED_ACCOUNTING_FIX_AND_SEPARATE_AUTHORIZATION",
+    "retainedFilesystemArtifacts": [
+      {
+        "directory": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mp-d1-c5cefb2149904caeaaed3d126144c41a",
+        "exists": true,
+        "cleanupPerformed": false,
+        "childCount": 0
+      },
+      {
+        "directory": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mp-d1-d4c57f8212764b36a98d5f65584c4761",
+        "exists": true,
+        "cleanupPerformed": false,
+        "childCount": 1
+      }
+    ]
+  }
+}
