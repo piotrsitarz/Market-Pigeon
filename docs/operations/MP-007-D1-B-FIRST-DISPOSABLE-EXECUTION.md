@@ -1,19 +1,19 @@
 # MP-007 D1-B — First disposable PostgreSQL execution preparation
 
-**Current status — 2026-10-27: test-only accounting correction prepared offline;
-the first authorized safe-group result remains FAIL: 41 passed, 1 failed,
-1 not run out of 43 collected tests.** No suite retry occurred. Section 12 records
-the correction, offline validation and remaining uncertainty; section 11 preserves
-the original execution and measurement limits. Container/fixture state is known
-only from the last recorded audit, with no PostgreSQL or Docker access in this
-correction step. Further execution requires review and separate authorization.
+**Current status — 2026-10-27: the single explicitly authorized safe-group rerun
+PASS: 43 collected, 43 passed, zero failed/skipped/not run/inconclusive; fixture
+cleanup PASS.** Section 14 records the execution and retained statistics. The
+historical first run remains **41 PASS / 1 FAIL / 1 NOT RUN**, byte-identical in
+its evidence file. No automatic rerun or process/prepared execution occurred.
+Section 15 closes the evidence/publication review and prepares a bounded process
+plan; that plan has not been executed and publication has not been performed.
 
 Date: 2026-10-26, Europe/Warsaw. The original preparation assessment and first
-failed attempt are retained below as history. The current outcome is in section
-11; historical gates/outcomes remain scoped to their original steps. Subsequent
-user authorization covered infrastructure/read-only verification and then exactly
-one safe-group execution. No process/prepared group or further suite execution
-is authorized.
+failed attempt are retained below as history. The latest outcome is in section
+14; historical gates/outcomes remain scoped to their original steps. Separate
+user authorizations covered infrastructure, read-only verification and each of
+the two safe-group attempts. The latest one-shot execution authorization is now
+consumed. No process/prepared group or further suite execution is authorized.
 
 No architectural deviation is adopted. B0 and accepted ADR-001–004 remain
 controlling; PR #37 remains a proposed logical fencing revision. D1 operational
@@ -918,3 +918,562 @@ feasibility and production B2C-B remain **NO-GO**.
 | `packages/db/test/metadataPortableD1.safe.d1.ts`            | Modified                            | Uses the shared mandatory oracle and emits full statistics evidence before verdicts in both accounting specimens; preserves exact dispatch/state/atomicity assertions.                     |
 | `packages/db/test/metadataPortableD1.unit.test.ts`          | Modified                            | Adds offline regressions for positive attribution and all missing/duplicate/incomplete/filter failure paths.                                                                               |
 | `docs/operations/MP-007-D1-B-FIRST-DISPOSABLE-EXECUTION.md` | Modified                            | Updates current status and appends a separately dated diagnosis, source semantics, uncertainty, validation, accounting impact and review/rerun gates while preserving historical outcomes. |
+
+## 13. Safe-only rerun readiness after PR #39 — 2026-10-27
+
+### Repository and historical evidence
+
+Fetched `origin/main`. `HEAD`, `origin/main` and `FETCH_HEAD` all equal
+`7cd04eab727a28a10063d5852566095c47c9ac09`. The GitHub connector independently
+confirmed [PR #39](https://github.com/piotrsitarz/Market-Pigeon/pull/39) merged
+at 2026-10-27 14:07:38 UTC. The working tree was initially clean; no remaining
+uncommitted operational evidence needed reconciliation. The earlier operational
+files are now tracked by PR #39.
+
+Corrected support, safe tests, unit tests, launcher, target helpers and preflight
+match fetched main. Both accounting specimens call `reportInternal` before
+`reconcileInternal`, retain both nesting flags and require `completion.read=1`.
+Exact database/role attribution, identity/alias/cardinality/epoch guards and
+bounded evidence remain present. Safe config selects only the safe file, one
+worker, retry zero and bail one. No harness change or test invocation occurred.
+
+The first execution remains **43 collected / 41 PASS / 1 FAIL / 1 NOT RUN** with
+fixture cleanup PASS. Its complete evidence file is byte-identical, SHA-256
+`41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1`.
+The new receipt is a separate file:
+[`tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json`](../../tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json).
+It records source hashes, local inspection diagnostics, sanitized ownership and
+preflight receipts, and zero suite launches. No historical outcome was replaced.
+
+### Existing target and independent read-only preflight
+
+| Check                 | Verified result                                                                                                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exact container       | `f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e`                                                                                                                                        |
+| Name / nonce          | `mp-b2ba-d4c57f8212764b36a98d5f65584c4761` / `d4c57f8212764b36a98d5f65584c4761`                                                                                                                           |
+| Ownership labels      | `market-pigeon.b2ba` equals nonce; `market-pigeon.purpose=mp007-d1b-safe`                                                                                                                                 |
+| Container state       | Running, healthy, restart count zero; same saved immutable image ID                                                                                                                                       |
+| Image                 | Existing pinned `postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d`, Linux/amd64                                                                                        |
+| Endpoint              | Exactly one published binding: `127.0.0.1:65462` to container 5432; host port 5432 untouched                                                                                                              |
+| Manifest              | Same 354-byte private file and hash as the first execution; operator-owned, private ACL inheritance, no unexpected allow rules or reparse points; credentials match Docker identity without printing them |
+| Storage / isolation   | Only the owned PGDATA tmpfs, 256 MiB; actual filesystem verified; no bind mount or associated volume; unprivileged bridge, no host PID mode                                                               |
+| Limits                | 512 MiB memory and equal memory+swap ceiling, one CPU, 64 PIDs, 16 connections, restart policy `no`                                                                                                       |
+| Logging               | `local`, `max-size=1m`, `max-file=1`, `compress=false`                                                                                                                                                    |
+| Server                | PostgreSQL 16.11 (`160011`), primary, expected bootstrap database/admin role and PGDATA                                                                                                                   |
+| System identifier     | `7701044041030340647`, independently matched between `pg_controldata`, SQL and the user's expected identity                                                                                               |
+| Durability            | `synchronous_commit`, `fsync`, `full_page_writes` all `on`                                                                                                                                                |
+| Authentication        | SCRAM initialization; all seven HBA rules SCRAM/reject; deliberately incorrect password rejected with SQLSTATE `28P01`                                                                                    |
+| Instrumentation       | Only `pg_stat_statements` preloaded, `track=all`, `track_utility=off`, `compute_query_id=on`, no session/local preload                                                                                    |
+| Prepared transactions | Disabled (`max_prepared_transactions=0`); zero prepared work cluster-wide                                                                                                                                 |
+| Pristine census       | Zero extra databases, zero extra roles, zero other client backends; no D1 fixture database/roles remain                                                                                                   |
+
+The unchanged independent preflight ran **once**, exit zero, 14:54:54–14:54:58 UTC
+(15:54:54–15:54:58 Europe/Warsaw), wrapper elapsed **3,434.9734 ms**. It verified
+all 22 required settings using **five SELECT dispatches**, with read-only mode
+set at connection startup. Its clients closed normally. No DDL, DML, migration,
+fixture installation, extension creation, statistics reset, retry, backend signal
+or Vitest/proof execution occurred. The script remains SHA-256
+`C2E38EC33BFC2C4A83ABA1745BF43E91380EEC1397045B09190B6736462F30CF`.
+
+The added outer PowerShell inspection initially stopped on local command and
+representation errors: an unsupported `Split-Path` parameter combination; an
+incorrect equality comparison between Docker creation time and the later saved
+Docker-run receipt; and a null item counted for an empty mount collection. Each
+stopped before SQL. Read-only diagnostics resolved those errors without changing
+resource state or the reviewed preflight. Docker creation precedes the saved
+receipt by approximately 0.699 seconds. Corrected outer inspection and the
+unchanged independent preflight both pass; no target mismatch is being waived.
+
+`Invoke-D1Clean` supplied the established allowlisted environment. No ambient
+`PG*`, `DATABASE_URL`, `DIRECT_URL`, RPC credentials, previous `MP_D1_*`,
+`NODE_OPTIONS` or `NODE_PATH` reached preflight. No `.env` was read. Every Docker
+resource command named this full container ID or its pinned image. No replacement,
+restart, stop, removal, daemon change, volume modification or non-owned database
+access occurred. Standard bridge networking is not an egress firewall.
+
+### Prepared command — do not execute until explicit rerun approval
+
+From this repository root, with the established `Invoke-D1Clean` helper in
+section 3 defined:
+
+```powershell
+$targetFile = 'C:\Users\Administrator\AppData\Local\Temp\mp-d1-d4c57f8212764b36a98d5f65584c4761\target.json'
+Invoke-D1Clean -Command {
+    & pnpm.cmd --filter @market-pigeon/db test:portable-d1 `
+        --group safe `
+        --target-file $targetFile `
+        --execute AUTHORIZED_DISPOSABLE_D1_EXECUTION
+}
+```
+
+This command was **prepared, not executed**. Do not add process/prepared flags,
+enable prepared transactions, bypass attestation, weaken assertions or retry
+failed/ambiguous operations. Revalidate target identity, manifest and census at
+execution time; this preflight is a point-in-time receipt.
+
+The separately approved attempt must retain complete suite classification,
+SQLSTATE evidence, takeover ordering/fencing/stale-authority results,
+three-participant atomicity, completion evidence across both flags, exact client
+dispatches, all bounded internal statistics frames, runtime/resource measurements
+and owned-fixture cleanup receipts. Preserve the original failed run separately.
+Missing frames, identity ambiguity, evidence-cap exhaustion, unknown COMMIT or
+cleanup uncertainty must stop with an honest failure/inconclusive classification.
+
+**GO for readiness for one separately approved safe-only attempt. Execution is
+NOT AUTHORIZED in this step and has not started.** The corrected accounting
+oracle and previously skipped six-effect specimen still need runtime validation;
+no new proof result or full 94/96-dispatch feasibility is claimed. Restricted
+roles will be created and rechecked only during an approved fixture installation.
+No cleanup is needed for this read-only step; retain the same container/manifest.
+Section 10's ownership-guarded server removal remains a separately authorized act.
+D1 operational clearance, full D5 feasibility and production B2C-B remain **NO-GO**.
+
+| Exact path                                                  | Change type in this readiness step | What changed and why                                                                                                                                                  |
+| ----------------------------------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/operations/MP-007-D1-B-FIRST-DISPOSABLE-EXECUTION.md` | Modified                           | Updates current status and appends merge/target/preflight evidence, exact proposed command, local inspection diagnostics and the pending-approval execution boundary. |
+| `tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json`      | Added                              | Records the new sanitized readiness receipt and source hashes separately, preserving all historical execution evidence.                                               |
+
+## 14. Single authorized safe-group rerun — 2026-10-27
+
+### Target, authorization and result
+
+The user explicitly authorized exactly one invocation after PR #39. `HEAD`
+remained `7cd04eab727a28a10063d5852566095c47c9ac09`; reviewed harness/config/helper
+hashes matched before and after execution. The only existing working-tree changes
+were section 13's operational report and separate readiness receipt. This step
+adds only the execution receipt and updates this report. No harness, production,
+schema, migration, accepted B0/ADR, dependency or launcher change occurred.
+
+Fresh outer inspection and independent preflight passed before execution:
+
+- Exact container `f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e`,
+  nonce `d4c57f8212764b36a98d5f65584c4761`, ownership/purpose labels, healthy state
+  and reviewed image reference/immutable ID matched saved evidence.
+- Sole endpoint `127.0.0.1:65462`, PostgreSQL 16.11 (`160011`), system identifier
+  `7701044041030340647`; private 354-byte manifest/hash/ACLs unchanged.
+- Same tmpfs-only storage and limits: 512 MiB memory and equal memory+swap
+  ceiling, one CPU, 64 PIDs, 256 MiB PGDATA tmpfs and 16 PostgreSQL connections.
+  No bind/associated volume or host PID/privileged mode; restart policy `no`.
+- Durability, SCRAM/HBA and all 22 required settings matched; only
+  `pg_stat_statements` preloaded, nested tracking enabled, utilities off, query
+  IDs on, bounded local logs with compression explicitly off. Prepared
+  transactions remained disabled.
+- Fresh independent preflight: exit zero, **2,216.8238 ms**, five read-only
+  SELECTs, wrong-password SQLSTATE `28P01`, zero other client backends, extra
+  databases, extra roles and prepared transactions. Clients closed normally.
+
+The exact safe-only command in section 13 then ran through `Invoke-D1Clean`.
+Its allowlisted environment excluded ambient `PG*`, database/direct/RPC URLs,
+`NODE_OPTIONS`, `NODE_PATH` and prior D1 settings; no dotenv or application
+singleton selected a target. The launcher and every fixture reattested the owned
+target. No process/prepared flags, fault signaling, crash/restart or retry was used.
+
+| Classification                            | Result                                                     |
+| ----------------------------------------- | ---------------------------------------------------------- |
+| Launcher invocations                      | **1**, exit **0**, normal completion                       |
+| Test files                                | **1 passed**                                               |
+| Collected / passed                        | **43 / 43**                                                |
+| Failed / skipped / not run / inconclusive | **0 / 0 / 0 / 0**                                          |
+| Fixture cleanup                           | **PASS**, successful hooks plus independent post-run audit |
+| Runtime source changes / automatic reruns | **0 / 0**                                                  |
+
+The retained output is
+[`tools/mp007-d1b/safe-rerun-execution-2026-10-27.json`](../../tools/mp007-d1b/safe-rerun-execution-2026-10-27.json).
+It includes all sanitized output, per-case timing/classification, source hashes,
+fresh target/preflight receipts, full accounting frames, derived summaries,
+resource observations and cleanup audit. Capture was **47,760 UTF-8 bytes**, no
+overflow, zero credential redactions needed. Output SHA-256 is
+`DC356B144C82646FB919DF65B12F9FE32F6E1697BB8B70178BC835F1FD6854E0`.
+
+### PD1-12/18 and exact completion evidence
+
+Both accounting specimens passed. All **22 statistics frames** were retained
+with complete part indexes, row counts, scope and epochs. Independent offline
+reconstruction of each before/after delta exactly matched the emitted delta,
+including integer calls/rows/WAL and execution time. All 28 evidence events total
+39,044 bytes; the largest is 3,368 bytes, within unchanged 4 KiB/event,
+64-event/64 KiB cumulative bounds. No missing/duplicate/ambiguous record was
+accepted and no statistics reset or cap increase was used.
+
+| Specimen                      | Database / owner OID | Before / after / delta rows | Named identities / calls | Statement / row calls | Internal WAL sum | Internal execution-time sum |
+| ----------------------------- | -------------------- | --------------------------- | ------------------------ | --------------------- | ---------------- | --------------------------- |
+| PD1-12/18 claim               | `24440` / `24472`    | 4 / 33 / 30                 | **15 / 20**              | **3 / 3**             | **3,279 bytes**  | **1.771501 ms**             |
+| PD1-18 six-effect observation | `24537` / `24569`    | 30 / 33 / 21                | **10 / 20**              | **6 / 6**             | **10,227 bytes** | **7.212427 ms**             |
+
+These are attributed semantic SQL aggregates, not counts of domain rows,
+physical CPU, exhaustive trigger events or whole-suite exclusive WAL/latency.
+Unclassified top-level caller/observer rows remain in the raw frames. The full
+delta has 40 SQL calls for claim and 37 for observation, including parent/nested
+and observer work; those totals are not client dispatches and cannot be summed
+as exclusive physical work.
+
+Exact `completion.read` records:
+
+| Field                              | Claim                                           | Six-effect observation |
+| ---------------------------------- | ----------------------------------------------- | ---------------------- |
+| Query ID                           | `-2394757499116464382`                          | `-4709040670534190113` |
+| Database / owner role              | `24440` / `24472`                               | `24537` / `24569`      |
+| `toplevel`                         | **true**                                        | **true**               |
+| Before calls                       | No entry in the new fixture's baseline snapshot | **1**                  |
+| After calls                        | **1**                                           | **2**                  |
+| Delta calls / SQL rows / WAL bytes | **1 / 1 / 0**                                   | **1 / 1 / 0**          |
+| Delta execution time               | **0.007601 ms**                                 | **0.018402 ms**        |
+
+Both nesting values were collected; no matching `completion.read` row with
+`toplevel=false` appears in these snapshots. That absence is not used as a zero
+work estimate or fallback success: each oracle requires the positive, uniquely
+attributed completion delta above. Other required semantic operations are nested.
+Applying the old filter to either retained semantic delta would discard its
+completion entry and leave only 19 calls. This run therefore demonstrates the
+filter failure mechanism on the newly measured specimens. It does **not** recover
+or retroactively prove the flag of the discarded historical first-run row.
+
+Both specimens kept the same statistics epoch
+`2026-10-26 18:24:01.608748+00`, with `dealloc=0` before and after. Scope and
+operation/query identities remained stable; all named work belonged to the exact
+private owner. Claim admission identity ran twice, all other one-call primitives
+ran once, and every expected observation primitive, including completion, ran once.
+No accounting discrepancy or unexpected PostgreSQL defect surfaced in this batch.
+
+### Fencing, SQLSTATE and atomicity evidence
+
+All relevant cases passed their unchanged assertions:
+
+- A database-observed blocking barrier established that the old control lock
+  delayed takeover. The uncommitted probe was invisible. Old COMMIT retained one
+  probe; rollback retained none. The commit-schedule replacement had one rejected
+  dispatch; the rollback-schedule replacement acknowledged all eight dispatches.
+- Takeover generation advanced before stale reconnect. Stale/forged/expired
+  authority, direct DML, role escalation and restricted raw-SQL paths were denied,
+  with no unexpected protected effect committed in the asserted schedules.
+- An earlier SERIALIZABLE snapshot rejected the write guard after takeover.
+  One/three participant effects and checkpoint committed together. Last-CAS
+  failure left all three probes and prior checkpoint unchanged; fourth-member
+  and truncated recovery sets were rejected.
+- Missing checkpoint, forced constraint timing, post-checkpoint DML, asynchronous
+  durability, duplicate guard/savepoint, statement/row bounds and control-state
+  absence/exhaustion cases passed. Installation checked restricted roles, private
+  ownership, grants/search paths, memberships and all four guards before bodies.
+- The six-effect observation completed with six probes, control revision **23**,
+  exact 39-dispatch I/S/C/O ledger and the 20-call internal plan above.
+
+| SQLSTATE evidence                  | Basis and limit                                                                                                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `28P01`                            | Direct current preflight and post-run authentication rejection receipts                                                                                          |
+| `42501`                            | Passed exact catalog/raw SQL/role/DDL privilege-denial assertions                                                                                                |
+| `40001`                            | Passed exact earlier-SERIALIZABLE-snapshot guard rejection assertion                                                                                             |
+| `P0001`                            | Passed exact authority, checkpoint, durability, scope and bound denial assertions                                                                                |
+| `P0002`                            | Passed exact missing-control assertion                                                                                                                           |
+| `P0001` or `22P02`                 | Savepoint case passed its allowed-state regex; exact member was not emitted                                                                                      |
+| Commit-schedule takeover rejection | One rejected dispatch measured; exact SQLSTATE not emitted. Reviewed case permits serialization/lock/timeout/deadline rejection; no specific member is invented. |
+
+Expected SQLSTATE evidence other than the direct authentication receipts is
+through successful assertions in the unchanged suite. No unexpected SQL
+error or unknown COMMIT surfaced. All emitted ledgers show zero unresolved
+operations; complete final traces for every invocation were not emitted.
+
+### Dispatch, runtime and resource measurements
+
+| Emitted ledger specimen            | Reserved SQL | Delegated / acknowledged / rejected | Attempts |
+| ---------------------------------- | ------------ | ----------------------------------- | -------- |
+| Old transaction, commit schedule   | 48           | 16 / 16 / 0                         | 2        |
+| Replacement, commit schedule       | 32           | 6 / 5 / 1                           | 1        |
+| Old transaction, rollback schedule | 48           | 14 / 14 / 0                         | 2        |
+| Replacement, rollback schedule     | 32           | 8 / 8 / 0                           | 1        |
+| One-participant claim              | 48           | 18 / 18 / 0                         | 2        |
+| Three-participant claim            | 48           | 22 / 22 / 0                         | 2        |
+| PD1-12/18 accounting claim         | 24           | **22 / 22 / 0**                     | 2        |
+| Six-effect I/S/C/O probe           | 42           | **39 / 39 / 0**                     | 3        |
+
+The exact 22-ID client sequence assertion passed. These eight snapshots total
+145 delegated, 144 acknowledged, one rejected and zero unresolved dispatches
+**within emitted snapshots only**. Some precede teardown. They are not total-suite
+SQL, final per-invocation ledgers or full ACQUIRE/RECOVER protocol measurements.
+At report time, claim fixture/observer dispatches were 39/7 and observation
+fixture/observer dispatches 39/6; both had zero cleanup dispatches at that point.
+Final per-fixture cleanup SQL totals were not emitted.
+
+Execution ran **15:20:52.811–15:21:36.344 UTC** (16:20:52–16:21:36 Europe/Warsaw).
+Wrapper elapsed **43,520.9471 ms**, including startup/close but excluding external
+preflight/resource sampling. Vitest reported **40.59 s total**, **39.92 s** tests/
+hooks (file report 39,917 ms). Reported case times ranged **768–1,388 ms**.
+Maximum setup, cleanup, processing and ordinary values in emitted ledgers were
+40.7323, 3.0122, 112.2470 and 141.5523 ms respectively; these are not whole-suite
+totals or proof of complete selected-profile feasibility.
+
+| Docker observation                           | Memory              | CPU sample | PIDs |
+| -------------------------------------------- | ------------------- | ---------- | ---- |
+| Before run                                   | 103.3 MiB / 512 MiB | 8.18%      | 6    |
+| During run                                   | 111.4 MiB / 512 MiB | 26.96%     | 8    |
+| Post-run, during independent read-only audit | 104 MiB / 512 MiB   | 25.45%     | 7    |
+
+These are snapshots, **not peaks**; 111.4 MiB is only the highest sampled memory.
+The last sample overlaps the audit's own connection. Hardware CPU time, peak
+resources and physical whole-protocol WAL/I/O remain unmeasured. Configured
+resource/time/SQL/evidence limits were unchanged.
+
+### Cleanup, historical preservation and onward decision
+
+All cleanup hooks passed. Independent post-run read-only audit passed in
+**1,913.9652 ms**, exit zero: same exact target/system identity and configuration,
+zero extra databases/roles, zero other clients and zero prepared work. Its five
+SELECTs are separate observation, not hidden proof dispatches. Fixture databases
+and roles are absent, so their tables/functions are absent; no forced cleanup or
+backend signaling occurred. The same owned disposable container and private
+manifest remain. No server stop/removal was attempted. The previously recorded
+empty first-attempt directory was not re-inspected or removed in this step.
+
+Before/during/after Docker inventory metadata confirmed the eight non-owned
+container IDs/names/states unchanged. No non-owned database or volume, host port
+5432, Neon staging or production was accessed. No Docker resource was provisioned,
+restarted, stopped or removed. No process/prepared group, fault experiment,
+deployment, commit, push, PR creation or merge occurred.
+
+The original evidence file remains SHA-256
+`41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1`, retaining
+**41 PASS / 1 FAIL / 1 NOT RUN**, its output and cleanup receipts exactly. The
+section 13 readiness receipt also remains unchanged. This second-run PASS does
+not replace either historical snapshot.
+
+**Safe-group gate: PASS. GO to plan/review the next bounded proof stage; NO-GO
+for another execution under this consumed one-shot authorization.** Any next
+stage needs its own scoped authorization and preflight. Process/prepared,
+PD1-11 expiry-after-lock, PD1-14 U/B_read, full B0 recovery and complete
+selected-profile traces remain outstanding. Full 94/96 ACQUIRE, D1 operational
+clearance, full D5 feasibility and production B2C-B remain **NO-GO**.
+
+| Exact path                                                  | Change type in this execution step | What changed and why                                                                                                                                                                                     |
+| ----------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/operations/MP-007-D1-B-FIRST-DISPOSABLE-EXECUTION.md` | Modified                           | Updates latest status and records the single authorized safe rerun, exact accounting/fencing evidence, measurement limits, cleanup and remaining stage gates while preserving historical outcomes.       |
+| `tools/mp007-d1b/safe-rerun-execution-2026-10-27.json`      | Added                              | Preserves the separately authorized run's complete sanitized output, classification, raw statistics and source/target/integrity/cleanup evidence without overwriting the first run or readiness receipt. |
+
+## 15. Safe proof closure, proposed evidence PR and process readiness — 2026-10-27
+
+### Safe evidence integrity and publication decision
+
+**Safe-group evidence closure: PASS. Publication safety: GO for the exact scope
+below.** This is closure of the bounded safe experiment, not full-protocol D1,
+D5 or production acceptance. No test, proof child, PostgreSQL connection, process
+signal or infrastructure operation occurred during this review.
+
+Rechecked the retained receipts against baseline
+`7cd04eab727a28a10063d5852566095c47c9ac09`, exact container
+`f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e`, nonce
+`d4c57f8212764b36a98d5f65584c4761`, endpoint `127.0.0.1:65462` and system ID
+`7701044041030340647`. Confirmed one invocation, 43/43 PASS, zero failed/skipped/
+not run/inconclusive, complete 22-frame accounting, exact positive completion
+deltas, stable database/role attribution and cleanup PASS. Reconstructed raw
+before/after deltas again and verified output bytes/hash and reviewed source
+hashes. Client counts remain the scoped measurements in section 14, not full-suite
+SQL or full selected-profile accounting.
+
+Protected evidence files remain byte-identical:
+
+| File                                                                    | SHA-256                                                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `tools/mp007-d1b/provisioning-evidence.json` — historical first failure | `41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1` |
+| `tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json`                  | `0351A5D84F2196637A65B513A3D3BFFD514F84AEB804C5FEE2A9CFB50B7C0C5B` |
+| `tools/mp007-d1b/safe-rerun-execution-2026-10-27.json`                  | `A4468CC00DAE97906384F148AA4616A26B7F9435100B9F39FB39EAD76E6B91FA` |
+
+Publication review covered the three proposed files and the already tracked
+historical receipt. Read the existing private manifest only in memory to compare
+its actual credential against the artifacts; never printed or copied its
+contents. Confirmed its hash remains the recorded value. Found zero actual
+bootstrap-secret matches, structured password/secret/capability fields,
+48-hex password-shaped tokens, private database/RPC connection URLs, URL userinfo
+or unexplained 64-hex values. All 64-hex values resolve to container/image
+identities or recorded integrity/source digests. Reviewed aggregate output has
+no live authority tuple or request/configuration payload. Synthetic SQL/test
+names, role names, provenance UUIDs and generations are not reusable capabilities.
+
+Non-secret operational metadata remains deliberately visible: disposable-target
+IDs, local paths including the manifest path, manifest/content/source hashes,
+role/database OIDs, timestamps and container inventory metadata already described
+in the report. No private `target.json`, real password, raw Docker environment,
+connection configuration, `.env` or IPC capability transfer belongs in the PR.
+Tracked-file review found no private target manifest or real `.env` included;
+`.env.example` is an existing template outside this PR's scope. The first failed
+run remains **41 PASS / 1 FAIL / 1 NOT RUN**, not a rewritten success.
+
+### Exact proposed PR — prepared only
+
+- Branch: `docs/mp-007-d1b-safe-proof-results` (proposed, not created).
+- Commit: `docs(mp-007): record portable D1 safe proof results`.
+- PR title: `docs(mp-007): record verified D1 safe-group evidence`.
+
+| Exact path                                                  | Proposed PR change | Purpose                                                                                                                                              |
+| ----------------------------------------------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/operations/MP-007-D1-B-FIRST-DISPOSABLE-EXECUTION.md` | Modified           | Records independent readiness, the single successful safe rerun, publication audit and bounded next-stage plan while preserving historical outcomes. |
+| `tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json`      | Added              | Preserves the sanitized pre-authorization readiness snapshot separately.                                                                             |
+| `tools/mp007-d1b/safe-rerun-execution-2026-10-27.json`      | Added              | Preserves complete sanitized run output, accounting, source/target integrity, measurements and cleanup receipts.                                     |
+
+No other file is proposed. The historical `provisioning-evidence.json`, verifier,
+all harness/config/source files, production/schema/migrations, B0/ADRs and lockfile
+are excluded from changes. The two new receipts must be committed as reviewed,
+without editing their historical snapshots. No file was staged, branch created,
+commit made, pushed or PR opened in this step.
+
+Proposed PR description:
+
+> Records the single authorized Portable D1 safe rerun on PR #39's baseline:
+> 43/43 PASS, 22 complete accounting frames, both required completion deltas and
+> successful owned-fixture cleanup. Preserves the first 41 PASS / 1 FAIL / 1 NOT
+> RUN result unchanged. Includes sanitized evidence, scoped SQL/time/resource
+> measurements and the next bounded process plan. Wire-level loss, crash-boundary
+> schedules, full D1/D5 and production B2C-B remain unproved.
+>
+> Validation: retained-output hash/byte checks, full frame/delta reconstruction,
+> source/history hashes, publication secret audit, formatting and diff checks.
+> The prior runtime result is retained evidence; no suite was rerun for closure.
+
+### Existing process-group coverage and limits
+
+Reviewed `metadataPortableD1.process.d1.ts`, `metadataPortableD1Child.ts`, launcher,
+group config, callback delivery path, connection/resource reservation and teardown.
+Static group size is **four cases**. Expected counts below are source contracts,
+not new runtime observations.
+
+| Case                          | Existing schedule and required positive evidence                                                                                                                                                                                                                                                          | Limit of the claim                                                                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PD1-04 admission delivery     | Real admission COMMIT returns to `pg`, then the owner-delivery callback throws. No capability is published, trace remains eight IDs, ledger marks one unresolved owner outcome, observer sees durable INTENT and no probe. Close old owner, then new RECOVER preserves intent and increments generation.  | Same host/controller test process, fresh Invocation object; post-driver callback withholding, not wire-level COMMIT loss or a crash.                                          |
+| PD1-03 probe delivery         | Real guarded C COMMIT, then owner callback throws. Observer sees one probe and C checkpoint. After closing old owner, RECOVER preserves intent/probes and dispatches no C replay.                                                                                                                         | Server-acknowledged COMMIT with simulated lost owner delivery; not an unresolved server-side COMMIT or full domain recovery.                                                  |
+| PD1-05 surviving stale worker | One independent worker child positively opens old O authority, rolls back and closes before READY. Parent closes old owner, commits takeover, then RELEASE permits reconnect. Old capability must receive `P0001`; exact eight-ID adversary trace, unchanged probes and real exit code zero are required. | Deliberate adversarial reconnect with old authority; not a productive retry or parent-controller crash.                                                                       |
+| PD1-15 fresh controllers      | Three sequential fresh Node controller processes: N=1 ACQUIRE/claim, RECOVER/recover, ACQUIRE/admit. Preserve intent/origin through recovery, advance generation, use a new intent on new acquisition, preserve probe provenance and require each real zero exit.                                         | Each prior child heap is gone; parent fixture/credentials and comparison receipts survive. Cooperative exits, one participant, not a whole-system memory-loss/crash schedule. |
+
+The first two cases must be described as **owner-delivery fault simulations**.
+`Invocation.executeQuery` awaits `Connection.query` before invoking the optional
+delivery callback; they intentionally know server COMMIT succeeded through later
+control/probe observation. No exit status is used to infer rollback. Genuine
+wire-level acknowledgment loss, abrupt crash at a transaction boundary and full
+crash recovery remain pending and must not be presented as measured by this group.
+
+### IPC ordering, exit evidence and cleanup permission
+
+Parent creates each proof child directly with the current Node executable and
+reviewed module path, no shell/detach, hidden window, ignored stdout/stderr and
+one private IPC channel. The child environment is allowlisted; request/init
+payloads carry only the needed fixture credentials (worker only for stale;
+worker plus admission for controller), never bootstrap/admin credentials. Old
+authority is transferred only for the stale adversary. These live IPC payloads
+must never be logged or exported.
+
+`ChildExchange` rejects missing, malformed, oversized, duplicate and out-of-order
+messages. Stale progression must be initial → READY → parent RELEASE → exact
+denial result. Controller results need matching generation/intent/origin shape,
+the exact bounded ledger, no rejected/unresolved work and budget compliance.
+`result()` additionally awaits the actual Node `exit` event and requires code
+zero with no launch/message error. A result message, successful signal send,
+spawn failure or bare `close` event cannot supply success. The existing group
+asserts these receipts but does **not** print per-child PID/exit/IPC or ledger
+events; future publication can claim passed source assertions, not raw exit
+telemetry it did not capture. Separately reviewed test-only instrumentation is
+needed if a later objective requires independently exported per-child receipts.
+
+Cleanup flag is mandatory: `--terminate-owned-children yes`. It authorizes the
+existing fallback against **only ChildProcess handles returned by this launch**:
+SIGTERM, await actual exit up to 500 ms, then SIGKILL and await up to 500 ms.
+Confirmed forced cleanup still throws `D1_CHILD_FORCED_CLEANUP`; uncertain exit
+throws/stays uncertain and blocks a passing suite. No process-name/PID-pattern
+cleanup, arbitrary process-tree kill, PostgreSQL backend termination, server
+restart or container removal is permitted. On this Windows host, SIGTERM is
+not a promise of cooperative shutdown: Node documents forceful termination for
+these supported signals. Normal test exits are cooperative; fallback killing is
+failure cleanup, not positive crash-proof evidence.
+[Node v24.15.0 child-process contract](https://github.com/nodejs/node/blob/v24.15.0/doc/api/child_process.md#subprocesskillsignal).
+
+### Bounded future execution plan — not authorized or executed here
+
+1. Use the same exact container, nonce, endpoint, system ID and unchanged private
+   manifest. Its last successful audit was section 14's cleanup receipt; this
+   review makes no fresh live PostgreSQL-state claim. Existing PG16.11 settings,
+   disabled prepared transactions and limits support all four process cases
+   **without modifying or recreating infrastructure**. Keep the original purpose
+   label; changing the CLI group does not change ownership. Reuse is conditional
+   on fresh verification immediately before an approved execution.
+2. Obtain a separate one-invocation authorization covering process-group fixture
+   DDL/DML, the four schedules, four explicit proof-child spawns on a successful
+   batch (one stale child plus three sequential controllers), and exact owned-child
+   termination fallback if needed. A spawn-only or no-termination approval cannot
+   satisfy this launcher's interlock. No prepared/backend/server signaling scope.
+3. Recheck HEAD and reviewed harness/child hashes, known operational-only changes,
+   manifest identity/privacy/hash, exact Docker image/labels/mounts/limits/port and
+   server/system ID. Run the unchanged independent read-only preflight with the
+   clean helper. Require zero non-owned clients, extra databases/roles/prepared
+   work; SCRAM/durability/instrumentation and `max_prepared_transactions=0`. Stop
+   on any mismatch or incomplete check; never replace the container automatically.
+4. Record separate sanitized execution evidence and a durable one-attempt marker.
+   Run the exact command below once, through `Invoke-D1Clean`. One Vitest worker,
+   no file parallelism, retry zero and bail one remain unchanged. Never run safe
+   again or prepared as part of this batch. Current source hashes must match
+   reviewed main; do not patch the harness to rescue a failure.
+5. For normal case completion, require the four cases to pass their database,
+   IPC/trace/ledger and real-exit assertions. In the two intentional callback-loss
+   schedules, stop the old owner with no handoff/replay and require conclusive
+   durable control/probe classification before the separately constructed RECOVER
+   invocation. Unexpected unknown COMMIT, ambiguous state, IPC failure, missing
+   exit, forced cleanup or any budget/ownership violation means FAIL/INCONCLUSIVE;
+   no automatic retry, signal escalation beyond owned fallback or invented PASS.
+6. Let reviewed hooks close known children/connections and clean only their owned
+   fixture. No forced database DROP or backend killing: fixture teardown checks
+   no backend/prepared work before its ordinary owned DROP. Require successful
+   hooks plus independent post-run read-only preflight/census. On uncertainty,
+   retain the disposable target and report exact remaining owned resources;
+   perform no additional destructive cleanup. Preserve the safe/first-run files.
+
+Proposed future command, with section 3's helper and the existing `$targetFile`:
+
+```powershell
+Invoke-D1Clean -Command {
+    & pnpm.cmd --filter @market-pigeon/db test:portable-d1 `
+        --group process `
+        --target-file $targetFile `
+        --execute AUTHORIZED_DISPOSABLE_D1_EXECUTION `
+        --terminate-owned-children yes
+}
+```
+
+Do not add `--resolve-owned-prepared`, select a second group or start the child
+entry point directly. This command is a plan, not authorization to execute.
+
+The infrastructure limits below apply to the **PostgreSQL container**, not the
+host Node launcher/controllers. Explicit proof children are host processes, one
+active at a time on the normal schedule. Their count, time, IPC and SQL work are
+bounded, but the existing spawn has no dedicated host CPU/memory limit or explicit
+child heap cap. Host CPU/memory and dependency helper processes were not measured by
+the safe run's Docker samples. Do not claim the container's 512 MiB/one-CPU/64-PID
+limits cover them. Any requirement for hard host-process limits or exported host
+resource/exit telemetry needs separate reviewed controls/measurement before that
+stronger proof can receive GO; this evidence PR does not add those controls.
+
+| Bound                  | Existing contract, unchanged                                                                                                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Infrastructure         | 512 MiB/no additional swap; one CPU; 64 PIDs; 256 MiB tmpfs; PostgreSQL connections 16; no persistent volume                                                                                                       |
+| Invocation             | SQL 96, attempts 6, ordinary 20 s, terminal 5 s, run 210 s; existing phase/setup/cleanup/processing allocations apply                                                                                              |
+| Fixture                | 10 s case deadline; SQL 256 with 64 retained for cleanup; eight parent/child connection slots; no refund just because a child exited                                                                               |
+| Child budgets          | Stale: reserve 9, expected adversary trace 8. N=1 controller claim: reserve/delegate 20/18; recover 19/17; admit 9/8. Three controllers reserve 48, delegate 43 as asserted contracts, not measurements.           |
+| Connection reservation | Each child reserves two slots permanently for its fixture. Three controllers plus parent admin/observer consume the conservative eight-slot allowance even though children run sequentially.                       |
+| Child deadlines        | Parent timer bounded by remaining 10 s fixture time; READY/result waits 3 s, exit wait 1 s; child has 8 s cancellation timer, 3 s init/release bounds and 500 ms connection/query bounds. No added time allowance. |
+| IPC/capture            | Validated request 16 KiB, init envelope 20,000 bytes, result/message 8 KiB. Keep bounded sanitized capture; never dump raw IPC or credentials.                                                                     |
+
+No new infrastructure or code fix is identified as necessary for the **existing
+four-case cooperative/delivery-simulation group**. Remaining execution gates are
+fresh live preflight and explicit spawn/owned-termination authorization. Evidence
+limitations must be accepted explicitly: no wire-level loss, abrupt-crash proof,
+full memory loss of the supervisor, N=3 process recovery, or exported per-child
+telemetry is supplied by this harness. No completeness claim may be added later
+based on the group name alone.
+
+**Process readiness: conditional GO for exactly the existing four cases after
+separate scoped authorization and fresh preflight. Execution remains NO-GO now.**
+Actual crash/wire-loss experiments require their own design, reviewed test changes
+and authorization; no such change is included in the proposed evidence PR.
+D1 operational clearance, full D5 feasibility and production B2C-B remain **NO-GO**.
+
+| Exact path                                                  | Change type in this closure/readiness step | What changed and why                                                                                                                                                |
+| ----------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/operations/MP-007-D1-B-FIRST-DISPOSABLE-EXECUTION.md` | Modified                                   | Records evidence/publication integrity, exact three-file proposed PR and a source-reviewed bounded process plan with honest coverage and permission/cleanup limits. |
+
+Both pending JSON receipts and the tracked first-run evidence were reviewed,
+not modified in this step. No staging/commit/push/PR, process/prepared/safe suite,
+proof child, database connection, process termination or infrastructure change
+was performed for this closure/readiness review.

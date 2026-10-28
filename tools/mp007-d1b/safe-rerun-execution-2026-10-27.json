@@ -1,0 +1,1493 @@
+{
+  "event": "mp007_d1b_second_safe_execution",
+  "status": "PASS_SINGLE_AUTHORIZED_SAFE_RERUN",
+  "baseline": "7cd04eab727a28a10063d5852566095c47c9ac09",
+  "authorization": {
+    "group": "safe",
+    "maximumLauncherInvocations": 1,
+    "process": false,
+    "prepared": false,
+    "automaticRetry": false
+  },
+  "launcherAttempts": 1,
+  "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+  "ownershipNonce": "d4c57f8212764b36a98d5f65584c4761",
+  "endpoint": "127.0.0.1:65462",
+  "systemIdentifier": "7701044041030340647",
+  "sources": [
+    {
+      "file": "packages/db/test/metadataPortableD1Support.ts",
+      "sha256": "6317BD19A62F5559BDFEFFC5A9804783A9D1FE4B7613892D8E1FB0167C0EE0A5"
+    },
+    {
+      "file": "packages/db/test/metadataPortableD1.safe.d1.ts",
+      "sha256": "C8364EFBE718A46E7AD5173CFFD87741EBCA5AA9A989AB5636DE6D3AB801546E"
+    },
+    {
+      "file": "packages/db/test/metadataPortableD1.unit.test.ts",
+      "sha256": "A63EC59E1DC07ED0A45534EBE646F52B22359BEA8D4D6A0F223356296DEF32A1"
+    },
+    {
+      "file": "packages/db/test/runMetadataPortableD1.ts",
+      "sha256": "12043085122852C9FDCC18E4079CEBB1FA35E74CC37C4A90368D0B8CBBB4736F"
+    },
+    {
+      "file": "packages/db/test/postgresHarness.ts",
+      "sha256": "0D8B333E7D31B48DCD54B90D6D1B6826903A990BEF40CB6181E49B38C970138B"
+    },
+    {
+      "file": "packages/db/test/dockerTestSupport.ts",
+      "sha256": "269BA6CD0123DC541675D8A49EFC88BFD5D7DA009603B5F0A4F33BC083BBB2BB"
+    },
+    {
+      "file": "packages/db/vitest.portable-d1.config.ts",
+      "sha256": "EA587305EB2D3C7C2BA9CA633490E77DE86B77DC856FF029424AEFE8D886850A"
+    },
+    {
+      "file": "tools/mp007-d1b/verify-target.mjs",
+      "sha256": "C2E38EC33BFC2C4A83ABA1745BF43E91380EEC1397045B09190B6736462F30CF"
+    }
+  ],
+  "historicalFirstRun": {
+    "path": "tools/mp007-d1b/provisioning-evidence.json",
+    "sha256": "41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1",
+    "collected": 43,
+    "pass": 41,
+    "fail": 1,
+    "notRun": 1,
+    "cleanup": "PASS",
+    "preserved": true
+  },
+  "readinessReceipt": {
+    "path": "tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json",
+    "preserved": true
+  },
+  "outerVerification": {
+    "event": "d1_rerun_readonly_outer_target_passed",
+    "verifiedAtUtc": "2026-10-27T15:18:24.4965213Z",
+    "target": {
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+      "nonce": "d4c57f8212764b36a98d5f65584c4761",
+      "purpose": "mp007-d1b-safe",
+      "createdAtUtc": "2026-10-26T18:24:00.446240946Z",
+      "running": true,
+      "healthy": true,
+      "restartCount": 0,
+      "image": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+      "imageId": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+      "platform": "linux/amd64",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "memoryBytes": 536870912,
+      "memorySwapBytes": 536870912,
+      "nanoCpus": 1000000000,
+      "pidsLimit": 64,
+      "tmpfs": "/var/lib/postgresql/data:rw,size=256m",
+      "bindMounts": 0,
+      "volumes": 0,
+      "privileged": false,
+      "network": "bridge",
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "credentialsMatch": true,
+      "scramInitialization": true,
+      "environmentAllowlistVerified": true
+    },
+    "manifest": {
+      "private": true,
+      "ownerMatchesOperator": true,
+      "reparsePoint": false,
+      "bytes": 354,
+      "sha256": "1CEA2D7FCA8D88579EBC36E4DA4F3479A3435B97166F785A476D5F2245AFDCFD",
+      "unchangedSinceFirstExecution": true
+    },
+    "historicalEvidenceSha256": "41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1",
+    "proofExecuted": false
+  },
+  "freshPreflight": {
+    "status": "PASS",
+    "startedAtUtc": "2026-10-27T15:19:00.5861675Z",
+    "completedAtUtc": "2026-10-27T15:19:02.8627575Z",
+    "elapsedMs": 2216.8238,
+    "exitCode": 0,
+    "receipt": {
+      "event": "d1_readonly_preflight_passed",
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "runId": "d4c57f8212764b36a98d5f65584c4761",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "version": 160011,
+      "systemIdentifier": "7701044041030340647",
+      "census": {
+        "n": 0,
+        "databases": 0,
+        "roles": 0
+      },
+      "sqlDispatches": 5,
+      "readOnly": true,
+      "passwordRejection": "28P01",
+      "peerBackends": 0,
+      "hbaRuleCount": 7,
+      "settingsVerified": 22,
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "fixtureInstalled": false
+    }
+  },
+  "beforeObservation": {
+    "observedAtUtc": "2026-10-27T15:19:07.5121363Z",
+    "inventory": [
+      {
+        "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+        "name": "market_pigeon-postgres-1",
+        "state": "running"
+      },
+      {
+        "id": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+        "name": "welcome-to-docker",
+        "state": "exited"
+      },
+      {
+        "id": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+        "name": "odoo-odoo-1",
+        "state": "exited"
+      },
+      {
+        "id": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+        "name": "eco-postgres",
+        "state": "exited"
+      },
+      {
+        "id": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+        "name": "odoo-db-1",
+        "state": "exited"
+      },
+      {
+        "id": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+        "name": "multi-container-app-todo-database-1",
+        "state": "exited"
+      },
+      {
+        "id": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+        "name": "multi-container-app-todo-app-1",
+        "state": "exited"
+      },
+      {
+        "id": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+        "name": "market-pigeon-postgres",
+        "state": "exited"
+      },
+      {
+        "id": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+        "name": "mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+        "state": "running"
+      }
+    ],
+    "sample": {
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "cpuPercent": "8.18%",
+      "memory": "103.3MiB / 512MiB",
+      "memoryPercent": "20.17%",
+      "pids": "6",
+      "blockIO": "23.2MB / 8.19kB",
+      "netIO": "1.44MB / 640kB"
+    }
+  },
+  "launcherCommand": "Invoke-D1Clean -Command { \u0026 pnpm.cmd --filter @market-pigeon/db test:portable-d1 --group safe --target-file $targetFile --execute AUTHORIZED_DISPOSABLE_D1_EXECUTION }",
+  "captureLimitBytes": 1048576,
+  "launchStartedAtUtc": "2026-10-27T15:20:52.8117208Z",
+  "execution": {
+    "launchCompletedAtUtc": "2026-10-27T15:21:36.3441386Z",
+    "elapsedMs": 43520.947100000005,
+    "launcherExitCode": 0,
+    "launcherCompletedNormally": true,
+    "helperRejectedNonzero": false,
+    "environmentAllowlistVerified": true,
+    "capturedBytes": 47760,
+    "observedOutputBytes": 47760,
+    "outputOverflow": false,
+    "redactionCount": 0,
+    "sanitizedOutput": [
+      "$ tsx test/runMetadataPortableD1.ts \"--group\" \"safe\" \"--target-file\" \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\\\target.json\" \"--execute\" \"AUTHORIZED_DISPOSABLE_D1_EXECUTION\"",
+      "",
+      " RUN  v3.2.7 C:/Users/Administrator/Desktop/playground/Market_Pigeon/packages/db",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until commit",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-01-commit\",\"details\":{\"old\":{\"reserved\":48,\"attempts\":2,\"attempted\":16,\"denied\":0,\"delegated\":16,\"acknowledged\":16,\"rejected\":0,\"unresolved\":0,\"setupMs\":27.311900000000605,\"cleanupMs\":2.80370000000039,\"processingMs\":37.196899999998095,\"ordinaryMs\":70.34630000000016,\"terminalMs\":0},\"replacement\":{\"reserved\":32,\"attempts\":1,\"attempted\":6,\"denied\":0,\"delegated\":6,\"acknowledged\":5,\"rejected\":1,\"unresolved\":0,\"setupMs\":38.831600000000435,\"cleanupMs\":0,\"processingMs\":28.908800000001065,\"ordinaryMs\":0,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until rollback",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-01-rollback\",\"details\":{\"old\":{\"reserved\":48,\"attempts\":2,\"attempted\":14,\"denied\":0,\"delegated\":14,\"acknowledged\":14,\"rejected\":0,\"unresolved\":0,\"setupMs\":22.246000000000095,\"cleanupMs\":3.012200000000121,\"processingMs\":24.4367000000002,\"ordinaryMs\":63.920500000000175,\"terminalMs\":0},\"replacement\":{\"reserved\":32,\"attempts\":1,\"attempted\":8,\"denied\":0,\"delegated\":8,\"acknowledged\":8,\"rejected\":0,\"unresolved\":0,\"setupMs\":40.73230000000058,\"cleanupMs\":0,\"processingMs\":30.093599999999242,\"ordinaryMs\":0,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 1 participant probe effects and checkpoint commit together",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-09-commit\",\"details\":{\"n\":1,\"ledger\":{\"reserved\":48,\"attempts\":2,\"attempted\":18,\"denied\":0,\"delegated\":18,\"acknowledged\":18,\"rejected\":0,\"unresolved\":0,\"setupMs\":24.448700000000827,\"cleanupMs\":0,\"processingMs\":34.840699999997014,\"ordinaryMs\":34.000099999997474,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 3 participant probe effects and checkpoint commit together",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-09-commit\",\"details\":{\"n\":3,\"ledger\":{\"reserved\":48,\"attempts\":2,\"attempted\":22,\"denied\":0,\"delegated\":22,\"acknowledged\":22,\"rejected\":0,\"unresolved\":0,\"setupMs\":27.380799999999,\"cleanupMs\":0,\"processingMs\":49.58569999999963,\"ordinaryMs\":48.47699999999895,\"terminalMs\":0}}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"before\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":4,\"part\":0,\"parts\":1,\"rows\":[{\"queryid\":\"-3017644408117572300\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.113814,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7076763781930407188\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.023102,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"78765611625594765\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.6386729999999999,\"wal_bytes\":\"122\",\"operation\":\"unclassified\"},{\"queryid\":\"-5313980924051832245\",\"roleid\":\"24472\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.167419,\"wal_bytes\":\"318\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":0,\"parts\":5,\"rows\":[{\"queryid\":\"197465922159948390\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.012501,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-3017644408117572300\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.15251900000000002,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6145322958153915364\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"4\",\"total_exec_time\":5.57444,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7076763781930407188\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.023102,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7086881696289287284\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.023103,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"78765611625594765\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.6386729999999999,\"wal_bytes\":\"122\",\"operation\":\"unclassified\"},{\"queryid\":\"-1502498428635742018\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.06380699999999999,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"1998440890654177326\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.431349,\"wal_bytes\":\"933\",\"operation\":\"statement.touch\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":1,\"parts\":5,\"rows\":[{\"queryid\":\"205006339865570803\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.41734800000000005,\"wal_bytes\":\"1032\",\"operation\":\"row.track\"},{\"queryid\":\"-2394757499116464382\",\"roleid\":\"24472\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.007601,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.008001,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"-3362894774929200750\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036204,\"wal_bytes\":\"54\",\"operation\":\"admission.lock\"},{\"queryid\":\"3888786654308136570\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.133415,\"wal_bytes\":\"0\",\"operation\":\"admission.identity\"},{\"queryid\":\"399008511786698407\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036303999999999996,\"wal_bytes\":\"0\",\"operation\":\"admission.input\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.015202,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-5313980924051832245\",\"roleid\":\"24472\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.167419,\"wal_bytes\":\"318\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":2,\"parts\":5,\"rows\":[{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011401,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"6196432956986031900\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.19132200000000002,\"wal_bytes\":\"278\",\"operation\":\"admission.rotate\"},{\"queryid\":\"6966465332370866968\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.019602,\"wal_bytes\":\"0\",\"operation\":\"admission.context\"},{\"queryid\":\"-7251336539978936320\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.240127,\"wal_bytes\":\"308\",\"operation\":\"guard.open\"},{\"queryid\":\"8901429000203121366\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.014902,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"9157275096850341062\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.14491600000000002,\"wal_bytes\":\"674\",\"operation\":\"checkpoint.close\"},{\"queryid\":\"-1226825097852608987\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":2.0197320000000003,\"wal_bytes\":\"54\",\"operation\":\"unclassified\"},{\"queryid\":\"-2837874249429726993\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.732199,\"wal_bytes\":\"278\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":3,\"parts\":5,\"rows\":[{\"queryid\":\"-3067350871306860433\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.013602,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"3976011955259382512\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.08080899999999999,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7060852300414956014\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011901,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-2090399325541609210\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.12321399999999999,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-2441140811494699916\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":2.87613,\"wal_bytes\":\"2703\",\"operation\":\"unclassified\"},{\"queryid\":\"328044766623597547\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.063407,\"wal_bytes\":\"162\",\"operation\":\"unclassified\"},{\"queryid\":\"-4380819266093432799\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":2.1430469999999997,\"wal_bytes\":\"308\",\"operation\":\"unclassified\"},{\"queryid\":\"5254195768748617740\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.609885,\"wal_bytes\":\"674\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":4,\"parts\":5,\"rows\":[{\"queryid\":\"-8025526186738113832\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.273931,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":0,\"parts\":4,\"rows\":[{\"queryid\":\"197465922159948390\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.012501,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-3017644408117572300\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.03870500000000002,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6145322958153915364\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"4\",\"total_exec_time\":5.57444,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7086881696289287284\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.023103,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-1502498428635742018\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.06380699999999999,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"1998440890654177326\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.431349,\"wal_bytes\":\"933\",\"operation\":\"statement.touch\"},{\"queryid\":\"205006339865570803\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.41734800000000005,\"wal_bytes\":\"1032\",\"operation\":\"row.track\"},{\"queryid\":\"-2394757499116464382\",\"roleid\":\"24472\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.007601,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":1,\"parts\":4,\"rows\":[{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.008001,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"-3362894774929200750\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036204,\"wal_bytes\":\"54\",\"operation\":\"admission.lock\"},{\"queryid\":\"3888786654308136570\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.133415,\"wal_bytes\":\"0\",\"operation\":\"admission.identity\"},{\"queryid\":\"399008511786698407\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036303999999999996,\"wal_bytes\":\"0\",\"operation\":\"admission.input\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.015202,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011401,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"6196432956986031900\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.19132200000000002,\"wal_bytes\":\"278\",\"operation\":\"admission.rotate\"},{\"queryid\":\"6966465332370866968\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.019602,\"wal_bytes\":\"0\",\"operation\":\"admission.context\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":2,\"parts\":4,\"rows\":[{\"queryid\":\"-7251336539978936320\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.240127,\"wal_bytes\":\"308\",\"operation\":\"guard.open\"},{\"queryid\":\"8901429000203121366\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.014902,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"9157275096850341062\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.14491600000000002,\"wal_bytes\":\"674\",\"operation\":\"checkpoint.close\"},{\"queryid\":\"-1226825097852608987\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":2.0197320000000003,\"wal_bytes\":\"54\",\"operation\":\"unclassified\"},{\"queryid\":\"-2837874249429726993\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.732199,\"wal_bytes\":\"278\",\"operation\":\"unclassified\"},{\"queryid\":\"-3067350871306860433\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.013602,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"3976011955259382512\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.08080899999999999,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7060852300414956014\",\"roleid\":\"24473\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011901,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24440\",\"owner\":\"24472\",\"admission\":\"24473\",\"worker\":\"24474\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":3,\"parts\":4,\"rows\":[{\"queryid\":\"-2090399325541609210\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.12321399999999999,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-2441140811494699916\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":2.87613,\"wal_bytes\":\"2703\",\"operation\":\"unclassified\"},{\"queryid\":\"328044766623597547\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.063407,\"wal_bytes\":\"162\",\"operation\":\"unclassified\"},{\"queryid\":\"-4380819266093432799\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":2.1430469999999997,\"wal_bytes\":\"308\",\"operation\":\"unclassified\"},{\"queryid\":\"5254195768748617740\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.609885,\"wal_bytes\":\"674\",\"operation\":\"unclassified\"},{\"queryid\":\"-8025526186738113832\",\"roleid\":\"24474\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.273931,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-internal\",\"details\":{\"client\":{\"reserved\":24,\"attempts\":2,\"attempted\":22,\"denied\":0,\"delegated\":22,\"acknowledged\":22,\"rejected\":0,\"unresolved\":0,\"setupMs\":23.906499999997322,\"cleanupMs\":0,\"processingMs\":39.95799999999144,\"ordinaryMs\":37.895400000001246,\"terminalMs\":0},\"fixture\":{\"categories\":{\"fixture\":{\"attempted\":39,\"delegated\":39,\"acknowledged\":39,\"rejected\":0,\"unresolved\":0,\"denied\":0},\"observer\":{\"attempted\":7,\"delegated\":7,\"acknowledged\":7,\"rejected\":0,\"unresolved\":0,\"denied\":0},\"cleanup\":{\"attempted\":0,\"delegated\":0,\"acknowledged\":0,\"rejected\":0,\"unresolved\":0,\"denied\":0}},\"fixtureAttempted\":46,\"fixtureDelegated\":46,\"invocationCharges\":22,\"childReserved\":0,\"childConnectionReserved\":0,\"cleanup\":0,\"ddlUncertain\":false,\"connectionAttempts\":7,\"passwordRejections\":3},\"internal\":[{\"queryid\":\"-1502498428635742018\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.06380699999999999,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"1998440890654177326\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.431349,\"wal_bytes\":\"933\",\"operation\":\"statement.touch\"},{\"queryid\":\"205006339865570803\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.41734800000000005,\"wal_bytes\":\"1032\",\"operation\":\"row.track\"},{\"queryid\":\"-2394757499116464382\",\"roleid\":\"24472\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.007601,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.008001,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"-3362894774929200750\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036204,\"wal_bytes\":\"54\",\"operation\":\"admission.lock\"},{\"queryid\":\"3888786654308136570\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.133415,\"wal_bytes\":\"0\",\"operation\":\"admission.identity\"},{\"queryid\":\"399008511786698407\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036303999999999996,\"wal_bytes\":\"0\",\"operation\":\"admission.input\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.015202,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011401,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"6196432956986031900\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.19132200000000002,\"wal_bytes\":\"278\",\"operation\":\"admission.rotate\"},{\"queryid\":\"6966465332370866968\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.019602,\"wal_bytes\":\"0\",\"operation\":\"admission.context\"},{\"queryid\":\"-7251336539978936320\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.240127,\"wal_bytes\":\"308\",\"operation\":\"guard.open\"},{\"queryid\":\"8901429000203121366\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.014902,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"9157275096850341062\",\"roleid\":\"24472\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.14491600000000002,\"wal_bytes\":\"674\",\"operation\":\"checkpoint.close\"}]}}",
+      "",
+      "stdout | test/metadataPortableD1.safe.d1.ts \u003e Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-18: a six-effect three-participant observation specimen accounts for maximum guard work",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"before\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":0,\"parts\":4,\"rows\":[{\"queryid\":\"-6834413981761499832\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.08781,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7076763781930407188\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.021903,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"78765611625594765\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.604869,\"wal_bytes\":\"122\",\"operation\":\"unclassified\"},{\"queryid\":\"281444246375090296\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.484555,\"wal_bytes\":\"1032\",\"operation\":\"row.track\"},{\"queryid\":\"-3072093019136449766\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.035204,\"wal_bytes\":\"54\",\"operation\":\"admission.lock\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.010001,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"-3352883999536590743\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.066307,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"3888786654308136570\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.072908,\"wal_bytes\":\"0\",\"operation\":\"admission.identity\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"before\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":1,\"parts\":4,\"rows\":[{\"queryid\":\"399008511786698407\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.034804,\"wal_bytes\":\"0\",\"operation\":\"admission.input\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.016302,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-4618483081066694611\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.148617,\"wal_bytes\":\"674\",\"operation\":\"checkpoint.close\"},{\"queryid\":\"-4709040670534190113\",\"roleid\":\"24569\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.016002,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"},{\"queryid\":\"-5749028254987435425\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.490355,\"wal_bytes\":\"933\",\"operation\":\"statement.touch\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.010901,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"-6105467757207457067\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.013401,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"6966465332370866968\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011701,\"wal_bytes\":\"0\",\"operation\":\"admission.context\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"before\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":2,\"parts\":4,\"rows\":[{\"queryid\":\"7691787042614524796\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.242228,\"wal_bytes\":\"308\",\"operation\":\"guard.open\"},{\"queryid\":\"-7901710242728870230\",\"roleid\":\"24569\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.23392700000000002,\"wal_bytes\":\"318\",\"operation\":\"unclassified\"},{\"queryid\":\"9135566004536934904\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.18212099999999998,\"wal_bytes\":\"278\",\"operation\":\"admission.rotate\"},{\"queryid\":\"1752169619180828425\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.56068,\"wal_bytes\":\"54\",\"operation\":\"unclassified\"},{\"queryid\":\"-3067350871306860433\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.015502000000000002,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"3976011955259382512\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.08701,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7060852300414956014\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011501,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-8138796238843461302\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.622187,\"wal_bytes\":\"278\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"before\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":30,\"part\":3,\"parts\":4,\"rows\":[{\"queryid\":\"3689023322969666388\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.236927,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-46314492718045192\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.015000999999999999,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6248965158987320619\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.65319,\"wal_bytes\":\"674\",\"operation\":\"unclassified\"},{\"queryid\":\"7962581535166407805\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.034103,\"wal_bytes\":\"162\",\"operation\":\"unclassified\"},{\"queryid\":\"-8251805601033474275\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":3.240972,\"wal_bytes\":\"2703\",\"operation\":\"unclassified\"},{\"queryid\":\"847042318873566584\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":2.139446,\"wal_bytes\":\"308\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":0,\"parts\":5,\"rows\":[{\"queryid\":\"3078694079507605465\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.021303,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6834413981761499832\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.165319,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-7076763781930407188\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.021903,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"78765611625594765\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.604869,\"wal_bytes\":\"122\",\"operation\":\"unclassified\"},{\"queryid\":\"-803015860921959581\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"30\",\"total_exec_time\":6.171109,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"281444246375090296\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"9\",\"rows\":\"9\",\"total_exec_time\":3.9811560000000004,\"wal_bytes\":\"5642\",\"operation\":\"row.track\"},{\"queryid\":\"-3072093019136449766\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.035204,\"wal_bytes\":\"54\",\"operation\":\"admission.lock\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.028403,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":1,\"parts\":5,\"rows\":[{\"queryid\":\"-3352883999536590743\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.570264,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"3888786654308136570\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.072908,\"wal_bytes\":\"0\",\"operation\":\"admission.identity\"},{\"queryid\":\"399008511786698407\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.034804,\"wal_bytes\":\"0\",\"operation\":\"admission.input\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.040605,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-4618483081066694611\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.5796669999999999,\"wal_bytes\":\"1353\",\"operation\":\"checkpoint.close\"},{\"queryid\":\"-4709040670534190113\",\"roleid\":\"24569\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.034404000000000004,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"},{\"queryid\":\"-5749028254987435425\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"9\",\"rows\":\"9\",\"total_exec_time\":2.577294,\"wal_bytes\":\"5151\",\"operation\":\"statement.touch\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.036704,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":2,\"parts\":5,\"rows\":[{\"queryid\":\"-6105467757207457067\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.048405000000000004,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"6966465332370866968\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011701,\"wal_bytes\":\"0\",\"operation\":\"admission.context\"},{\"queryid\":\"7691787042614524796\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.8141940000000001,\"wal_bytes\":\"1028\",\"operation\":\"guard.open\"},{\"queryid\":\"-7901710242728870230\",\"roleid\":\"24569\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.23392700000000002,\"wal_bytes\":\"318\",\"operation\":\"unclassified\"},{\"queryid\":\"9135566004536934904\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.18212099999999998,\"wal_bytes\":\"278\",\"operation\":\"admission.rotate\"},{\"queryid\":\"1752169619180828425\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.56068,\"wal_bytes\":\"54\",\"operation\":\"unclassified\"},{\"queryid\":\"-3067350871306860433\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.015502000000000002,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"3976011955259382512\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.17472,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":3,\"parts\":5,\"rows\":[{\"queryid\":\"-7060852300414956014\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.011501,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-8138796238843461302\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":1.622187,\"wal_bytes\":\"278\",\"operation\":\"unclassified\"},{\"queryid\":\"1625029180144559027\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":3.990459,\"wal_bytes\":\"4697\",\"operation\":\"unclassified\"},{\"queryid\":\"3689023322969666388\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":1.110227,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-46314492718045192\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":0.051105,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6248965158987320619\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":6.175109000000001,\"wal_bytes\":\"1353\",\"operation\":\"unclassified\"},{\"queryid\":\"7962581535166407805\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"6\",\"rows\":\"6\",\"total_exec_time\":0.152918,\"wal_bytes\":\"324\",\"operation\":\"unclassified\"},{\"queryid\":\"-8251805601033474275\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"6\",\"rows\":\"6\",\"total_exec_time\":12.201202,\"wal_bytes\":\"7743\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"after\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":33,\"part\":4,\"parts\":5,\"rows\":[{\"queryid\":\"847042318873566584\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"2\",\"rows\":\"2\",\"total_exec_time\":6.868789,\"wal_bytes\":\"1028\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":21,\"part\":0,\"parts\":3,\"rows\":[{\"queryid\":\"3078694079507605465\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.021303,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6834413981761499832\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.077509,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-803015860921959581\",\"roleid\":\"10\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"30\",\"total_exec_time\":6.171109,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"281444246375090296\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"6\",\"rows\":\"6\",\"total_exec_time\":3.4966010000000005,\"wal_bytes\":\"4610\",\"operation\":\"row.track\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.018402,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"-3352883999536590743\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.503957,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.024303,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-4618483081066694611\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.43104999999999993,\"wal_bytes\":\"679\",\"operation\":\"checkpoint.close\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":21,\"part\":1,\"parts\":3,\"rows\":[{\"queryid\":\"-4709040670534190113\",\"roleid\":\"24569\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.018402000000000005,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"},{\"queryid\":\"-5749028254987435425\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"6\",\"rows\":\"6\",\"total_exec_time\":2.086939,\"wal_bytes\":\"4218\",\"operation\":\"statement.touch\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.025803,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"-6105467757207457067\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.03500400000000001,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"7691787042614524796\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.5719660000000001,\"wal_bytes\":\"720\",\"operation\":\"guard.open\"},{\"queryid\":\"3976011955259382512\",\"roleid\":\"24570\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.08770999999999998,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"1625029180144559027\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":3.990459,\"wal_bytes\":\"4697\",\"operation\":\"unclassified\"},{\"queryid\":\"3689023322969666388\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.8733000000000001,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects-statistics\",\"details\":{\"stage\":\"delta\",\"scope\":{\"database\":\"24537\",\"owner\":\"24569\",\"admission\":\"24570\",\"worker\":\"24571\",\"observer\":\"10\"},\"reset\":\"2026-10-26 18:24:01.608748+00\",\"dealloc\":\"0\",\"rowCount\":21,\"part\":2,\"parts\":3,\"rows\":[{\"queryid\":\"-46314492718045192\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.036104,\"wal_bytes\":\"0\",\"operation\":\"unclassified\"},{\"queryid\":\"-6248965158987320619\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":4.5219190000000005,\"wal_bytes\":\"679\",\"operation\":\"unclassified\"},{\"queryid\":\"7962581535166407805\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":0.118815,\"wal_bytes\":\"162\",\"operation\":\"unclassified\"},{\"queryid\":\"-8251805601033474275\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"3\",\"rows\":\"3\",\"total_exec_time\":8.96023,\"wal_bytes\":\"5040\",\"operation\":\"unclassified\"},{\"queryid\":\"847042318873566584\",\"roleid\":\"24571\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":4.729343,\"wal_bytes\":\"720\",\"operation\":\"unclassified\"}]}}",
+      "{\"event\":\"portable_d1_evidence\",\"id\":\"PD1-18-six-effects\",\"details\":{\"client\":{\"reserved\":42,\"attempts\":3,\"attempted\":39,\"denied\":0,\"delegated\":39,\"acknowledged\":39,\"rejected\":0,\"unresolved\":0,\"setupMs\":23.629800000002433,\"cleanupMs\":0,\"processingMs\":112.2469999999812,\"ordinaryMs\":141.55230000000302,\"terminalMs\":0},\"fixture\":{\"categories\":{\"fixture\":{\"attempted\":39,\"delegated\":39,\"acknowledged\":39,\"rejected\":0,\"unresolved\":0,\"denied\":0},\"observer\":{\"attempted\":6,\"delegated\":6,\"acknowledged\":6,\"rejected\":0,\"unresolved\":0,\"denied\":0},\"cleanup\":{\"attempted\":0,\"delegated\":0,\"acknowledged\":0,\"rejected\":0,\"unresolved\":0,\"denied\":0}},\"fixtureAttempted\":45,\"fixtureDelegated\":45,\"invocationCharges\":39,\"childReserved\":0,\"childConnectionReserved\":0,\"cleanup\":0,\"ddlUncertain\":false,\"connectionAttempts\":8,\"passwordRejections\":3},\"internal\":[{\"queryid\":\"281444246375090296\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"6\",\"rows\":\"6\",\"total_exec_time\":3.4966010000000005,\"wal_bytes\":\"4610\",\"operation\":\"row.track\"},{\"queryid\":\"-3287123049103047781\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.018402,\"wal_bytes\":\"0\",\"operation\":\"guard.timeouts\"},{\"queryid\":\"-3352883999536590743\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.503957,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.identities\"},{\"queryid\":\"-4570039809799455441\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.024303,\"wal_bytes\":\"0\",\"operation\":\"checkpoint.input\"},{\"queryid\":\"-4618483081066694611\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.43104999999999993,\"wal_bytes\":\"679\",\"operation\":\"checkpoint.close\"},{\"queryid\":\"-4709040670534190113\",\"roleid\":\"24569\",\"toplevel\":true,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.018402000000000005,\"wal_bytes\":\"0\",\"operation\":\"completion.read\"},{\"queryid\":\"-5749028254987435425\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"6\",\"rows\":\"6\",\"total_exec_time\":2.086939,\"wal_bytes\":\"4218\",\"operation\":\"statement.touch\"},{\"queryid\":\"-5930568289726710492\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.025803,\"wal_bytes\":\"0\",\"operation\":\"guard.context\"},{\"queryid\":\"-6105467757207457067\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.03500400000000001,\"wal_bytes\":\"0\",\"operation\":\"revision.read\"},{\"queryid\":\"7691787042614524796\",\"roleid\":\"24569\",\"toplevel\":false,\"calls\":\"1\",\"rows\":\"1\",\"total_exec_time\":0.5719660000000001,\"wal_bytes\":\"720\",\"operation\":\"guard.open\"}]}}",
+      "",
+      " ✓ test/metadataPortableD1.safe.d1.ts (43 tests) 39917ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: a real all-zero bootstrap census is accepted before any fixture DDL  1136ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: a real incomplete aggregate projection cannot supply census evidence  924ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: a real catalog permission failure is not treated as an empty census  874ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until commit  978ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-01: old control lock and invisible claim block takeover until rollback  975ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-02/05: takeover commits before a stale worker reconnects and guards  868ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SELECT * FROM mp_d1.execution_control  799ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SELECT mp_d1.admission_read()  853ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SELECT mp_d1.rotate(0,\u002700000000-0000-0000-0000-000000000001\u0027,decode(repeat(\u002700\u0027,32),\u0027hex\u0027),\u0027ACQUIRE\u0027,\u002700000000-0000-0000-0000-000000000001\u0027,ARRAY[1])  845ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: DELETE FROM mp_d1.probe  1144ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: TRUNCATE mp_d1.probe  768ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: ALTER TABLE mp_d1.probe DISABLE TRIGGER ALL  837ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: SET session_replication_role=replica  1036ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: CREATE TABLE mp_d1.evil(id integer)  798ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: CREATE TEMP TABLE execution_control(id integer)  860ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-16: restricted raw SQL is denied: COPY mp_d1.probe FROM \u0027/nonexistent-d1-fixture-file\u0027  776ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-05/06: direct DML, forged GUCs and role escalation cannot mint authority  1172ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-07: a SERIALIZABLE snapshot established before takeover cannot write  915ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 1 participant probe effects and checkpoint commit together  846ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: 3 participant probe effects and checkpoint commit together  903ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: last CAS failure rolls back all three participants and checkpoint  964ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: a fourth participant aborts rather than truncating the set  800ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-09: recovery cannot truncate an already sealed three-participant manifest  917ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: missing checkpoint rejects commit  883ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: missing checkpoint rejects immediate  790ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: protected DML after checkpoint is denied  879ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: forcing completion immediately cannot reopen protected DML  932ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: deferred completion rejects asynchronous durability at COMMIT  1188ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: a second guard in the same transaction cannot reopen a completed phase  908ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: rolling back the guard savepoint cannot retain working authority  952ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-10: ON CONFLICT DO NOTHING does not count a candidate as an affected participant  849ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-13: the seventh protected statement is rejected by the database  870ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-13: one bulk statement cannot hide seven affected rows  891ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06/13: expired authority cannot open a write phase  883ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong secret is rejected  796ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong run is rejected  837ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong intent is rejected  864ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong generation is rejected  1388ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-06: wrong profile is rejected  1065ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: missing control state cannot be replaced or admitted  828ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-17: exhausted control state cannot be replaced or admitted  1316ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled  841ms",
+      "   ✓ Portable D1 ordinary PostgreSQL falsification (explicit authorization only) \u003e PD1-18: a six-effect three-participant observation specimen accounts for maximum guard work  966ms",
+      "",
+      " Test Files  1 passed (1)",
+      "      Tests  43 passed (43)",
+      "   Start at  16:20:55",
+      "   Duration  40.59s (transform 104ms, setup 0ms, collect 287ms, tests 39.92s, environment 0ms, prepare 127ms)",
+      ""
+    ]
+  },
+  "classification": {
+    "overall": "PASS",
+    "collected": 43,
+    "passed": 43,
+    "failed": 0,
+    "skipped": 0,
+    "notRun": 0,
+    "inconclusive": 0,
+    "passedTestFiles": 1,
+    "launcherAssertedZeroUnhandledErrors": true
+  },
+  "proofExecuted": true,
+  "executedGroups": ["safe"],
+  "automaticReruns": 0,
+  "caseResults": [
+    {
+      "name": "PD1-17: a real all-zero bootstrap census is accepted before any fixture DDL",
+      "elapsedMs": 1136,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-17: a real incomplete aggregate projection cannot supply census evidence",
+      "elapsedMs": 924,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-17: a real catalog permission failure is not treated as an empty census",
+      "elapsedMs": 874,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-01: old control lock and invisible claim block takeover until commit",
+      "elapsedMs": 978,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-01: old control lock and invisible claim block takeover until rollback",
+      "elapsedMs": 975,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-02/05: takeover commits before a stale worker reconnects and guards",
+      "elapsedMs": 868,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: SELECT * FROM mp_d1.execution_control",
+      "elapsedMs": 799,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: SELECT mp_d1.admission_read()",
+      "elapsedMs": 853,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: SELECT mp_d1.rotate(0,\u002700000000-0000-0000-0000-000000000001\u0027,decode(repeat(\u002700\u0027,32),\u0027hex\u0027),\u0027ACQUIRE\u0027,\u002700000000-0000-0000-0000-000000000001\u0027,ARRAY[1])",
+      "elapsedMs": 845,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: DELETE FROM mp_d1.probe",
+      "elapsedMs": 1144,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: TRUNCATE mp_d1.probe",
+      "elapsedMs": 768,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: ALTER TABLE mp_d1.probe DISABLE TRIGGER ALL",
+      "elapsedMs": 837,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: SET session_replication_role=replica",
+      "elapsedMs": 1036,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: CREATE TABLE mp_d1.evil(id integer)",
+      "elapsedMs": 798,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: CREATE TEMP TABLE execution_control(id integer)",
+      "elapsedMs": 860,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-16: restricted raw SQL is denied: COPY mp_d1.probe FROM \u0027/nonexistent-d1-fixture-file\u0027",
+      "elapsedMs": 776,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-05/06: direct DML, forged GUCs and role escalation cannot mint authority",
+      "elapsedMs": 1172,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-07: a SERIALIZABLE snapshot established before takeover cannot write",
+      "elapsedMs": 915,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-09: 1 participant probe effects and checkpoint commit together",
+      "elapsedMs": 846,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-09: 3 participant probe effects and checkpoint commit together",
+      "elapsedMs": 903,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-09: last CAS failure rolls back all three participants and checkpoint",
+      "elapsedMs": 964,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-09: a fourth participant aborts rather than truncating the set",
+      "elapsedMs": 800,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-09: recovery cannot truncate an already sealed three-participant manifest",
+      "elapsedMs": 917,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: missing checkpoint rejects commit",
+      "elapsedMs": 883,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: missing checkpoint rejects immediate",
+      "elapsedMs": 790,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: protected DML after checkpoint is denied",
+      "elapsedMs": 879,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: forcing completion immediately cannot reopen protected DML",
+      "elapsedMs": 932,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: deferred completion rejects asynchronous durability at COMMIT",
+      "elapsedMs": 1188,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: a second guard in the same transaction cannot reopen a completed phase",
+      "elapsedMs": 908,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: rolling back the guard savepoint cannot retain working authority",
+      "elapsedMs": 952,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-10: ON CONFLICT DO NOTHING does not count a candidate as an affected participant",
+      "elapsedMs": 849,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-13: the seventh protected statement is rejected by the database",
+      "elapsedMs": 870,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-13: one bulk statement cannot hide seven affected rows",
+      "elapsedMs": 891,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-06/13: expired authority cannot open a write phase",
+      "elapsedMs": 883,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-06: wrong secret is rejected",
+      "elapsedMs": 796,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-06: wrong run is rejected",
+      "elapsedMs": 837,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-06: wrong intent is rejected",
+      "elapsedMs": 864,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-06: wrong generation is rejected",
+      "elapsedMs": 1388,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-06: wrong profile is rejected",
+      "elapsedMs": 1065,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-17: missing control state cannot be replaced or admitted",
+      "elapsedMs": 828,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-17: exhausted control state cannot be replaced or admitted",
+      "elapsedMs": 1316,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-12/18: exact primitive dispatch IDs and internal control work are reconciled",
+      "elapsedMs": 841,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    },
+    {
+      "name": "PD1-18: a six-effect three-participant observation specimen accounts for maximum guard work",
+      "elapsedMs": 966,
+      "result": "PASS",
+      "basis": "Vitest passed module/case output and launcher requireSuiteEvidence"
+    }
+  ],
+  "statisticsSpecimens": [
+    {
+      "id": "PD1-18-internal-statistics",
+      "scope": {
+        "database": "24440",
+        "owner": "24472",
+        "admission": "24473",
+        "worker": "24474",
+        "observer": "10"
+      },
+      "reset": "2026-10-26 18:24:01.608748+00",
+      "dealloc": "0",
+      "frameCount": 10,
+      "cardinality": {
+        "before": 4,
+        "after": 33,
+        "delta": 30
+      },
+      "independentReconstruction": "PASS",
+      "completion": {
+        "before": [],
+        "after": [
+          {
+            "queryid": "-2394757499116464382",
+            "roleid": "24472",
+            "toplevel": true,
+            "calls": "1",
+            "rows": "1",
+            "total_exec_time": 0.007601,
+            "wal_bytes": "0",
+            "operation": "completion.read"
+          }
+        ],
+        "delta": [
+          {
+            "queryid": "-2394757499116464382",
+            "roleid": "24472",
+            "toplevel": true,
+            "calls": "1",
+            "rows": "1",
+            "total_exec_time": 0.007601,
+            "wal_bytes": "0",
+            "operation": "completion.read"
+          }
+        ]
+      },
+      "semantic": {
+        "records": 15,
+        "calls": "20",
+        "rows": "20",
+        "walBytes": "3279",
+        "summedExecutionMs": 1.7715009999999998
+      },
+      "allDelta": {
+        "records": 30,
+        "calls": "40",
+        "rows": "43",
+        "walBytes": "7458",
+        "summedExecutionMs": 18.368107000000002
+      },
+      "operations": [
+        {
+          "operation": "checkpoint.identities",
+          "queryid": "-1502498428635742018",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.06380699999999999
+        },
+        {
+          "operation": "statement.touch",
+          "queryid": "1998440890654177326",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "3",
+          "rows": "3",
+          "wal_bytes": "933",
+          "total_exec_time": 0.431349
+        },
+        {
+          "operation": "row.track",
+          "queryid": "205006339865570803",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "3",
+          "rows": "3",
+          "wal_bytes": "1032",
+          "total_exec_time": 0.41734800000000005
+        },
+        {
+          "operation": "completion.read",
+          "queryid": "-2394757499116464382",
+          "roleid": "24472",
+          "toplevel": true,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.007601
+        },
+        {
+          "operation": "guard.timeouts",
+          "queryid": "-3287123049103047781",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.008001
+        },
+        {
+          "operation": "admission.lock",
+          "queryid": "-3362894774929200750",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "54",
+          "total_exec_time": 0.036204
+        },
+        {
+          "operation": "admission.identity",
+          "queryid": "3888786654308136570",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "2",
+          "rows": "2",
+          "wal_bytes": "0",
+          "total_exec_time": 0.133415
+        },
+        {
+          "operation": "admission.input",
+          "queryid": "399008511786698407",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.036303999999999996
+        },
+        {
+          "operation": "checkpoint.input",
+          "queryid": "-4570039809799455441",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.015202
+        },
+        {
+          "operation": "guard.context",
+          "queryid": "-5930568289726710492",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.011401
+        },
+        {
+          "operation": "admission.rotate",
+          "queryid": "6196432956986031900",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "278",
+          "total_exec_time": 0.19132200000000002
+        },
+        {
+          "operation": "admission.context",
+          "queryid": "6966465332370866968",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.019602
+        },
+        {
+          "operation": "guard.open",
+          "queryid": "-7251336539978936320",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "308",
+          "total_exec_time": 0.240127
+        },
+        {
+          "operation": "revision.read",
+          "queryid": "8901429000203121366",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.014902
+        },
+        {
+          "operation": "checkpoint.close",
+          "queryid": "9157275096850341062",
+          "roleid": "24472",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "674",
+          "total_exec_time": 0.14491600000000002
+        }
+      ],
+      "client": {
+        "reserved": 24,
+        "attempts": 2,
+        "attempted": 22,
+        "denied": 0,
+        "delegated": 22,
+        "acknowledged": 22,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 23.906499999997322,
+        "cleanupMs": 0,
+        "processingMs": 39.95799999999144,
+        "ordinaryMs": 37.895400000001246,
+        "terminalMs": 0
+      },
+      "fixture": {
+        "categories": {
+          "fixture": {
+            "attempted": 39,
+            "delegated": 39,
+            "acknowledged": 39,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          },
+          "observer": {
+            "attempted": 7,
+            "delegated": 7,
+            "acknowledged": 7,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          },
+          "cleanup": {
+            "attempted": 0,
+            "delegated": 0,
+            "acknowledged": 0,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          }
+        },
+        "fixtureAttempted": 46,
+        "fixtureDelegated": 46,
+        "invocationCharges": 22,
+        "childReserved": 0,
+        "childConnectionReserved": 0,
+        "cleanup": 0,
+        "ddlUncertain": false,
+        "connectionAttempts": 7,
+        "passwordRejections": 3
+      }
+    },
+    {
+      "id": "PD1-18-six-effects-statistics",
+      "scope": {
+        "database": "24537",
+        "owner": "24569",
+        "admission": "24570",
+        "worker": "24571",
+        "observer": "10"
+      },
+      "reset": "2026-10-26 18:24:01.608748+00",
+      "dealloc": "0",
+      "frameCount": 12,
+      "cardinality": {
+        "before": 30,
+        "after": 33,
+        "delta": 21
+      },
+      "independentReconstruction": "PASS",
+      "completion": {
+        "before": [
+          {
+            "queryid": "-4709040670534190113",
+            "roleid": "24569",
+            "toplevel": true,
+            "calls": "1",
+            "rows": "1",
+            "total_exec_time": 0.016002,
+            "wal_bytes": "0",
+            "operation": "completion.read"
+          }
+        ],
+        "after": [
+          {
+            "queryid": "-4709040670534190113",
+            "roleid": "24569",
+            "toplevel": true,
+            "calls": "2",
+            "rows": "2",
+            "total_exec_time": 0.034404000000000004,
+            "wal_bytes": "0",
+            "operation": "completion.read"
+          }
+        ],
+        "delta": [
+          {
+            "queryid": "-4709040670534190113",
+            "roleid": "24569",
+            "toplevel": true,
+            "calls": "1",
+            "rows": "1",
+            "total_exec_time": 0.018402000000000005,
+            "wal_bytes": "0",
+            "operation": "completion.read"
+          }
+        ]
+      },
+      "semantic": {
+        "records": 10,
+        "calls": "20",
+        "rows": "20",
+        "walBytes": "10227",
+        "summedExecutionMs": 7.212427
+      },
+      "allDelta": {
+        "records": 21,
+        "calls": "37",
+        "rows": "66",
+        "walBytes": "21525",
+        "summedExecutionMs": 36.800228000000004
+      },
+      "operations": [
+        {
+          "operation": "row.track",
+          "queryid": "281444246375090296",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "6",
+          "rows": "6",
+          "wal_bytes": "4610",
+          "total_exec_time": 3.4966010000000005
+        },
+        {
+          "operation": "guard.timeouts",
+          "queryid": "-3287123049103047781",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.018402
+        },
+        {
+          "operation": "checkpoint.identities",
+          "queryid": "-3352883999536590743",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.503957
+        },
+        {
+          "operation": "checkpoint.input",
+          "queryid": "-4570039809799455441",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.024303
+        },
+        {
+          "operation": "checkpoint.close",
+          "queryid": "-4618483081066694611",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "679",
+          "total_exec_time": 0.43104999999999993
+        },
+        {
+          "operation": "completion.read",
+          "queryid": "-4709040670534190113",
+          "roleid": "24569",
+          "toplevel": true,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.018402000000000005
+        },
+        {
+          "operation": "statement.touch",
+          "queryid": "-5749028254987435425",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "6",
+          "rows": "6",
+          "wal_bytes": "4218",
+          "total_exec_time": 2.086939
+        },
+        {
+          "operation": "guard.context",
+          "queryid": "-5930568289726710492",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.025803
+        },
+        {
+          "operation": "revision.read",
+          "queryid": "-6105467757207457067",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "0",
+          "total_exec_time": 0.03500400000000001
+        },
+        {
+          "operation": "guard.open",
+          "queryid": "7691787042614524796",
+          "roleid": "24569",
+          "toplevel": false,
+          "calls": "1",
+          "rows": "1",
+          "wal_bytes": "720",
+          "total_exec_time": 0.5719660000000001
+        }
+      ],
+      "client": {
+        "reserved": 42,
+        "attempts": 3,
+        "attempted": 39,
+        "denied": 0,
+        "delegated": 39,
+        "acknowledged": 39,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 23.629800000002433,
+        "cleanupMs": 0,
+        "processingMs": 112.2469999999812,
+        "ordinaryMs": 141.55230000000302,
+        "terminalMs": 0
+      },
+      "fixture": {
+        "categories": {
+          "fixture": {
+            "attempted": 39,
+            "delegated": 39,
+            "acknowledged": 39,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          },
+          "observer": {
+            "attempted": 6,
+            "delegated": 6,
+            "acknowledged": 6,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          },
+          "cleanup": {
+            "attempted": 0,
+            "delegated": 0,
+            "acknowledged": 0,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          }
+        },
+        "fixtureAttempted": 45,
+        "fixtureDelegated": 45,
+        "invocationCharges": 39,
+        "childReserved": 0,
+        "childConnectionReserved": 0,
+        "cleanup": 0,
+        "ddlUncertain": false,
+        "connectionAttempts": 8,
+        "passwordRejections": 3
+      }
+    }
+  ],
+  "evidenceIntegrity": {
+    "events": 28,
+    "statisticsFrames": 22,
+    "eventsBytes": 39044,
+    "largestEventBytes": 3368,
+    "completeFrameSets": true,
+    "independentSnapshotDeltaReconstruction": "PASS",
+    "outputByteRecount": 47760,
+    "outputSha256": "DC356B144C82646FB919DF65B12F9FE32F6E1697BB8B70178BC835F1FD6854E0",
+    "relevantRawStatisticsPreserved": true,
+    "queryTextAndCredentialsOmitted": true,
+    "note": "Completion has a positive toplevel=true delta in each specimen. No matching toplevel=false record appears in retained snapshots. Missing entries are not used as a substitute for required positive completion evidence."
+  },
+  "clientLedgerSnapshots": [
+    {
+      "id": "PD1-01-commit",
+      "actor": "old",
+      "reserved": 48,
+      "attempts": 2,
+      "attempted": 16,
+      "denied": 0,
+      "delegated": 16,
+      "acknowledged": 16,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 27.311900000000605,
+      "cleanupMs": 2.80370000000039,
+      "processingMs": 37.196899999998095,
+      "ordinaryMs": 70.34630000000016,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-01-commit",
+      "actor": "replacement",
+      "reserved": 32,
+      "attempts": 1,
+      "attempted": 6,
+      "denied": 0,
+      "delegated": 6,
+      "acknowledged": 5,
+      "rejected": 1,
+      "unresolved": 0,
+      "setupMs": 38.831600000000435,
+      "cleanupMs": 0,
+      "processingMs": 28.908800000001065,
+      "ordinaryMs": 0,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-01-rollback",
+      "actor": "old",
+      "reserved": 48,
+      "attempts": 2,
+      "attempted": 14,
+      "denied": 0,
+      "delegated": 14,
+      "acknowledged": 14,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 22.246000000000095,
+      "cleanupMs": 3.012200000000121,
+      "processingMs": 24.4367000000002,
+      "ordinaryMs": 63.920500000000175,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-01-rollback",
+      "actor": "replacement",
+      "reserved": 32,
+      "attempts": 1,
+      "attempted": 8,
+      "denied": 0,
+      "delegated": 8,
+      "acknowledged": 8,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 40.73230000000058,
+      "cleanupMs": 0,
+      "processingMs": 30.093599999999242,
+      "ordinaryMs": 0,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-09-commit",
+      "n": 1,
+      "reserved": 48,
+      "attempts": 2,
+      "attempted": 18,
+      "denied": 0,
+      "delegated": 18,
+      "acknowledged": 18,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 24.448700000000827,
+      "cleanupMs": 0,
+      "processingMs": 34.840699999997014,
+      "ordinaryMs": 34.000099999997474,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-09-commit",
+      "n": 3,
+      "reserved": 48,
+      "attempts": 2,
+      "attempted": 22,
+      "denied": 0,
+      "delegated": 22,
+      "acknowledged": 22,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 27.380799999999,
+      "cleanupMs": 0,
+      "processingMs": 49.58569999999963,
+      "ordinaryMs": 48.47699999999895,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-18-internal",
+      "reserved": 24,
+      "attempts": 2,
+      "attempted": 22,
+      "denied": 0,
+      "delegated": 22,
+      "acknowledged": 22,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 23.906499999997322,
+      "cleanupMs": 0,
+      "processingMs": 39.95799999999144,
+      "ordinaryMs": 37.895400000001246,
+      "terminalMs": 0
+    },
+    {
+      "id": "PD1-18-six-effects",
+      "reserved": 42,
+      "attempts": 3,
+      "attempted": 39,
+      "denied": 0,
+      "delegated": 39,
+      "acknowledged": 39,
+      "rejected": 0,
+      "unresolved": 0,
+      "setupMs": 23.629800000002433,
+      "cleanupMs": 0,
+      "processingMs": 112.2469999999812,
+      "ordinaryMs": 141.55230000000302,
+      "terminalMs": 0
+    }
+  ],
+  "reportedSnapshotTotals": {
+    "snapshots": 8,
+    "attempted": 145,
+    "denied": 0,
+    "delegated": 145,
+    "acknowledged": 144,
+    "rejected": 1,
+    "unresolved": 0,
+    "scope": "Only eight emitted ledger snapshots, some before cleanup; not whole-suite SQL or complete selected-profile totals."
+  },
+  "clientTraceEvidence": {
+    "basis": "Passed exact 22-ID equality assertion in PD1-12/18; trace values were asserted but not separately emitted.",
+    "expectedAndAsserted": [
+      "I",
+      "S.health",
+      "S.begin",
+      "S.isolation",
+      "S.setup",
+      "S.read",
+      "S.rotate",
+      "S.commit",
+      "C.health",
+      "C.begin",
+      "C.isolation",
+      "C.guard",
+      "C.insert.1.0",
+      "C.insert.2.0",
+      "C.insert.3.0",
+      "C.lock.1",
+      "C.lock.2",
+      "C.lock.3",
+      "C.projection",
+      "C.revision",
+      "C.checkpoint",
+      "C.commit"
+    ],
+    "sixEffectObservedLedger": {
+      "reserved": 42,
+      "attempts": 3,
+      "delegated": 39,
+      "acknowledged": 39,
+      "unresolved": 0,
+      "scope": "Complete I/S/C/O probe ledger at report time, not full ACQUIRE design."
+    }
+  },
+  "sqlStateEvidence": [
+    {
+      "state": "28P01",
+      "basis": "Direct authentication rejection receipt in fresh preflight and cleanup audit."
+    },
+    {
+      "state": "42501",
+      "basis": "All exact assertions passed for raw SQL/catalog/role/DDL privilege denials."
+    },
+    {
+      "state": "40001",
+      "basis": "Exact SERIALIZABLE-before-takeover guard rejection assertion passed."
+    },
+    {
+      "state": "P0001",
+      "basis": "Exact authority/fencing/checkpoint/durability/scope/bounds denial assertions passed."
+    },
+    {
+      "state": "P0002",
+      "basis": "Exact missing-control SELECT-INTO-STRICT denial assertion passed."
+    },
+    {
+      "state": "P0001 or 22P02",
+      "basis": "Savepoint test passed its allowed-state regex; actual member not emitted."
+    },
+    {
+      "state": "Not emitted",
+      "basis": "Commit-schedule takeover ledger records one rejected SQL dispatch. Reviewed assertion permits 40001,55P03,57014 or deadline; exact cause not retained."
+    }
+  ],
+  "measuredInvariants": [
+    "Old control lock blocked takeover at a database-observed barrier until the old transaction completed.",
+    "Uncommitted protected claim was invisible to the observer. Commit retained one probe; rollback retained none.",
+    "Commit-schedule replacement had one rejected dispatch; rollback-schedule replacement acknowledged its eight dispatches.",
+    "Takeover generation advanced before stale reconnect; stale, forged and expired authority could not commit protected effects.",
+    "Restricted direct DML, role escalation and raw SQL paths were rejected.",
+    "An earlier SERIALIZABLE snapshot could not write after takeover.",
+    "Three participants and checkpoint committed together; last-CAS failure preserved all three probes and prior checkpoint.",
+    "Six-effect three-participant O specimen finished with six probes, control revision 23, 39 acknowledged client dispatches and 20 attributed internal SQL calls.",
+    "No unknown COMMIT surfaced. All eight emitted ledger snapshots have zero unresolved operations."
+  ],
+  "accountingDiscrepancies": [],
+  "runtime": {
+    "wrapperElapsedMs": 43520.947100000005,
+    "vitestTotalSeconds": 40.59,
+    "vitestFileTestsAndHooksMs": 39917,
+    "summaryTestsSeconds": 39.92,
+    "perCaseMs": {
+      "min": 768,
+      "max": 1388
+    },
+    "emittedLedgerMaximaMs": {
+      "setupMs": 40.73230000000058,
+      "cleanupMs": 3.012200000000121,
+      "processingMs": 112.2469999999812,
+      "ordinaryMs": 141.55230000000302,
+      "terminalMs": 0
+    },
+    "measurementsScope": "Wrapper includes startup and close; external preflight/resource sampling excluded. Ledger maxima only cover emitted snapshots. Summed PGSS time is not hardware CPU or exclusive whole-suite work."
+  },
+  "duringObservation": {
+    "observedAtUtc": "2026-10-27T15:21:21.7209200Z",
+    "sample": {
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "cpuPercent": "26.96%",
+      "memory": "111.4MiB / 512MiB",
+      "memoryPercent": "21.75%",
+      "pids": "8",
+      "blockIO": "23.2MB / 8.19kB",
+      "netIO": "2.36MB / 1.04MB"
+    }
+  },
+  "afterObservation": {
+    "observedAtUtc": "2026-10-27T15:22:09.1556971Z",
+    "inventory": [
+      {
+        "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+        "name": "market_pigeon-postgres-1",
+        "state": "running"
+      },
+      {
+        "id": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+        "name": "welcome-to-docker",
+        "state": "exited"
+      },
+      {
+        "id": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+        "name": "odoo-odoo-1",
+        "state": "exited"
+      },
+      {
+        "id": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+        "name": "eco-postgres",
+        "state": "exited"
+      },
+      {
+        "id": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+        "name": "odoo-db-1",
+        "state": "exited"
+      },
+      {
+        "id": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+        "name": "multi-container-app-todo-database-1",
+        "state": "exited"
+      },
+      {
+        "id": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+        "name": "multi-container-app-todo-app-1",
+        "state": "exited"
+      },
+      {
+        "id": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+        "name": "market-pigeon-postgres",
+        "state": "exited"
+      },
+      {
+        "id": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+        "name": "mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+        "state": "running"
+      }
+    ],
+    "sample": {
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "cpuPercent": "25.45%",
+      "memory": "104MiB / 512MiB",
+      "memoryPercent": "20.32%",
+      "pids": "7",
+      "blockIO": "23.2MB / 8.19kB",
+      "netIO": "2.9MB / 1.29MB"
+    }
+  },
+  "resourceInterpretation": {
+    "samplesArePeaks": false,
+    "highestSampledMemoryMiB": 111.4,
+    "highestSampledCpuPercent": 26.96,
+    "highestSampledPids": 8,
+    "postRunSampleOverlapsReadonlyAudit": true,
+    "configuredLimitsUnchanged": true,
+    "hardwareCpuTimeMeasured": false
+  },
+  "cleanupAudit": {
+    "status": "PASS",
+    "startedAtUtc": "2026-10-27T15:22:07.3140609Z",
+    "completedAtUtc": "2026-10-27T15:22:09.2979350Z",
+    "elapsedMs": 1913.9652,
+    "exitCode": 0,
+    "receipt": {
+      "event": "d1_readonly_preflight_passed",
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "runId": "d4c57f8212764b36a98d5f65584c4761",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "version": 160011,
+      "systemIdentifier": "7701044041030340647",
+      "census": {
+        "n": 0,
+        "databases": 0,
+        "roles": 0
+      },
+      "sqlDispatches": 5,
+      "readOnly": true,
+      "passwordRejection": "28P01",
+      "peerBackends": 0,
+      "hbaRuleCount": 7,
+      "settingsVerified": 22,
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "fixtureInstalled": false
+    }
+  },
+  "cleanup": {
+    "status": "PASS",
+    "basis": "Every safe-test cleanup hook passed; independent read-only cluster census passed.",
+    "extraDatabases": 0,
+    "extraRoles": 0,
+    "peerBackends": 0,
+    "preparedTransactions": 0,
+    "perFixtureCleanupSqlTotalsEmitted": false,
+    "forcedCleanup": false,
+    "serverStoppedOrRemoved": false,
+    "remaining": [
+      "Same owned running PostgreSQL container",
+      "Same private target manifest",
+      "Historical empty attempt directory, retained as previously recorded and not re-inspected or removed in this step."
+    ],
+    "fixtureObjectsRemaining": false,
+    "cleanupOwnershipCertain": true
+  },
+  "inventory": {
+    "nonOwnedCount": 8,
+    "idsNamesStatesUnchangedBeforeDuringAfter": true,
+    "metadataOnly": true
+  },
+  "postExecutionIntegrity": {
+    "outputSha256": "DC356B144C82646FB919DF65B12F9FE32F6E1697BB8B70178BC835F1FD6854E0",
+    "sourceHashesUnchanged": true,
+    "historicalEvidenceUnchanged": true
+  },
+  "limitations": [
+    "First run\u0027s discarded rows remain unrecoverable. This rerun confirms the filter failure mechanism for the newly retained specimen, not the exact historical omitted row.",
+    "Full B0 recovery, U/B_read, expiry after lock acquisition, process/crash and prepared experiments remain outside this safe execution.",
+    "Full ACQUIRE 94/96-dispatch and D5 complete-protocol feasibility remain unmeasured.",
+    "PGSS aggregates are not exhaustive trigger-event traces or hardware CPU, and parent/child statistics cannot be added as exclusive physical work.",
+    "Full-suite SQL/cleanup totals, final ledgers for every invocation and resource peaks were not emitted.",
+    "The post-run Docker sample was taken while the read-only audit was active."
+  ],
+  "nextStages": {
+    "safeGroupGate": "PASS",
+    "planningAndReview": "GO",
+    "additionalExecution": "NO-GO under this authorization; requires its own scoped approval",
+    "d1OperationalClearance": "NO-GO",
+    "fullD5Feasibility": "NO-GO",
+    "productionB2CB": "NO-GO"
+  }
+}

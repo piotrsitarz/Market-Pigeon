@@ -1,0 +1,200 @@
+{
+  "event": "mp007_d1b_safe_rerun_readiness",
+  "scope": "Repository verification and read-only preflight only; second safe execution remains unlaunched.",
+  "baseline": {
+    "pr": 39,
+    "url": "https://github.com/piotrsitarz/Market-Pigeon/pull/39",
+    "merged": true,
+    "mergeCommit": "7cd04eab727a28a10063d5852566095c47c9ac09",
+    "mergedAtUtc": "2026-10-27T14:07:38Z",
+    "headEqualsFetchedOriginMain": true,
+    "workingTreeInitiallyClean": true,
+    "uncommittedOperationalEvidenceAtStart": false,
+    "reviewedHarnessMatchesOriginMain": true,
+    "sources": [
+      {
+        "file": "packages/db/test/metadataPortableD1Support.ts",
+        "sha256": "6317BD19A62F5559BDFEFFC5A9804783A9D1FE4B7613892D8E1FB0167C0EE0A5"
+      },
+      {
+        "file": "packages/db/test/metadataPortableD1.safe.d1.ts",
+        "sha256": "C8364EFBE718A46E7AD5173CFFD87741EBCA5AA9A989AB5636DE6D3AB801546E"
+      },
+      {
+        "file": "packages/db/test/metadataPortableD1.unit.test.ts",
+        "sha256": "A63EC59E1DC07ED0A45534EBE646F52B22359BEA8D4D6A0F223356296DEF32A1"
+      },
+      {
+        "file": "packages/db/test/runMetadataPortableD1.ts",
+        "sha256": "12043085122852C9FDCC18E4079CEBB1FA35E74CC37C4A90368D0B8CBBB4736F"
+      },
+      {
+        "file": "packages/db/test/postgresHarness.ts",
+        "sha256": "0D8B333E7D31B48DCD54B90D6D1B6826903A990BEF40CB6181E49B38C970138B"
+      },
+      {
+        "file": "packages/db/test/dockerTestSupport.ts",
+        "sha256": "269BA6CD0123DC541675D8A49EFC88BFD5D7DA009603B5F0A4F33BC083BBB2BB"
+      },
+      {
+        "file": "packages/db/vitest.portable-d1.config.ts",
+        "sha256": "EA587305EB2D3C7C2BA9CA633490E77DE86B77DC856FF029424AEFE8D886850A"
+      },
+      {
+        "file": "tools/mp007-d1b/verify-target.mjs",
+        "sha256": "C2E38EC33BFC2C4A83ABA1745BF43E91380EEC1397045B09190B6736462F30CF"
+      }
+    ]
+  },
+  "history": {
+    "path": "tools/mp007-d1b/provisioning-evidence.json",
+    "sha256": "41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1",
+    "unchanged": true,
+    "firstSafeRun": {
+      "collected": 43,
+      "pass": 41,
+      "fail": 1,
+      "notRun": 1,
+      "cleanup": "PASS",
+      "rerunDuringCorrection": false
+    }
+  },
+  "operatorInspectionDiagnostics": [
+    {
+      "kind": "local_command_error",
+      "detail": "Unsupported PowerShell Split-Path parameter set; stopped before Docker or SQL; corrected to Path.GetDirectoryName. ACL metadata independently passed."
+    },
+    {
+      "kind": "timestamp_provenance_error",
+      "detail": "Initial outer equality check compared Docker Created with the saved Docker-run receipt timestamp. Saved receipt is 2026-10-26T18:24:01.1449199Z; Docker Created is 2026-10-26T18:24:00.446240946Z. Chronology is consistent; exact container ID remains bound to saved ownership evidence."
+    },
+    {
+      "kind": "empty_collection_error",
+      "detail": "Initial PowerShell mount projection produced one null item for an empty mount collection. Null items were normalized before counting. The unchanged independent JavaScript preflight subsequently verified actual mount/storage isolation."
+    }
+  ],
+  "outerInspection": {
+    "event": "d1_rerun_readonly_outer_target_passed",
+    "verifiedAtUtc": "2026-10-27T14:54:01.6936603Z",
+    "target": {
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+      "nonce": "d4c57f8212764b36a98d5f65584c4761",
+      "purpose": "mp007-d1b-safe",
+      "createdAtUtc": "2026-10-26T18:24:00.446240946Z",
+      "running": true,
+      "healthy": true,
+      "restartCount": 0,
+      "image": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+      "imageId": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+      "platform": "linux/amd64",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "memoryBytes": 536870912,
+      "memorySwapBytes": 536870912,
+      "nanoCpus": 1000000000,
+      "pidsLimit": 64,
+      "tmpfs": "/var/lib/postgresql/data:rw,size=256m",
+      "bindMounts": 0,
+      "volumes": 0,
+      "privileged": false,
+      "network": "bridge",
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "credentialsMatch": true,
+      "scramInitialization": true,
+      "environmentAllowlistVerified": true
+    },
+    "manifest": {
+      "private": true,
+      "ownerMatchesOperator": true,
+      "reparsePoint": false,
+      "bytes": 354,
+      "sha256": "1CEA2D7FCA8D88579EBC36E4DA4F3479A3435B97166F785A476D5F2245AFDCFD",
+      "unchangedSinceFirstExecution": true
+    },
+    "historicalEvidenceSha256": "41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1",
+    "proofExecuted": false
+  },
+  "independentPreflight": {
+    "event": "d1_safe_rerun_readonly_preflight",
+    "status": "PASS",
+    "startedAtUtc": "2026-10-27T14:54:54.7300278Z",
+    "completedAtUtc": "2026-10-27T14:54:58.2511840Z",
+    "elapsedMs": 3434.9734000000003,
+    "exitCode": 0,
+    "environmentAllowlistVerified": true,
+    "manifestUnchangedBeforeAfter": true,
+    "preflightScriptSha256": "C2E38EC33BFC2C4A83ABA1745BF43E91380EEC1397045B09190B6736462F30CF",
+    "receipt": {
+      "event": "d1_readonly_preflight_passed",
+      "containerId": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "runId": "d4c57f8212764b36a98d5f65584c4761",
+      "host": "127.0.0.1",
+      "port": 65462,
+      "version": 160011,
+      "systemIdentifier": "7701044041030340647",
+      "census": {
+        "n": 0,
+        "databases": 0,
+        "roles": 0
+      },
+      "sqlDispatches": 5,
+      "readOnly": true,
+      "passwordRejection": "28P01",
+      "peerBackends": 0,
+      "hbaRuleCount": 7,
+      "settingsVerified": 22,
+      "logging": {
+        "driver": "local",
+        "maxSize": "1m",
+        "maxFile": "1",
+        "compress": "false"
+      },
+      "fixtureInstalled": false
+    },
+    "proofExecuted": false,
+    "suiteLaunches": 0,
+    "attempts": 1
+  },
+  "accountingCorrection": {
+    "present": true,
+    "bothNestingFlagsRetained": true,
+    "completionRequiredInBothSpecimens": true,
+    "exactDatabaseAndRoleScope": true,
+    "missingDuplicateMalformedAmbiguousEvidenceRejected": true,
+    "boundedRawAggregateEvidenceBeforeVerdict": true,
+    "runtimeValidationStillPending": true
+  },
+  "execution": {
+    "authorizedNow": false,
+    "safeSuiteLaunches": 0,
+    "proofExecuted": false,
+    "fixtureInstalled": false,
+    "allowedNextGroup": "safe",
+    "explicitUserApprovalRequired": true,
+    "command": "Invoke-D1Clean -Command { & pnpm.cmd --filter @market-pigeon/db test:portable-d1 --group safe --target-file $targetFile --execute AUTHORIZED_DISPOSABLE_D1_EXECUTION }",
+    "targetFile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\target.json",
+    "processGroup": false,
+    "preparedGroup": false,
+    "automaticRetry": false,
+    "readiness": "GO for a separately approved safe-only attempt with fresh identity checks; do not execute in this step."
+  },
+  "limitations": [
+    "Corrected accounting and the previously unrun six-effect specimen are not runtime-validated.",
+    "Preflight is a point-in-time read-only receipt; revalidate identity/configuration/census before a later execution.",
+    "Statistics incompleteness, identity ambiguity, evidence-cap exhaustion or unknown COMMIT must stop; no fallback or automatic rerun.",
+    "Restricted fixture roles do not exist on this pristine target; installation and privilege checks remain behind separate execution approval.",
+    "Docker bridge isolation is not an egress firewall; target binding and clean environment exclude staging/production credentials.",
+    "No container replacement, restart, stop, removal, volume change or non-owned-resource SQL occurred."
+  ],
+  "gates": {
+    "d1OperationalClearance": "NO-GO",
+    "fullD5Feasibility": "NO-GO",
+    "productionB2CB": "NO-GO"
+  }
+}
