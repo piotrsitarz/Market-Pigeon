@@ -1,0 +1,429 @@
+{
+    "event":  "mp007_d1c_single_authorized_process_execution",
+    "status":  "PASS_SINGLE_AUTHORIZED_PROCESS_EXECUTION",
+    "baseline":  "80093cdea12bd8bb5d47c6aa4477d11fdc36208e",
+    "pr40":  {
+                 "verifiedThrough":  "GitHub connector before this wrapper",
+                 "mergeCommit":  "80093cdea12bd8bb5d47c6aa4477d11fdc36208e",
+                 "merged":  true
+             },
+    "containerId":  "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+    "ownershipNonce":  "d4c57f8212764b36a98d5f65584c4761",
+    "endpoint":  "127.0.0.1:65462",
+    "systemIdentifier":  "7701044041030340647",
+    "authorization":  {
+                          "maximumInvocations":  1,
+                          "ownedHandleTerminationFallback":  true,
+                          "prepared":  false,
+                          "automaticRetry":  false,
+                          "safe":  false,
+                          "ownedProofChildrenMaximum":  4,
+                          "group":  "process"
+                      },
+    "launcherAttempts":  1,
+    "processTelemetry":  {
+                             "evidenceBasis":  "Unchanged harness validates IPC and awaits actual Node exit events; no raw PID/exit/IPC/intent or full parent ledgers are exported",
+                             "reason":  "Read-only Win32_ProcessStartTrace subscription returned OS Access denied (0x80041003) before execution",
+                             "independentOsEvents":  "UNAVAILABLE"
+                         },
+    "captureLimitBytes":  1048576,
+    "startedAtUtc":  "2026-10-28T16:50:37.0918826Z",
+    "sources":  [
+                    {
+                        "file":  "packages/db/test/metadataPortableD1Support.ts",
+                        "sha256":  "6317BD19A62F5559BDFEFFC5A9804783A9D1FE4B7613892D8E1FB0167C0EE0A5"
+                    },
+                    {
+                        "file":  "packages/db/test/metadataPortableD1.process.d1.ts",
+                        "sha256":  "E300B83406D3936627D97600ECE6171E8C472BA881B644EEA2C71D25A492A323"
+                    },
+                    {
+                        "file":  "packages/db/test/metadataPortableD1Child.ts",
+                        "sha256":  "D794F8885451DBA7FE9973EBD74CB3FC384604B62F676D4BFF0018E0E29661DA"
+                    },
+                    {
+                        "file":  "packages/db/test/runMetadataPortableD1.ts",
+                        "sha256":  "12043085122852C9FDCC18E4079CEBB1FA35E74CC37C4A90368D0B8CBBB4736F"
+                    },
+                    {
+                        "file":  "packages/db/test/postgresHarness.ts",
+                        "sha256":  "0D8B333E7D31B48DCD54B90D6D1B6826903A990BEF40CB6181E49B38C970138B"
+                    },
+                    {
+                        "file":  "packages/db/test/dockerTestSupport.ts",
+                        "sha256":  "269BA6CD0123DC541675D8A49EFC88BFD5D7DA009603B5F0A4F33BC083BBB2BB"
+                    },
+                    {
+                        "file":  "packages/db/vitest.portable-d1.config.ts",
+                        "sha256":  "EA587305EB2D3C7C2BA9CA633490E77DE86B77DC856FF029424AEFE8D886850A"
+                    },
+                    {
+                        "file":  "tools/mp007-d1b/verify-target.mjs",
+                        "sha256":  "C2E38EC33BFC2C4A83ABA1745BF43E91380EEC1397045B09190B6736462F30CF"
+                    }
+                ],
+    "history":  [
+                    {
+                        "file":  "tools/mp007-d1b/provisioning-evidence.json",
+                        "sha256":  "41E335930194AFB8E71D1F618689B8EC05236C79CEF45E1CF00B59B7F79F14B1"
+                    },
+                    {
+                        "file":  "tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json",
+                        "sha256":  "0351A5D84F2196637A65B513A3D3BFFD514F84AEB804C5FEE2A9CFB50B7C0C5B"
+                    },
+                    {
+                        "file":  "tools/mp007-d1b/safe-rerun-execution-2026-10-27.json",
+                        "sha256":  "A4468CC00DAE97906384F148AA4616A26B7F9435100B9F39FB39EAD76E6B91FA"
+                    }
+                ],
+    "selection":  {
+                      "bail":  1,
+                      "cases":  [
+                                    "PD1-04",
+                                    "PD1-03",
+                                    "PD1-05",
+                                    "PD1-15"
+                                ],
+                      "workers":  1,
+                      "retry":  0,
+                      "onlyReviewedProcessFile":  true,
+                      "fileParallelism":  false,
+                      "testFile":  "test/metadataPortableD1.process.d1.ts"
+                  },
+    "outerVerification":  {
+                              "atUtc":  "2026-10-28T16:50:37.9327775Z",
+                              "noReparsePoints":  true,
+                              "mountsAndLimits":  true,
+                              "manifestPrivate":  true,
+                              "manifestOwnerMatches":  true,
+                              "restartCount":  0,
+                              "exactImage":  true,
+                              "manifestHash":  "1CEA2D7FCA8D88579EBC36E4DA4F3479A3435B97166F785A476D5F2245AFDCFD",
+                              "executionEnvironment":  "Reviewed allowlist; no dotenv; no ambient PG/database/RPC/Node-option configuration",
+                              "containerEnvironmentAllowlisted":  true,
+                              "status":  "PASS",
+                              "platform":  "linux/amd64",
+                              "parentAclProtected":  true,
+                              "healthy":  true,
+                              "manifestBytes":  354,
+                              "ownership":  true
+                          },
+    "beforeResources":  {
+                            "atUtc":  "2026-10-28T16:50:39.7739433Z",
+                            "docker":  {
+                                           "BlockIO":  "23.2MB / 8.19kB",
+                                           "CPUPerc":  "5.59%",
+                                           "Container":  "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+                                           "ID":  "f6da10396136",
+                                           "MemPerc":  "20.15%",
+                                           "MemUsage":  "103.2MiB / 512MiB",
+                                           "Name":  "mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+                                           "NetIO":  "2.91MB / 1.3MB",
+                                           "PIDs":  "6"
+                                       },
+                            "host":  {
+                                         "freePhysicalBytes":  17285730304,
+                                         "logicalProcessors":  12,
+                                         "totalPhysicalBytes":  34131316736
+                                     },
+                            "interpretation":  "Snapshots, not peaks or exclusive proof CPU/WAL measurements; Docker limits do not constrain host Node processes"
+                        },
+    "preflight":  {
+                      "status":  "PASS",
+                      "exitCode":  0,
+                      "elapsedMs":  1956.4943,
+                      "verifiedAtUtc":  "2026-10-28T16:50:41.7446646Z",
+                      "receipt":  {
+                                      "event":  "d1_readonly_preflight_passed",
+                                      "containerId":  "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+                                      "runId":  "d4c57f8212764b36a98d5f65584c4761",
+                                      "host":  "127.0.0.1",
+                                      "port":  65462,
+                                      "version":  160011,
+                                      "systemIdentifier":  "7701044041030340647",
+                                      "census":  {
+                                                     "n":  0,
+                                                     "databases":  0,
+                                                     "roles":  0
+                                                 },
+                                      "sqlDispatches":  5,
+                                      "readOnly":  true,
+                                      "passwordRejection":  "28P01",
+                                      "peerBackends":  0,
+                                      "hbaRuleCount":  7,
+                                      "settingsVerified":  22,
+                                      "logging":  {
+                                                      "driver":  "local",
+                                                      "maxSize":  "1m",
+                                                      "maxFile":  "1",
+                                                      "compress":  "false"
+                                                  },
+                                      "fixtureInstalled":  false
+                                  }
+                  },
+    "launchStartedAtUtc":  "2026-10-28T16:50:41.8115069Z",
+    "launcherCommand":  "pnpm.cmd --filter @market-pigeon/db test:portable-d1 --group process --target-file \u003cverified-private-manifest\u003e --execute AUTHORIZED_DISPOSABLE_D1_EXECUTION --terminate-owned-children yes",
+    "execution":  {
+                      "output":  [
+                                     "$ tsx test/runMetadataPortableD1.ts \"--group\" \"process\" \"--target-file\" \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Temp\\\\mp-d1-d4c57f8212764b36a98d5f65584c4761\\\\target.json\" \"--execute\" \"AUTHORIZED_DISPOSABLE_D1_EXECUTION\" \"--terminate-owned-children\" \"yes\"",
+                                     "",
+                                     "\u001b[1m\u001b[46m RUN \u001b[49m\u001b[22m \u001b[36mv3.2.7 \u001b[39m\u001b[90mC:/Users/Administrator/Desktop/playground/Market_Pigeon/packages/db\u001b[39m",
+                                     "",
+                                     " \u001b[32mâś“\u001b[39m test/metadataPortableD1.process.d1.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 5283\u001b[2mms\u001b[22m\u001b[39m",
+                                     "   \u001b[33m\u001b[2mâś“\u001b[22m\u001b[39m Portable D1 explicitly authorized delivery/process faults\u001b[2m \u003e \u001b[22mPD1-04: unknown admission COMMIT stops before worker handoff; restart preserves intent \u001b[33m 1097\u001b[2mms\u001b[22m\u001b[39m",
+                                     "   \u001b[33m\u001b[2mâś“\u001b[22m\u001b[39m Portable D1 explicitly authorized delivery/process faults\u001b[2m \u003e \u001b[22mPD1-03: real probe COMMIT with lost delivery is interpreted without replay \u001b[33m 908\u001b[2mms\u001b[22m\u001b[39m",
+                                     "   \u001b[33m\u001b[2mâś“\u001b[22m\u001b[39m Portable D1 explicitly authorized delivery/process faults\u001b[2m \u003e \u001b[22mPD1-05: an independently surviving old worker reconnects after takeover and is denied \u001b[33m 1279\u001b[2mms\u001b[22m\u001b[39m",
+                                     "   \u001b[33m\u001b[2mâś“\u001b[22m\u001b[39m Portable D1 explicitly authorized delivery/process faults\u001b[2m \u003e \u001b[22mPD1-15: three fresh controller processes preserve durable intent and provenance \u001b[33m 1998\u001b[2mms\u001b[22m\u001b[39m",
+                                     "",
+                                     "\u001b[2m Test Files \u001b[22m \u001b[1m\u001b[32m1 passed\u001b[39m\u001b[22m\u001b[90m (1)\u001b[39m",
+                                     "\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m4 passed\u001b[39m\u001b[22m\u001b[90m (4)\u001b[39m",
+                                     "\u001b[2m   Start at \u001b[22m 17:50:49",
+                                     "\u001b[2m   Duration \u001b[22m 7.07s\u001b[2m (transform 145ms, setup 0ms, collect 374ms, tests 5.28s, environment 0ms, prepare 798ms)\u001b[22m",
+                                     ""
+                                 ],
+                      "elapsedMs":  15016.8484,
+                      "exitCode":  0,
+                      "completedAtUtc":  "2026-10-28T16:50:56.8260229Z",
+                      "capturedBytes":  1598,
+                      "captureOverflow":  false,
+                      "helperFailed":  false
+                  },
+    "cleanupAudit":  {
+                         "status":  "PASS",
+                         "exitCode":  0,
+                         "elapsedMs":  1987.2288,
+                         "verifiedAtUtc":  "2026-10-28T16:50:58.8189631Z",
+                         "receipt":  {
+                                         "event":  "d1_readonly_preflight_passed",
+                                         "containerId":  "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+                                         "runId":  "d4c57f8212764b36a98d5f65584c4761",
+                                         "host":  "127.0.0.1",
+                                         "port":  65462,
+                                         "version":  160011,
+                                         "systemIdentifier":  "7701044041030340647",
+                                         "census":  {
+                                                        "n":  0,
+                                                        "databases":  0,
+                                                        "roles":  0
+                                                    },
+                                         "sqlDispatches":  5,
+                                         "readOnly":  true,
+                                         "passwordRejection":  "28P01",
+                                         "peerBackends":  0,
+                                         "hbaRuleCount":  7,
+                                         "settingsVerified":  22,
+                                         "logging":  {
+                                                         "driver":  "local",
+                                                         "maxSize":  "1m",
+                                                         "maxFile":  "1",
+                                                         "compress":  "false"
+                                                     },
+                                         "fixtureInstalled":  false
+                                     }
+                     },
+    "afterResources":  {
+                           "atUtc":  "2026-10-28T16:51:00.6977731Z",
+                           "docker":  {
+                                          "BlockIO":  "23.2MB / 8.19kB",
+                                          "CPUPerc":  "6.95%",
+                                          "Container":  "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+                                          "ID":  "f6da10396136",
+                                          "MemPerc":  "20.31%",
+                                          "MemUsage":  "104MiB / 512MiB",
+                                          "Name":  "mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+                                          "NetIO":  "3.07MB / 1.38MB",
+                                          "PIDs":  "6"
+                                      },
+                           "host":  {
+                                        "freePhysicalBytes":  17351524352,
+                                        "logicalProcessors":  12,
+                                        "totalPhysicalBytes":  34131316736
+                                    },
+                           "interpretation":  "Snapshots, not peaks or exclusive proof CPU/WAL measurements; Docker limits do not constrain host Node processes"
+                       },
+    "integrity":  {
+                      "reviewedHarnessUnchanged":  true,
+                      "manifestUnchanged":  true,
+                      "historicalSafeEvidenceUnchanged":  true
+                  },
+    "completedAtUtc":  "2026-10-28T16:51:00.7573839Z",
+    "classification":  {
+                           "overall":  "PASS_WITHIN_EXISTING_FOUR_CASE_SCOPE",
+                           "collected":  4,
+                           "passed":  4,
+                           "failed":  0,
+                           "skipped":  0,
+                           "notRun":  0,
+                           "inconclusiveTests":  0,
+                           "passedFiles":  1,
+                           "launcherRequiredZeroUnhandledErrors":  true,
+                           "evidenceCompleteness":  "Assertion-level process proof plus captured test output and independent target audits; no independent per-child telemetry or complete SQL ledger export"
+                       },
+    "caseResults":  [
+                        {
+                            "id":  "PD1-04",
+                            "status":  "PASS",
+                            "elapsedMs":  1097,
+                            "evidenceBasis":  "Assertions in unchanged reviewed test/child code completed in this execution; literal IPC values not exported",
+                            "observation":  "Admission delivery callback throws after pg acknowledged COMMIT; no published capability, eight-ID trace, one unresolved owner outcome, durable INTENT with no probes, RECOVER preserves intent and increments generation. Same test process."
+                        },
+                        {
+                            "id":  "PD1-03",
+                            "status":  "PASS",
+                            "elapsedMs":  908,
+                            "evidenceBasis":  "Assertions in unchanged reviewed test/child code completed in this execution; literal IPC values not exported",
+                            "observation":  "Probe COMMIT acknowledged before callback withholding; observer sees one probe and C checkpoint; RECOVER preserves intent/probes and emits no C replay. No wire-level fault."
+                        },
+                        {
+                            "id":  "PD1-05",
+                            "status":  "PASS",
+                            "elapsedMs":  1279,
+                            "evidenceBasis":  "Assertions in unchanged reviewed test/child code completed in this execution; literal IPC values not exported",
+                            "observation":  "Old capability positively opens O before takeover, rolls back and closes before READY. Parent commits RECOVER takeover before RELEASE. Reconnected stale guard must reject with P0001 and exact eight-ID trace, unchanged probes, actual zero Node exit."
+                        },
+                        {
+                            "id":  "PD1-15",
+                            "status":  "PASS",
+                            "elapsedMs":  1998,
+                            "evidenceBasis":  "Assertions in unchanged reviewed test/child code completed in this execution; literal IPC values not exported",
+                            "observation":  "Three sequential fresh child processes execute ACQUIRE/claim, RECOVER/recover, ACQUIRE/admit for one participant. RECOVER preserves intent/origin and increments generation; final ACQUIRE increments generation and changes intent; probe provenance unchanged. All actual exits zero."
+                        }
+                    ],
+    "processEvidence":  {
+                            "creationCount":  4,
+                            "creationEvidence":  "Successful source-verified spawn/IPC/result/actual-exit paths: one stale child and three sequential controller children",
+                            "independentCreationRecordsExported":  false,
+                            "exitCodes":  [
+                                              0,
+                                              0,
+                                              0,
+                                              0
+                                          ],
+                            "exitEvidence":  "Each successful result() awaited actual Node exit event and required code===0, no launch/message error and valid ChildExchange result. Codes are established by passing assertions, not raw telemetry.",
+                            "forcedCleanup":  false,
+                            "forcedCleanupBasis":  "All four cases and afterEach passed; any retained close promise following forced termination rejects with D1_CHILD_FORCED_CLEANUP; launch deadline also marks launchError",
+                            "ipcEvidence":  "Stale initial -\u003e READY -\u003e RELEASE -\u003e denial result; exact eight IDs. Controller ledger and result fields validated before exit acceptance. No raw credential-bearing IPC recorded.",
+                            "independentOsTrace":  "UNAVAILABLE: OS denied read-only WMI subscription; no permission changes attempted",
+                            "proofChildrenRemaining":  "No survivor indicated by real zero-exit assertions; independent OS survivor census unavailable",
+                            "freshControllerTransitions":  [
+                                                               "ACQUIRE/claim establishes intent A and origin A",
+                                                               "RECOVER/recover preserves intent A and origin A; generation increases by one",
+                                                               "ACQUIRE/admit uses a different intent B; generation increases by one; probes unchanged"
+                                                           ],
+                            "literalIntentRunIdsExported":  false,
+                            "literalGenerationsExported":  false,
+                            "cooperativeExitOnly":  true,
+                            "crashInjected":  false,
+                            "wireLevelCommitFaultInjected":  false
+                        },
+    "sqlEvidence":  {
+                        "accountingBasis":  "Runtime-checked trace/ledger assertions; no full parent/fixture ledger or raw child ledger export",
+                        "admissionWithholding":  {
+                                                     "unresolvedOwnerOutcomes":  1,
+                                                     "basis":  "Direct passed test assertions",
+                                                     "traceLength":  8
+                                                 },
+                        "staleChild":  {
+                                           "trace":  8,
+                                           "basis":  "Exact successful ChildExchange trace assertion; guard receives P0001",
+                                           "reserved":  9,
+                                           "traceIds":  [
+                                                            "positive.begin",
+                                                            "positive.isolation",
+                                                            "positive.guard",
+                                                            "positive.rollback",
+                                                            "begin",
+                                                            "isolation",
+                                                            "guard",
+                                                            "rollback"
+                                                        ]
+                                       },
+                        "controllers":  [
+                                            {
+                                                "attempts":  2,
+                                                "delegated":  18,
+                                                "reserved":  20,
+                                                "action":  "ACQUIRE/claim"
+                                            },
+                                            {
+                                                "attempts":  2,
+                                                "delegated":  17,
+                                                "reserved":  19,
+                                                "action":  "RECOVER/recover"
+                                            },
+                                            {
+                                                "attempts":  1,
+                                                "delegated":  8,
+                                                "reserved":  9,
+                                                "action":  "ACQUIRE/admit"
+                                            }
+                                        ],
+                        "controllerTotal":  {
+                                                "basis":  "Exact successful ChildExchange ledger assertions; each delegated=attempted=acknowledged, zero denied/rejected/unresolved",
+                                                "delegated":  43,
+                                                "reserved":  48
+                                            },
+                        "preflightSelects":  5,
+                        "postflightSelects":  5,
+                        "preAndPostSelectsOutsideProofLedger":  true,
+                        "fullParentAndFixtureDispatchTotals":  "NOT EXPORTED",
+                        "fullProtocolBudget":  "UNMEASURED",
+                        "sqlStates":  [
+                                          {
+                                              "code":  "28P01",
+                                              "basis":  "Direct pre/post independent authentication receipts; fixture auth checks also required"
+                                          },
+                                          {
+                                              "code":  "P0001",
+                                              "basis":  "Stale child requires D1_SQL_P0001 before sending denial receipt; successful test/IPC assertions"
+                                          }
+                                      ],
+                        "otherSqlStatesNotClaimed":  true
+                    },
+    "runtime":  {
+                    "budgetConformance":  "Existing ten-second fixture, connection, SQL, invocation, child and cleanup limits unchanged; completed assertions passed; child setup/processing allocations validated in IPC but raw values not exported",
+                    "vitestTestsMs":  5283,
+                    "hostHardCpuMemoryLimits":  false,
+                    "outerInvocationMs":  15016.8484,
+                    "vitestTotalMs":  7070,
+                    "resourceSamples":  "Before/after snapshots only, not peaks; CPU percentages and I/O are not exclusive per-run hardware measurements",
+                    "perChildCpuMemory":  "UNMEASURED",
+                    "caseTimesIncludeFixtureHooks":  true,
+                    "perChildExitTimestamps":  "NOT EXPORTED"
+                },
+    "cleanup":  {
+                    "containerStoppedOrRemoved":  false,
+                    "extraRoles":  0,
+                    "forcedCleanup":  false,
+                    "manualRepair":  false,
+                    "extraDatabases":  0,
+                    "basis":  "All afterEach hooks passed plus independent unchanged read-only preflight",
+                    "fixtureObjectsRemaining":  false,
+                    "remaining":  [
+                                      "Same owned running disposable PostgreSQL container",
+                                      "Same private target manifest"
+                                  ],
+                    "status":  "PASS",
+                    "peerBackends":  0,
+                    "preparedTransactions":  0
+                },
+    "limitations":  [
+                        "Delivery withholding occurs only after acknowledged COMMIT; no wire-level COMMIT uncertainty.",
+                        "Fresh child heaps end cooperatively; supervisor memory/credentials/comparison receipts survive. No actual crash recovery proof.",
+                        "Only one participant in the fresh-controller case; no three-participant process recovery or full B0 protocol proof.",
+                        "No independent per-child PID/start/exit/CPU/memory telemetry: OS event subscription was denied. Actual zero exits are established by source-verified assertions.",
+                        "Literal generation/intent/origin values and raw IPC are not exported; transitions are established by passed assertions.",
+                        "Full parent/fixture dispatch totals, raw child ledgers and maximum per-ledger timing values are not exported. No complete client accounting or hardware resource/whole-protocol feasibility claim.",
+                        "Prepared, expiry-after-lock, U/B_read and complete selected-profile proofs remain outstanding.",
+                        "No additional execution is authorized; one-shot authorization is consumed."
+                    ],
+    "gates":  {
+                  "d1Operational":  "NO-GO",
+                  "nextStagePlanning":  "GO for bounded plan/review only",
+                  "processGroup":  "PASS within four existing cases",
+                  "d5FullProtocol":  "NO-GO",
+                  "nextStageExecution":  "NO-GO without separate scoped authorization and fresh preflight",
+                  "productionB2CB":  "NO-GO"
+              },
+    "evidenceReviewedAtUtc":  "2026-10-28T16:52:34.9932118Z"
+}
