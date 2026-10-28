@@ -650,7 +650,8 @@ export function fixtureSql(r: Roles): readonly string[] {
       "jsonb",
       `DECLARE c mp_d1.execution_control; BEGIN ${auth}
       SELECT /*mp_d1:admission.lock*/ * INTO STRICT c FROM mp_d1.execution_control WHERE scope='metadata-execution-v1' FOR UPDATE;
-      PERFORM /*mp_d1:admission.context*/ set_config('mp_d1.admission',pg_current_xact_id()::text,true);
+      PERFORM /*mp_d1:admission.context*/ set_config('mp_d1.admission',pg_current_xact_id()::text,true) WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_prepared_xacts);
+      IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='D1_UNEXPECTED_PREPARED_WORK'; END IF;
       RETURN jsonb_build_object('generation',c.generation::text,'revision',c.revision::text,'intent',c.intent_id,'origin',c.origin_run,'status',c.status,'checkpoint',c.checkpoint,'manifest',c.manifest); END;`,
     ),
     fn(
@@ -659,7 +660,7 @@ export function fixtureSql(r: Roles): readonly string[] {
       "jsonb",
       `DECLARE c mp_d1.execution_control; BEGIN ${auth}
       IF current_setting('transaction_isolation')<>'serializable' OR current_setting('mp_d1.admission',true) IS DISTINCT FROM pg_current_xact_id()::text OR p_secret IS NULL OR octet_length(p_secret)<>32 OR p_profile IS NULL OR p_profile NOT IN ('ACQUIRE','RECOVER','HOLD') OR p_run IS NULL OR p_intent IS NULL OR cardinality(p_ids) NOT BETWEEN 1 AND 3 OR p_ids IS NULL THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='D1_ADMISSION_INPUT'; END IF;
-      PERFORM /*mp_d1:admission.input*/ 1 WHERE NOT EXISTS (SELECT 1 FROM unnest(p_ids) n WHERE n NOT BETWEEN 1 AND 3 OR n IS NULL) AND (SELECT count(DISTINCT n) FROM unnest(p_ids) n)=cardinality(p_ids);
+      PERFORM /*mp_d1:admission.input*/ 1 WHERE NOT EXISTS (SELECT 1 FROM pg_catalog.pg_prepared_xacts) AND NOT EXISTS (SELECT 1 FROM unnest(p_ids) n WHERE n NOT BETWEEN 1 AND 3 OR n IS NULL) AND (SELECT count(DISTINCT n) FROM unnest(p_ids) n)=cardinality(p_ids);
       IF NOT FOUND THEN RAISE EXCEPTION USING ERRCODE='P0001',MESSAGE='D1_ADMISSION_INPUT'; END IF;
       UPDATE /*mp_d1:admission.rotate*/ mp_d1.execution_control SET generation=generation+1,revision=revision+1,run_id=p_run,secret=p_secret,profile=p_profile,admitted_at=clock_timestamp(),expires_at=clock_timestamp()+interval '209 seconds',
         intent_id=CASE WHEN status='CLOSED' THEN p_intent ELSE intent_id END, origin_run=CASE WHEN status='CLOSED' THEN p_run ELSE origin_run END,
@@ -1179,6 +1180,215 @@ export async function readTargetCensus(
   requireD1(row.databases === 0 && row.roles === 0, "D1_TARGET_NOT_PRISTINE");
   return Object.freeze({ n: row.n, databases: row.databases, roles: row.roles }) as TargetCensus;
 }
+// Runtime census deliberately has no pristine database/role predicates. LIMIT 2
+// detects a violation of the one-prepared-transaction ceiling without unbounded data.
+export const PREPARED_CENSUS_SQL =
+  "SELECT gid,owner::text AS owner,database::text AS database,transaction::text AS xid,to_char(prepared AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS.US\"Z\"') AS prepared_at FROM pg_catalog.pg_prepared_xacts ORDER BY gid LIMIT 2";
+export type PreparedIdentity = Readonly<{
+  gid: string;
+  owner: string;
+  database: string;
+  xid: string;
+  prepared_at: string;
+}>;
+function evidenceRows(input: unknown, max: number): Record<string, unknown>[] {
+  requireD1(input && typeof input === "object", "D1_PREPARED_EVIDENCE_INCOMPLETE");
+  const r = input as { rows?: unknown; rowCount?: unknown };
+  requireD1(
+    Array.isArray(r.rows) &&
+      r.rowCount === r.rows.length &&
+      r.rows.length <= max &&
+      r.rows.every((row) => row && typeof row === "object" && !Array.isArray(row)),
+    "D1_PREPARED_EVIDENCE_INCOMPLETE",
+  );
+  return r.rows as Record<string, unknown>[];
+}
+export function requirePreparedCensus(
+  input: unknown,
+  expected?: Omit<PreparedIdentity, "prepared_at"> & { prepared_at?: string },
+): PreparedIdentity | undefined {
+  const rows = evidenceRows(input, 1);
+  if (!expected) {
+    requireD1(rows.length === 0, "D1_UNEXPECTED_PREPARED_WORK");
+    return;
+  }
+  requireD1(rows.length === 1, "D1_PREPARED_OWNERSHIP_UNKNOWN");
+  const row = rows[0];
+  requireD1(
+    /^mp_d1_[0-9a-f]{32}$/.test(expected.gid) &&
+      /^mp_d1_worker_[0-9a-f]{12}$/.test(expected.owner) &&
+      /^mp_d1_[0-9a-f]{32}$/.test(expected.database) &&
+      /^[1-9]\d{0,9}$/.test(expected.xid) &&
+      BigInt(expected.xid) >= 3n &&
+      BigInt(expected.xid) <= 4_294_967_295n &&
+      ["gid", "owner", "database", "xid"].every(
+        (key) => row[key] === expected[key as keyof typeof expected],
+      ) &&
+      typeof row.prepared_at === "string" &&
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(row.prepared_at) &&
+      (expected.prepared_at === undefined || row.prepared_at === expected.prepared_at),
+    "D1_PREPARED_OWNERSHIP_UNKNOWN",
+  );
+  return Object.freeze({
+    gid: expected.gid,
+    owner: expected.owner,
+    database: expected.database,
+    xid: expected.xid,
+    prepared_at: row.prepared_at,
+  });
+}
+export function requirePreparedCommand(input: unknown, command: "PREPARE" | "ROLLBACK") {
+  const r = input as { rows?: unknown; rowCount?: unknown; command?: unknown } | null;
+  requireD1(
+    r &&
+      Array.isArray(r.rows) &&
+      r.rows.length === 0 &&
+      r.rowCount === null &&
+      r.command === command,
+    "D1_PREPARED_RESOLUTION_UNACKNOWLEDGED",
+  );
+}
+export async function rollbackPreparedOwned(
+  owned: PreparedIdentity,
+  census: () => Promise<unknown>,
+  rollback: () => Promise<unknown>,
+) {
+  requirePreparedCensus(await census(), owned);
+  requirePreparedCommand(await rollback(), "ROLLBACK");
+  requirePreparedCensus(await census());
+}
+export function preparedBlockerObserved(input: unknown, owned: PreparedIdentity): boolean {
+  const rows = evidenceRows(input, 1);
+  requireD1(rows.length === 1, "D1_PREPARED_EVIDENCE_INCOMPLETE");
+  const r = rows[0];
+  requireD1(
+    r.gid === owned.gid &&
+      r.owner === owned.owner &&
+      r.database === owned.database &&
+      r.xid === owned.xid &&
+      r.prepared_at === owned.prepared_at &&
+      r.prepared_count === 1 &&
+      Array.isArray(r.blockers) &&
+      r.blockers.every((pid) => Number.isSafeInteger(pid) && pid >= 0) &&
+      ["backend_gone", "waiter", "prepared_xid_lock", "waiter_xid_lock", "control_lock"].every(
+        (key) => typeof r[key] === "boolean",
+      ),
+    "D1_PREPARED_LOCK_EVIDENCE_INVALID",
+  );
+  return (
+    r.backend_gone === true &&
+    r.waiter === true &&
+    r.prepared_xid_lock === true &&
+    r.waiter_xid_lock === true &&
+    r.control_lock === true &&
+    r.blockers.length === 1 &&
+    r.blockers[0] === 0
+  );
+}
+export function requirePreparedDenial(evidence: {
+  code: string;
+  authorityIssued: boolean;
+  backendGone: boolean;
+  stateUnchanged: boolean;
+  trace: readonly Trace[];
+}) {
+  const ids = ["I", "S.health", "S.begin", "S.isolation", "S.setup", "S.read"];
+  requireD1(
+    ["D1_SQL_55P03", "D1_SQL_57014"].includes(evidence.code) &&
+      evidence.authorityIssued === false &&
+      evidence.backendGone === true &&
+      evidence.stateUnchanged === true &&
+      evidence.trace.length === ids.length &&
+      evidence.trace.every(
+        (entry, n) =>
+          entry.id === ids[n] &&
+          entry.outcome === (n === ids.length - 1 ? "rejected" : "acknowledged"),
+      ),
+    "D1_INCONCLUSIVE_PREPARED_TAKEOVER",
+  );
+}
+export function requirePreparedCleanup(input: unknown, final = false) {
+  const rows = evidenceRows(input, 1);
+  requireD1(
+    rows.length === 1 &&
+      (final ? ["backends", "prepared", "databases", "roles"] : ["backends", "prepared"]).every(
+        (key) => rows[0][key] === 0,
+      ),
+    "D1_CLEANUP_UNCERTAIN",
+  );
+}
+export function preparedControl(input: unknown) {
+  requireD1(
+    input && typeof input === "object" && !Array.isArray(input),
+    "D1_PREPARED_CONTROL_INCOMPLETE",
+  );
+  const r = input as Record<string, unknown>;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  requireD1(
+    ["generation", "revision"].every(
+      (key) =>
+        typeof r[key] === "string" &&
+        /^[1-9]\d{0,18}$/.test(r[key] as string) &&
+        BigInt(r[key] as string) <= 9_223_372_036_854_775_807n,
+    ) &&
+      ["intent_id", "origin_run"].every(
+        (key) => typeof r[key] === "string" && uuid.test(r[key] as string),
+      ) &&
+      typeof r.status === "string" &&
+      ["INTENT", "RECOVERING", "CLAIMED", "OBSERVED", "CLOSED"].includes(r.status) &&
+      r.open_xid === null &&
+      ["manifest", "checkpoint"].every(
+        (key) => r[key] !== null && typeof r[key] === "object" && !Array.isArray(r[key]),
+      ),
+    "D1_PREPARED_CONTROL_INCOMPLETE",
+  );
+  boundedJson(r.manifest, 4096);
+  boundedJson(r.checkpoint, 2048);
+  return Object.freeze({
+    generation: r.generation as string,
+    revision: r.revision as string,
+    intent_id: r.intent_id as string,
+    origin_run: r.origin_run as string,
+    status: r.status,
+    manifest: structuredClone(r.manifest),
+    checkpoint: structuredClone(r.checkpoint),
+    open_xid: null,
+  });
+}
+export function requirePreparedRecovery(
+  before: ReturnType<typeof preparedControl>,
+  after: ReturnType<typeof preparedControl>,
+  previous: Capability,
+  next: Capability,
+) {
+  // Credential comparisons produce a stable code; assertion diffs must never print secrets.
+  requireD1(
+    next &&
+      previous &&
+      next.generation === (BigInt(before.generation) + 1n).toString() &&
+      next.revision === (BigInt(before.revision) + 1n).toString() &&
+      next.generation === after.generation &&
+      next.revision === after.revision &&
+      next.intent === before.intent_id &&
+      next.origin === before.origin_run &&
+      after.intent_id === before.intent_id &&
+      after.origin_run === before.origin_run &&
+      next.profile === "RECOVER" &&
+      next.status === "RECOVERING" &&
+      after.status === "RECOVERING" &&
+      typeof next.run === "string" &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(next.run) &&
+      next.run !== previous.run &&
+      typeof next.secret === "string" &&
+      /^[0-9a-f]{64}$/.test(next.secret) &&
+      next.secret !== previous.secret &&
+      JSON.stringify(after.manifest) === JSON.stringify(before.manifest) &&
+      JSON.stringify(after.checkpoint) === JSON.stringify(before.checkpoint) &&
+      JSON.stringify(next.manifest) === JSON.stringify(after.manifest) &&
+      JSON.stringify(next.checkpoint) === JSON.stringify(after.checkpoint),
+    "D1_PREPARED_FRESH_AUTHORITY_INVALID",
+  );
+}
 export class Fixture {
   readonly trace: FixtureEntry[] = [];
   readonly clients = new Set<Connection>();
@@ -1197,6 +1407,8 @@ export class Fixture {
   private closePromise?: Promise<void>;
   readonly gid = `mp_d1_${randomUUID().replaceAll("-", "")}`;
   private prepared = false;
+  private preparedUncertain = false;
+  private preparedIdentity?: PreparedIdentity;
   private invocationDispatches = 0;
   private childReservations = 0;
   private childConnections = 0;
@@ -1627,27 +1839,143 @@ export class Fixture {
         "prepared.support",
       )
     ).rows[0];
-    requireD1(setting.n >= 1, "D1_INCONCLUSIVE_PREPARED_DISABLED");
-    await w.query("PREPARE", `PREPARE TRANSACTION '${this.gid}'`);
+    requireD1(setting.n === 1, "D1_INCONCLUSIVE_PREPARED_CONFIGURATION");
+    requireD1(
+      !this.prepared && !this.preparedUncertain && !this.preparedIdentity,
+      "D1_DUPLICATE_PREPARE",
+    );
+    requirePreparedCensus(await this.preparedCensus("prepared.before"));
+    const identity = await w.query(
+      "prepared.identity",
+      "SELECT pg_backend_pid() AS pid,pg_current_xact_id()::text AS xid,session_user AS owner,current_database() AS database",
+    );
+    const rows = evidenceRows(identity, 1);
+    requireD1(
+      rows.length === 1 &&
+        Number.isSafeInteger(rows[0].pid) &&
+        (rows[0].pid as number) > 0 &&
+        rows[0].pid === w.pid &&
+        rows[0].owner === this.roles.worker &&
+        rows[0].database === this.database &&
+        typeof rows[0].xid === "string" &&
+        /^[1-9]\d{0,19}$/.test(rows[0].xid) &&
+        BigInt(rows[0].xid) <= 18_446_744_073_709_551_615n &&
+        BigInt(rows[0].xid) % 4_294_967_296n >= 3n,
+      "D1_PREPARED_IDENTITY_INVALID",
+    );
+    const expected = {
+      gid: this.gid,
+      owner: this.roles.worker,
+      database: this.database,
+      xid: (BigInt(rows[0].xid) % 4_294_967_296n).toString(),
+    };
+    // A lost PREPARE response is never permission to retry or destroy the fixture.
+    this.preparedUncertain = true;
+    requirePreparedCommand(
+      await w.query("PREPARE", `PREPARE TRANSACTION '${this.gid}'`),
+      "PREPARE",
+    );
     this.prepared = true;
     w.finished = true;
     await w.close();
+    const owned = requirePreparedCensus(await this.preparedCensus("prepared.visible"), expected)!;
+    this.preparedIdentity = owned;
+    this.preparedUncertain = false;
+    return { owned, pid: rows[0].pid as number };
+  }
+  async preparedCensus(id: string, cleanup = false) {
+    return this.sql(
+      cleanup ? "cleanup" : "observer",
+      id,
+      PREPARED_CENSUS_SQL,
+      [],
+      cleanup ? this.admin : this.observer,
+    );
+  }
+  async backendGone(pid: number, id: string) {
+    requireD1(Number.isSafeInteger(pid) && pid > 0, "D1_PREPARED_IDENTITY_INVALID");
+    const rows = evidenceRows(
+      await this.observe(
+        "SELECT NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$1) AS gone",
+        [pid],
+        id,
+      ),
+      1,
+    );
+    requireD1(
+      rows.length === 1 && typeof rows[0].gone === "boolean",
+      "D1_PREPARED_EVIDENCE_INCOMPLETE",
+    );
+    return rows[0].gone as boolean;
+  }
+  async preparedBlocks(waiter: number | undefined, pid: number) {
+    requireD1(
+      this.preparedIdentity &&
+        typeof waiter === "number" &&
+        Number.isSafeInteger(waiter) &&
+        waiter > 0 &&
+        Number.isSafeInteger(pid) &&
+        pid > 0,
+      "D1_PREPARED_IDENTITY_INVALID",
+    );
+    const owned = this.preparedIdentity;
+    const result = await this.observe(
+      `SELECT p.gid,p.owner::text AS owner,p.database::text AS database,
+      p.transaction::text AS xid,to_char(p.prepared AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS prepared_at,
+      (SELECT count(*)::int FROM pg_catalog.pg_prepared_xacts) AS prepared_count,
+      NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$7) AS backend_gone,
+      pg_blocking_pids($6) AS blockers,
+      EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$6 AND datname=$3 AND usename=$8
+        AND backend_type='client backend' AND state='active' AND wait_event_type='Lock'
+        AND query='SELECT mp_d1.admission_read() AS control') AS waiter,
+      EXISTS(SELECT 1 FROM pg_locks WHERE pid IS NULL AND locktype='transactionid'
+        AND transactionid=p.transaction AND mode='ExclusiveLock' AND granted) AS prepared_xid_lock,
+      EXISTS(SELECT 1 FROM pg_locks WHERE pid=$6 AND locktype='transactionid'
+        AND transactionid=p.transaction AND mode='ShareLock' AND NOT granted) AS waiter_xid_lock,
+      EXISTS(SELECT 1 FROM pg_locks WHERE pid IS NULL AND virtualtransaction='-1/'||p.transaction::text
+        AND locktype='relation' AND database=(SELECT oid FROM pg_database WHERE datname=$3)
+        AND relation='mp_d1.execution_control'::regclass AND mode='RowExclusiveLock' AND granted) AS control_lock
+      FROM pg_catalog.pg_prepared_xacts p WHERE p.gid=$1 AND p.owner::text=$2 AND p.database::text=$3
+        AND p.transaction::text=$4 AND to_char(p.prepared AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$5`,
+      [
+        owned.gid,
+        owned.owner,
+        owned.database,
+        owned.xid,
+        owned.prepared_at,
+        waiter,
+        pid,
+        this.roles.admission,
+      ],
+      "prepared.lock-attribution",
+    );
+    return preparedBlockerObserved(result, owned);
   }
   async resolveOwnedPrepared() {
     requireD1(
       this.prepared &&
+        !this.preparedUncertain &&
+        this.preparedIdentity &&
         this.authorization.group === "prepared" &&
         this.authorization.resolvePrepared,
       "D1_PREPARED_CLEANUP_NOT_AUTHORIZED",
     );
-    const matching = await this.observe(
-      "SELECT 1 FROM pg_prepared_xacts WHERE gid=$1 AND database=$2 AND owner=$3",
-      [this.gid, this.database, this.roles.worker],
-      "prepared.owned",
+    const owned = this.preparedIdentity;
+    requireD1(
+      owned.gid === this.gid &&
+        owned.database === this.database &&
+        owned.owner === this.roles.worker,
+      "D1_PREPARED_OWNERSHIP_UNKNOWN",
     );
-    requireD1(matching.rowCount === 1, "D1_PREPARED_OWNERSHIP_UNKNOWN");
-    await this.sql("cleanup", "prepared.rollback-owned", `ROLLBACK PREPARED '${this.gid}'`);
+    this.preparedUncertain = true;
+    // Resolution must run on the fixture database (observer), never bootstrap.
+    await rollbackPreparedOwned(
+      owned,
+      () => this.sql("cleanup", "prepared.resolution-census", PREPARED_CENSUS_SQL),
+      () => this.sql("cleanup", "prepared.rollback-owned", `ROLLBACK PREPARED '${this.gid}'`),
+    );
     this.prepared = false;
+    this.preparedUncertain = false;
   }
   close() {
     return (this.closePromise ??= this.dispose());
@@ -1655,7 +1983,7 @@ export class Fixture {
   private async dispose() {
     this.cleanupStarted = true;
     const deadline = performance.now() + LIMITS.setupCleanup;
-    let uncertain = this.ddlUncertain;
+    let uncertain = this.ddlUncertain || this.prepared || this.preparedUncertain;
     for (const c of [...this.clients].filter((c) => c !== this.admin && c !== this.observer)) {
       try {
         await c.close(Math.max(1, deadline - performance.now()));
@@ -1675,15 +2003,13 @@ export class Fixture {
         const p = await this.sql(
           "cleanup",
           "cleanup.census",
-          "SELECT (SELECT count(*) FROM pg_stat_activity WHERE datname=$1)::int AS backends,(SELECT count(*) FROM pg_prepared_xacts WHERE database=$1)::int AS prepared",
+          "SELECT (SELECT count(*) FROM pg_stat_activity WHERE datname=$1)::int AS backends,(SELECT count(*) FROM pg_catalog.pg_prepared_xacts)::int AS prepared",
           [this.database],
           this.admin,
           Math.max(1, deadline - performance.now()),
         );
-        requireD1(
-          p.rows[0].backends === 0 && p.rows[0].prepared === 0 && !uncertain,
-          "D1_CLEANUP_UNCERTAIN",
-        );
+        requirePreparedCleanup(p);
+        requireD1(!uncertain, "D1_CLEANUP_UNCERTAIN");
         await this.sql(
           "cleanup",
           "database.drop",
@@ -1701,6 +2027,17 @@ export class Fixture {
             this.admin,
             Math.max(1, deadline - performance.now()),
           );
+        requirePreparedCleanup(
+          await this.sql(
+            "cleanup",
+            "cleanup.final",
+            "SELECT (SELECT count(*) FROM pg_stat_activity WHERE datname=$1)::int AS backends,(SELECT count(*) FROM pg_catalog.pg_prepared_xacts)::int AS prepared,(SELECT count(*) FROM pg_database WHERE datname=$1)::int AS databases,(SELECT count(*) FROM pg_roles WHERE rolname=ANY($2::text[]))::int AS roles",
+            [this.database, this.rolesCreated],
+            this.admin,
+            Math.max(1, deadline - performance.now()),
+          ),
+          true,
+        );
       }
     } catch {
       uncertain = true;
