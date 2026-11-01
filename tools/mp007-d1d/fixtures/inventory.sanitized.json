@@ -1,0 +1,944 @@
+{
+  "format": "sanitized-d1d-inspection-fixture-v1",
+  "capturedDate": "2026-10-30",
+  "source": "Read-only Docker inspect at the reviewed local pipe. Config.Env values redacted; Config.Cmd synthetic; Config.Labels allowlisted; State excludes health logs. This is a synthetic test specimen, not the accepted baseline.",
+  "containers": [
+    {
+      "Id": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "Created": "2026-10-26T18:24:00.446240946Z",
+      "Path": "docker-entrypoint.sh",
+      "Args": [
+        "postgres",
+        "-c",
+        "synchronous_commit=on",
+        "-c",
+        "fsync=on",
+        "-c",
+        "full_page_writes=on",
+        "-c",
+        "shared_preload_libraries=pg_stat_statements",
+        "-c",
+        "pg_stat_statements.track=all",
+        "-c",
+        "pg_stat_statements.track_utility=off",
+        "-c",
+        "compute_query_id=on",
+        "-c",
+        "session_preload_libraries=",
+        "-c",
+        "local_preload_libraries=",
+        "-c",
+        "log_parameter_max_length=0",
+        "-c",
+        "log_parameter_max_length_on_error=0",
+        "-c",
+        "log_statement=none",
+        "-c",
+        "log_min_duration_statement=-1",
+        "-c",
+        "log_min_duration_sample=-1",
+        "-c",
+        "log_transaction_sample_rate=0",
+        "-c",
+        "log_min_error_statement=panic",
+        "-c",
+        "password_encryption=scram-sha-256",
+        "-c",
+        "max_prepared_transactions=0",
+        "-c",
+        "max_connections=16",
+        "-c",
+        "max_wal_size=64MB",
+        "-c",
+        "min_wal_size=32MB"
+      ],
+      "State": {
+        "Status": "exited",
+        "StartedAt": "2026-10-26T18:24:00.534515697Z",
+        "FinishedAt": "2026-10-30T19:09:52.9377446Z",
+        "ExitCode": 255
+      },
+      "Image": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+      "ResolvConfPath": "/var/lib/docker/containers/f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e/resolv.conf",
+      "HostnamePath": "/var/lib/docker/containers/f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e/hostname",
+      "HostsPath": "/var/lib/docker/containers/f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e/hosts",
+      "LogPath": "",
+      "Name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+      "RestartCount": 0,
+      "Driver": "overlayfs",
+      "Platform": "linux",
+      "MountLabel": "",
+      "ProcessLabel": "",
+      "AppArmorProfile": "",
+      "ExecIDs": null,
+      "HostConfig": {
+        "Binds": null,
+        "ContainerIDFile": "",
+        "LogConfig": {
+          "Type": "local",
+          "Config": {
+            "compress": "false",
+            "max-file": "1",
+            "max-size": "1m"
+          }
+        },
+        "NetworkMode": "bridge",
+        "PortBindings": {
+          "5432/tcp": [
+            {
+              "HostIp": "127.0.0.1",
+              "HostPort": ""
+            }
+          ]
+        },
+        "RestartPolicy": {
+          "Name": "no",
+          "MaximumRetryCount": 0
+        },
+        "AutoRemove": false,
+        "VolumeDriver": "",
+        "VolumesFrom": null,
+        "ConsoleSize": [0, 0],
+        "CapAdd": null,
+        "CapDrop": null,
+        "CgroupnsMode": "private",
+        "Dns": [],
+        "DnsOptions": [],
+        "DnsSearch": [],
+        "ExtraHosts": null,
+        "GroupAdd": null,
+        "IpcMode": "private",
+        "Cgroup": "",
+        "Links": null,
+        "OomScoreAdj": 0,
+        "PidMode": "",
+        "Privileged": false,
+        "PublishAllPorts": false,
+        "ReadonlyRootfs": false,
+        "SecurityOpt": null,
+        "Tmpfs": {
+          "/var/lib/postgresql/data": "rw,size=256m"
+        },
+        "UTSMode": "",
+        "UsernsMode": "",
+        "ShmSize": 67108864,
+        "Runtime": "runc",
+        "Isolation": "",
+        "CpuShares": 0,
+        "Memory": 536870912,
+        "NanoCpus": 1000000000,
+        "CgroupParent": "",
+        "BlkioWeight": 0,
+        "BlkioWeightDevice": [],
+        "BlkioDeviceReadBps": [],
+        "BlkioDeviceWriteBps": [],
+        "BlkioDeviceReadIOps": [],
+        "BlkioDeviceWriteIOps": [],
+        "CpuPeriod": 0,
+        "CpuQuota": 0,
+        "CpuRealtimePeriod": 0,
+        "CpuRealtimeRuntime": 0,
+        "CpusetCpus": "",
+        "CpusetMems": "",
+        "Devices": [],
+        "DeviceCgroupRules": null,
+        "DeviceRequests": null,
+        "MemoryReservation": 0,
+        "MemorySwap": 536870912,
+        "MemorySwappiness": null,
+        "OomKillDisable": null,
+        "PidsLimit": 64,
+        "Ulimits": [],
+        "CpuCount": 0,
+        "CpuPercent": 0,
+        "IOMaximumIOps": 0,
+        "IOMaximumBandwidth": 0,
+        "MaskedPaths": [
+          "/proc/acpi",
+          "/proc/asound",
+          "/proc/interrupts",
+          "/proc/kcore",
+          "/proc/keys",
+          "/proc/latency_stats",
+          "/proc/sched_debug",
+          "/proc/scsi",
+          "/proc/timer_list",
+          "/proc/timer_stats",
+          "/sys/devices/virtual/powercap",
+          "/sys/firmware"
+        ],
+        "ReadonlyPaths": ["/proc/bus", "/proc/fs", "/proc/irq", "/proc/sys", "/proc/sysrq-trigger"]
+      },
+      "GraphDriver": {
+        "Data": null,
+        "Name": ""
+      },
+      "Mounts": [],
+      "Config": {
+        "Hostname": "f6da10396136",
+        "Domainname": "",
+        "User": "",
+        "AttachStdin": false,
+        "AttachStdout": false,
+        "AttachStderr": false,
+        "ExposedPorts": {
+          "5432/tcp": {}
+        },
+        "Tty": false,
+        "OpenStdin": false,
+        "StdinOnce": false,
+        "Env": [
+          "POSTGRES_USER=[SANITIZED]",
+          "POSTGRES_DB=[SANITIZED]",
+          "POSTGRES_PASSWORD=[SANITIZED]",
+          "POSTGRES_HOST_AUTH_METHOD=[SANITIZED]",
+          "POSTGRES_INITDB_ARGS=[SANITIZED]",
+          "PATH=[SANITIZED]",
+          "GOSU_VERSION=[SANITIZED]",
+          "LANG=[SANITIZED]",
+          "PG_MAJOR=[SANITIZED]",
+          "PG_VERSION=[SANITIZED]",
+          "PGDATA=[SANITIZED]"
+        ],
+        "Cmd": ["postgres", "-c", "fixture=sanitized"],
+        "Image": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+        "Volumes": {
+          "/var/lib/postgresql/data": {}
+        },
+        "WorkingDir": "",
+        "Entrypoint": ["docker-entrypoint.sh"],
+        "OnBuild": null,
+        "Labels": {
+          "market-pigeon.b2ba": "d4c57f8212764b36a98d5f65584c4761",
+          "market-pigeon.purpose": "mp007-d1b-safe"
+        },
+        "StopSignal": "SIGINT",
+        "StopTimeout": 1
+      },
+      "NetworkSettings": {
+        "Bridge": "",
+        "SandboxID": "",
+        "SandboxKey": "",
+        "Ports": {},
+        "HairpinMode": false,
+        "LinkLocalIPv6Address": "",
+        "LinkLocalIPv6PrefixLen": 0,
+        "SecondaryIPAddresses": null,
+        "SecondaryIPv6Addresses": null,
+        "EndpointID": "",
+        "Gateway": "",
+        "GlobalIPv6Address": "",
+        "GlobalIPv6PrefixLen": 0,
+        "IPAddress": "",
+        "IPPrefixLen": 0,
+        "IPv6Gateway": "",
+        "MacAddress": "",
+        "Networks": {
+          "bridge": {
+            "IPAMConfig": null,
+            "Links": null,
+            "Aliases": null,
+            "MacAddress": "",
+            "DriverOpts": null,
+            "GwPriority": 0,
+            "NetworkID": "c880dcab4cbc4496da0cb9979922306d65e4c9ea0c2755bf0f93816944f6e7d2",
+            "EndpointID": "",
+            "Gateway": "",
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "DNSNames": null
+          }
+        }
+      },
+      "ImageManifestDescriptor": {
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "digest": "sha256:751de75cec3365963c1c552ce722f672b8dbf59fd67d89ccc9a846b68517b217",
+        "size": 3628,
+        "annotations": {
+          "com.docker.official-images.bashbrew.arch": "amd64",
+          "org.opencontainers.image.base.digest": "sha256:32ccbb2ff8fdcb839bbe9c03c33e4e962b51fe8859249f821638d674b0b88d66",
+          "org.opencontainers.image.base.name": "debian:trixie-slim",
+          "org.opencontainers.image.created": "2025-12-29T23:36:58Z",
+          "org.opencontainers.image.revision": "2925b19f45ceeb8ab8488eec226f2736abf297e1",
+          "org.opencontainers.image.source": "https://github.com/docker-library/postgres.git#2925b19f45ceeb8ab8488eec226f2736abf297e1:16/trixie",
+          "org.opencontainers.image.url": "https://hub.docker.com/_/postgres",
+          "org.opencontainers.image.version": "16.11"
+        },
+        "platform": {
+          "architecture": "amd64",
+          "os": "linux"
+        }
+      }
+    },
+    {
+      "Id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+      "Created": "2026-10-01T17:47:12.587568683Z",
+      "Path": "docker-entrypoint.sh",
+      "Args": ["postgres"],
+      "State": {
+        "Status": "running",
+        "StartedAt": "2026-10-30T19:09:53.8911997Z",
+        "FinishedAt": "2026-10-30T19:09:52.938247Z",
+        "ExitCode": 0
+      },
+      "Image": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+      "ResolvConfPath": "/var/lib/docker/containers/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be/resolv.conf",
+      "HostnamePath": "/var/lib/docker/containers/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be/hostname",
+      "HostsPath": "/var/lib/docker/containers/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be/hosts",
+      "LogPath": "/var/lib/docker/containers/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be-json.log",
+      "Name": "/market_pigeon-postgres-1",
+      "RestartCount": 0,
+      "Driver": "overlayfs",
+      "Platform": "linux",
+      "MountLabel": "",
+      "ProcessLabel": "",
+      "AppArmorProfile": "",
+      "ExecIDs": null,
+      "HostConfig": {
+        "Binds": ["market_pigeon_market_pigeon_postgres_data:/var/lib/postgresql/data:rw"],
+        "ContainerIDFile": "",
+        "LogConfig": {
+          "Type": "json-file",
+          "Config": {}
+        },
+        "NetworkMode": "market_pigeon_default",
+        "PortBindings": {
+          "5432/tcp": [
+            {
+              "HostIp": "127.0.0.1",
+              "HostPort": "5432"
+            }
+          ]
+        },
+        "RestartPolicy": {
+          "Name": "unless-stopped",
+          "MaximumRetryCount": 0
+        },
+        "AutoRemove": false,
+        "VolumeDriver": "",
+        "VolumesFrom": null,
+        "ConsoleSize": [0, 0],
+        "CapAdd": null,
+        "CapDrop": null,
+        "CgroupnsMode": "private",
+        "Dns": [],
+        "DnsOptions": [],
+        "DnsSearch": [],
+        "ExtraHosts": [],
+        "GroupAdd": null,
+        "IpcMode": "private",
+        "Cgroup": "",
+        "Links": null,
+        "OomScoreAdj": 0,
+        "PidMode": "",
+        "Privileged": false,
+        "PublishAllPorts": false,
+        "ReadonlyRootfs": false,
+        "SecurityOpt": null,
+        "UTSMode": "",
+        "UsernsMode": "",
+        "ShmSize": 67108864,
+        "Runtime": "runc",
+        "Isolation": "",
+        "CpuShares": 0,
+        "Memory": 0,
+        "NanoCpus": 0,
+        "CgroupParent": "",
+        "BlkioWeight": 0,
+        "BlkioWeightDevice": null,
+        "BlkioDeviceReadBps": null,
+        "BlkioDeviceWriteBps": null,
+        "BlkioDeviceReadIOps": null,
+        "BlkioDeviceWriteIOps": null,
+        "CpuPeriod": 0,
+        "CpuQuota": 0,
+        "CpuRealtimePeriod": 0,
+        "CpuRealtimeRuntime": 0,
+        "CpusetCpus": "",
+        "CpusetMems": "",
+        "Devices": null,
+        "DeviceCgroupRules": null,
+        "DeviceRequests": null,
+        "MemoryReservation": 0,
+        "MemorySwap": 0,
+        "MemorySwappiness": null,
+        "OomKillDisable": null,
+        "PidsLimit": null,
+        "Ulimits": null,
+        "CpuCount": 0,
+        "CpuPercent": 0,
+        "IOMaximumIOps": 0,
+        "IOMaximumBandwidth": 0,
+        "MaskedPaths": [
+          "/proc/acpi",
+          "/proc/asound",
+          "/proc/interrupts",
+          "/proc/kcore",
+          "/proc/keys",
+          "/proc/latency_stats",
+          "/proc/sched_debug",
+          "/proc/scsi",
+          "/proc/timer_list",
+          "/proc/timer_stats",
+          "/sys/devices/virtual/powercap",
+          "/sys/firmware"
+        ],
+        "ReadonlyPaths": ["/proc/bus", "/proc/fs", "/proc/irq", "/proc/sys", "/proc/sysrq-trigger"]
+      },
+      "GraphDriver": {
+        "Data": null,
+        "Name": ""
+      },
+      "Mounts": [
+        {
+          "Type": "volume",
+          "Name": "market_pigeon_market_pigeon_postgres_data",
+          "Source": "/var/lib/docker/volumes/market_pigeon_market_pigeon_postgres_data/_data",
+          "Destination": "/var/lib/postgresql/data",
+          "Driver": "local",
+          "Mode": "rw",
+          "RW": true,
+          "Propagation": ""
+        }
+      ],
+      "Config": {
+        "Hostname": "140c34ce7921",
+        "Domainname": "",
+        "User": "",
+        "AttachStdin": false,
+        "AttachStdout": true,
+        "AttachStderr": true,
+        "ExposedPorts": {
+          "5432/tcp": {}
+        },
+        "Tty": false,
+        "OpenStdin": false,
+        "StdinOnce": false,
+        "Env": [
+          "POSTGRES_DB=[SANITIZED]",
+          "POSTGRES_USER=[SANITIZED]",
+          "POSTGRES_PASSWORD=[SANITIZED]",
+          "PATH=[SANITIZED]",
+          "GOSU_VERSION=[SANITIZED]",
+          "LANG=[SANITIZED]",
+          "PG_MAJOR=[SANITIZED]",
+          "PG_VERSION=[SANITIZED]",
+          "PGDATA=[SANITIZED]"
+        ],
+        "Cmd": ["postgres", "-c", "fixture=sanitized"],
+        "Image": "postgres:16",
+        "Volumes": {
+          "/var/lib/postgresql/data": {}
+        },
+        "WorkingDir": "",
+        "Entrypoint": ["docker-entrypoint.sh"],
+        "OnBuild": null,
+        "Labels": {
+          "com.docker.compose.project": "market_pigeon",
+          "com.docker.compose.service": "postgres"
+        },
+        "StopSignal": "SIGINT",
+        "StopTimeout": 1
+      },
+      "NetworkSettings": {
+        "Bridge": "",
+        "SandboxID": "8152f39e54aa2e2787b515089d964477ca255ab66e9b5662121244f6494e7256",
+        "SandboxKey": "/var/run/docker/netns/8152f39e54aa",
+        "Ports": {
+          "5432/tcp": [
+            {
+              "HostIp": "127.0.0.1",
+              "HostPort": "5432"
+            }
+          ]
+        },
+        "HairpinMode": false,
+        "LinkLocalIPv6Address": "",
+        "LinkLocalIPv6PrefixLen": 0,
+        "SecondaryIPAddresses": null,
+        "SecondaryIPv6Addresses": null,
+        "EndpointID": "",
+        "Gateway": "",
+        "GlobalIPv6Address": "",
+        "GlobalIPv6PrefixLen": 0,
+        "IPAddress": "",
+        "IPPrefixLen": 0,
+        "IPv6Gateway": "",
+        "MacAddress": "",
+        "Networks": {
+          "market_pigeon_default": {
+            "IPAMConfig": null,
+            "Links": null,
+            "Aliases": ["market_pigeon-postgres-1", "postgres"],
+            "MacAddress": "ee:45:7d:6b:f8:fe",
+            "DriverOpts": null,
+            "GwPriority": 0,
+            "NetworkID": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+            "EndpointID": "4bf6c34c03470610043c67d22fe47b6725ac9db76773644301113b9c8f9675ea",
+            "Gateway": "172.20.0.1",
+            "IPAddress": "172.20.0.2",
+            "IPPrefixLen": 16,
+            "IPv6Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "DNSNames": ["market_pigeon-postgres-1", "postgres", "140c34ce7921"]
+          }
+        }
+      },
+      "ImageManifestDescriptor": {
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "digest": "sha256:751de75cec3365963c1c552ce722f672b8dbf59fd67d89ccc9a846b68517b217",
+        "size": 3628,
+        "annotations": {
+          "com.docker.official-images.bashbrew.arch": "amd64",
+          "org.opencontainers.image.base.digest": "sha256:32ccbb2ff8fdcb839bbe9c03c33e4e962b51fe8859249f821638d674b0b88d66",
+          "org.opencontainers.image.base.name": "debian:trixie-slim",
+          "org.opencontainers.image.created": "2025-12-29T23:36:58Z",
+          "org.opencontainers.image.revision": "2925b19f45ceeb8ab8488eec226f2736abf297e1",
+          "org.opencontainers.image.source": "https://github.com/docker-library/postgres.git#2925b19f45ceeb8ab8488eec226f2736abf297e1:16/trixie",
+          "org.opencontainers.image.url": "https://hub.docker.com/_/postgres",
+          "org.opencontainers.image.version": "16.11"
+        },
+        "platform": {
+          "architecture": "amd64",
+          "os": "linux"
+        }
+      }
+    },
+    {
+      "Id": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+      "Created": "2026-01-23T12:47:36.822379328Z",
+      "Path": "/entrypoint.sh",
+      "Args": ["odoo"],
+      "State": {
+        "Status": "exited",
+        "StartedAt": "2026-03-13T12:14:34.4969203Z",
+        "FinishedAt": "2026-03-13T12:14:42.7855391Z",
+        "ExitCode": 137
+      },
+      "Image": "sha256:cfe26f3017df442161df8db55d0f1f67d5f4e486efb38297f3262f855c10c59e",
+      "ResolvConfPath": "/var/lib/docker/containers/676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183/resolv.conf",
+      "HostnamePath": "/var/lib/docker/containers/676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183/hostname",
+      "HostsPath": "/var/lib/docker/containers/676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183/hosts",
+      "LogPath": "/var/lib/docker/containers/676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183/676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183-json.log",
+      "Name": "/odoo-odoo-1",
+      "RestartCount": 0,
+      "Driver": "overlayfs",
+      "Platform": "linux",
+      "MountLabel": "",
+      "ProcessLabel": "",
+      "AppArmorProfile": "",
+      "ExecIDs": null,
+      "HostConfig": {
+        "Binds": ["odoo_odoo-data:/var/lib/odoo:rw"],
+        "ContainerIDFile": "",
+        "LogConfig": {
+          "Type": "json-file",
+          "Config": {}
+        },
+        "NetworkMode": "odoo_default",
+        "PortBindings": {
+          "8069/tcp": [
+            {
+              "HostIp": "",
+              "HostPort": "8069"
+            }
+          ]
+        },
+        "RestartPolicy": {
+          "Name": "unless-stopped",
+          "MaximumRetryCount": 0
+        },
+        "AutoRemove": false,
+        "VolumeDriver": "",
+        "VolumesFrom": null,
+        "ConsoleSize": [0, 0],
+        "CapAdd": null,
+        "CapDrop": null,
+        "CgroupnsMode": "private",
+        "Dns": [],
+        "DnsOptions": [],
+        "DnsSearch": [],
+        "ExtraHosts": [],
+        "GroupAdd": null,
+        "IpcMode": "private",
+        "Cgroup": "",
+        "Links": null,
+        "OomScoreAdj": 0,
+        "PidMode": "",
+        "Privileged": false,
+        "PublishAllPorts": false,
+        "ReadonlyRootfs": false,
+        "SecurityOpt": null,
+        "UTSMode": "",
+        "UsernsMode": "",
+        "ShmSize": 67108864,
+        "Runtime": "runc",
+        "Isolation": "",
+        "CpuShares": 0,
+        "Memory": 0,
+        "NanoCpus": 0,
+        "CgroupParent": "",
+        "BlkioWeight": 0,
+        "BlkioWeightDevice": null,
+        "BlkioDeviceReadBps": null,
+        "BlkioDeviceWriteBps": null,
+        "BlkioDeviceReadIOps": null,
+        "BlkioDeviceWriteIOps": null,
+        "CpuPeriod": 0,
+        "CpuQuota": 0,
+        "CpuRealtimePeriod": 0,
+        "CpuRealtimeRuntime": 0,
+        "CpusetCpus": "",
+        "CpusetMems": "",
+        "Devices": null,
+        "DeviceCgroupRules": null,
+        "DeviceRequests": null,
+        "MemoryReservation": 0,
+        "MemorySwap": 0,
+        "MemorySwappiness": null,
+        "OomKillDisable": null,
+        "PidsLimit": null,
+        "Ulimits": null,
+        "CpuCount": 0,
+        "CpuPercent": 0,
+        "IOMaximumIOps": 0,
+        "IOMaximumBandwidth": 0,
+        "MaskedPaths": [
+          "/proc/acpi",
+          "/proc/asound",
+          "/proc/interrupts",
+          "/proc/kcore",
+          "/proc/keys",
+          "/proc/latency_stats",
+          "/proc/sched_debug",
+          "/proc/scsi",
+          "/proc/timer_list",
+          "/proc/timer_stats",
+          "/sys/devices/virtual/powercap",
+          "/sys/firmware"
+        ],
+        "ReadonlyPaths": ["/proc/bus", "/proc/fs", "/proc/irq", "/proc/sys", "/proc/sysrq-trigger"]
+      },
+      "GraphDriver": {
+        "Data": null,
+        "Name": ""
+      },
+      "Mounts": [
+        {
+          "Type": "volume",
+          "Name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+          "Source": "/var/lib/docker/volumes/16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9/_data",
+          "Destination": "/mnt/extra-addons",
+          "Driver": "local",
+          "Mode": "",
+          "RW": true,
+          "Propagation": ""
+        },
+        {
+          "Type": "volume",
+          "Name": "odoo_odoo-data",
+          "Source": "/var/lib/docker/volumes/odoo_odoo-data/_data",
+          "Destination": "/var/lib/odoo",
+          "Driver": "local",
+          "Mode": "rw",
+          "RW": true,
+          "Propagation": ""
+        }
+      ],
+      "Config": {
+        "Hostname": "676c1761e863",
+        "Domainname": "",
+        "User": "odoo",
+        "AttachStdin": false,
+        "AttachStdout": true,
+        "AttachStderr": true,
+        "ExposedPorts": {
+          "8069/tcp": {},
+          "8071/tcp": {},
+          "8072/tcp": {}
+        },
+        "Tty": false,
+        "OpenStdin": false,
+        "StdinOnce": false,
+        "Env": [
+          "PASSWORD=[SANITIZED]",
+          "HOST=[SANITIZED]",
+          "USER=[SANITIZED]",
+          "PATH=[SANITIZED]",
+          "LANG=[SANITIZED]",
+          "ODOO_VERSION=[SANITIZED]",
+          "ODOO_RC=[SANITIZED]"
+        ],
+        "Cmd": ["postgres", "-c", "fixture=sanitized"],
+        "Image": "odoo:17",
+        "Volumes": {
+          "/mnt/extra-addons": {},
+          "/var/lib/odoo": {}
+        },
+        "WorkingDir": "",
+        "Entrypoint": ["/entrypoint.sh"],
+        "OnBuild": null,
+        "Labels": {
+          "com.docker.compose.project": "odoo",
+          "com.docker.compose.service": "odoo"
+        },
+        "StopTimeout": 1
+      },
+      "NetworkSettings": {
+        "Bridge": "",
+        "SandboxID": "",
+        "SandboxKey": "",
+        "Ports": {},
+        "HairpinMode": false,
+        "LinkLocalIPv6Address": "",
+        "LinkLocalIPv6PrefixLen": 0,
+        "SecondaryIPAddresses": null,
+        "SecondaryIPv6Addresses": null,
+        "EndpointID": "",
+        "Gateway": "",
+        "GlobalIPv6Address": "",
+        "GlobalIPv6PrefixLen": 0,
+        "IPAddress": "",
+        "IPPrefixLen": 0,
+        "IPv6Gateway": "",
+        "MacAddress": "",
+        "Networks": {
+          "odoo_default": {
+            "IPAMConfig": null,
+            "Links": null,
+            "Aliases": ["odoo-odoo-1", "odoo"],
+            "MacAddress": "",
+            "DriverOpts": null,
+            "GwPriority": 0,
+            "NetworkID": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+            "EndpointID": "",
+            "Gateway": "",
+            "IPAddress": "",
+            "IPPrefixLen": 0,
+            "IPv6Gateway": "",
+            "GlobalIPv6Address": "",
+            "GlobalIPv6PrefixLen": 0,
+            "DNSNames": ["odoo-odoo-1", "odoo", "676c1761e863"]
+          }
+        }
+      },
+      "ImageManifestDescriptor": {
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "digest": "sha256:0e0ef85637b280be6d882856563cdb0831a0c5a7cdf75e8fd15bb662299c306c",
+        "size": 2660,
+        "annotations": {
+          "com.docker.official-images.bashbrew.arch": "amd64",
+          "org.opencontainers.image.base.digest": "sha256:34577a83cd7a8f1e55f6eb173fd9bb70c16127a83d6bf06f56f6b1fff9e406b9",
+          "org.opencontainers.image.base.name": "ubuntu:jammy",
+          "org.opencontainers.image.created": "2026-01-20T17:50:34Z",
+          "org.opencontainers.image.revision": "2b8f4402b89b43e31cfc6173cad2c2e9cbbcb8ef",
+          "org.opencontainers.image.source": "https://github.com/odoo/docker.git#2b8f4402b89b43e31cfc6173cad2c2e9cbbcb8ef:17.0",
+          "org.opencontainers.image.url": "https://hub.docker.com/_/odoo",
+          "org.opencontainers.image.version": "17.0-20260119"
+        },
+        "platform": {
+          "architecture": "amd64",
+          "os": "linux"
+        }
+      }
+    }
+  ],
+  "volumes": [
+    {
+      "CreatedAt": "2026-10-01T17:47:12Z",
+      "Driver": "local",
+      "Labels": {
+        "com.docker.compose.config-hash": "7c4bdb7030d0e20c7bf5a9dc60dd5d0a8b9ebd9c15cb5ce28621243d2840e502",
+        "com.docker.compose.project": "market_pigeon",
+        "com.docker.compose.version": "2.40.3",
+        "com.docker.compose.volume": "market_pigeon_postgres_data"
+      },
+      "Mountpoint": "/var/lib/docker/volumes/market_pigeon_market_pigeon_postgres_data/_data",
+      "Name": "market_pigeon_market_pigeon_postgres_data",
+      "Options": null,
+      "Scope": "local"
+    },
+    {
+      "CreatedAt": "2026-01-23T12:47:36Z",
+      "Driver": "local",
+      "Labels": {
+        "com.docker.compose.config-hash": "f5f1503c9cc71f4fe78607f5b51c2635aa02cceb3733758586e6afea15886098",
+        "com.docker.compose.project": "odoo",
+        "com.docker.compose.version": "2.40.3",
+        "com.docker.compose.volume": "odoo-data"
+      },
+      "Mountpoint": "/var/lib/docker/volumes/odoo_odoo-data/_data",
+      "Name": "odoo_odoo-data",
+      "Options": null,
+      "Scope": "local"
+    },
+    {
+      "CreatedAt": "2026-01-23T12:47:36Z",
+      "Driver": "local",
+      "Labels": {
+        "com.docker.volume.anonymous": ""
+      },
+      "Mountpoint": "/var/lib/docker/volumes/16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9/_data",
+      "Name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+      "Options": null,
+      "Scope": "local"
+    }
+  ],
+  "networks": [
+    {
+      "Name": "bridge",
+      "Id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+      "Created": "2026-10-30T19:09:53.8049009Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.17.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.17.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.bridge.default_bridge": "true",
+        "com.docker.network.bridge.enable_icc": "true",
+        "com.docker.network.bridge.enable_ip_masquerade": "true",
+        "com.docker.network.bridge.host_binding_ipv4": "0.0.0.0",
+        "com.docker.network.bridge.name": "docker0",
+        "com.docker.network.driver.mtu": "1500"
+      },
+      "Labels": {},
+      "Containers": {},
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.17.0.0/16": {
+              "IPsInUse": 3,
+              "DynamicIPsAvailable": 65533
+            }
+          }
+        }
+      }
+    },
+    {
+      "Name": "market_pigeon_default",
+      "Id": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+      "Created": "2026-10-01T17:47:12.465061147Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.20.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.20.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.enable_ipv4": "true",
+        "com.docker.network.enable_ipv6": "false"
+      },
+      "Labels": {
+        "com.docker.compose.config-hash": "da244e3eae202d02214887a911f7c9d80711310534eceb64c3bc77cc309c3a9d",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "market_pigeon",
+        "com.docker.compose.version": "2.40.3"
+      },
+      "Containers": {
+        "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be": {
+          "Name": "market_pigeon-postgres-1",
+          "EndpointID": "4bf6c34c03470610043c67d22fe47b6725ac9db76773644301113b9c8f9675ea",
+          "MacAddress": "ee:45:7d:6b:f8:fe",
+          "IPv4Address": "172.20.0.2/16",
+          "IPv6Address": ""
+        }
+      },
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.20.0.0/16": {
+              "IPsInUse": 4,
+              "DynamicIPsAvailable": 65532
+            }
+          }
+        }
+      }
+    },
+    {
+      "Name": "odoo_default",
+      "Id": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+      "Created": "2026-01-23T12:47:36.630394894Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.19.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.19.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.enable_ipv4": "true",
+        "com.docker.network.enable_ipv6": "false"
+      },
+      "Labels": {
+        "com.docker.compose.config-hash": "d12fdfea0ed65d8bf40ed11a681a1ef2d1564df1bd281543d47f7c20db55d931",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "odoo",
+        "com.docker.compose.version": "2.40.3"
+      },
+      "Containers": {},
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.19.0.0/16": {
+              "IPsInUse": 3,
+              "DynamicIPsAvailable": 65533
+            }
+          }
+        }
+      }
+    }
+  ]
+}

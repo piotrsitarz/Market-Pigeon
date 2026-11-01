@@ -76,6 +76,8 @@ const ack = (command = "ROLLBACK") => ({ command, rowCount: null, rows: [] });
 const lock = () => ({
   ...owned,
   prepared_count: 1,
+  prepared_holder_count: 1,
+  prepared_holder: "6/2",
   blockers: [0],
   backend_gone: true,
   waiter: true,
@@ -274,6 +276,54 @@ describe("D1-D complete durable state and fresh recovery authority", () => {
 describe("D1-D attributed lock denial", () => {
   it("accepts only the complete exact prepared lock chain", () => {
     expect(preparedBlockerObserved(rows(lock()), owned)).toBe(true);
+  });
+  it.each(["6/2", "-1/775"])(
+    "accepts the observed %s holder without deriving it from the permanent xid",
+    (holder) => {
+      const identity = { ...owned, xid: "775" };
+      expect(
+        preparedBlockerObserved(
+          rows({ ...lock(), ...identity, prepared_holder: holder }),
+          identity,
+        ),
+      ).toBe(true);
+    },
+  );
+  it.each([0, 2, 3])("refuses %i exact xid anchors even with all booleans true", (count) => {
+    expect(
+      preparedBlockerObserved(
+        rows({ ...lock(), prepared_holder_count: count, prepared_holder: null }),
+        owned,
+      ),
+    ).toBe(false);
+  });
+  it.each([undefined, null, "1", -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects incomplete or invalid anchor cardinality %j",
+    (count) => {
+      expect(() =>
+        preparedBlockerObserved(rows({ ...lock(), prepared_holder_count: count }), owned),
+      ).toThrow("D1_PREPARED_LOCK_EVIDENCE_INVALID");
+    },
+  );
+  it.each([
+    undefined,
+    null,
+    "",
+    "0/775",
+    "-2/775",
+    "6/0",
+    "6/2/775",
+    "6/2 ",
+    "1/" + "7".repeat(33),
+  ])("rejects a missing or malformed unique holder %j", (holder) => {
+    expect(() =>
+      preparedBlockerObserved(rows({ ...lock(), prepared_holder: holder }), owned),
+    ).toThrow("D1_PREPARED_LOCK_EVIDENCE_INVALID");
+  });
+  it.each([0, 2])("rejects a selected holder when anchor cardinality is %i", (count) => {
+    expect(() =>
+      preparedBlockerObserved(rows({ ...lock(), prepared_holder_count: count }), owned),
+    ).toThrow("D1_PREPARED_LOCK_EVIDENCE_INVALID");
   });
   it.each(["gid", "owner", "database", "xid", "prepared_at", "prepared_count"])(
     "rejects forged attribution %s",
@@ -527,14 +577,33 @@ describe("D1-D cleanup integration (stub SQL only)", () => {
     ]);
     expect(id).toBe("prepared.lock-attribution");
     for (const required of [
+      "WITH held AS MATERIALIZED (SELECT * FROM pg_catalog.pg_locks)",
+      "prepared AS MATERIALIZED",
+      "holder AS MATERIALIZED",
+      "JOIN prepared p ON l.transactionid=p.transaction",
+      "l.pid IS NULL AND l.locktype='transactionid' AND l.mode='ExclusiveLock' AND l.granted",
+      "(SELECT count(*)::int FROM holder) AS prepared_holder_count",
+      "SELECT virtualtransaction FROM holder WHERE (SELECT count(*) FROM holder)=1",
       "pg_blocking_pids($6)",
-      "pid IS NULL",
+      "WHERE pid=$6 AND datname=$3 AND usename=$8",
+      "backend_type='client backend' AND state='active' AND wait_event_type='Lock'",
+      "query='SELECT mp_d1.admission_read() AS control'",
+      "NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$7)",
+      "FROM held WHERE pid=$6 AND locktype='transactionid'",
       "transactionid=p.transaction",
-      "virtualtransaction='-1/'||p.transaction::text",
-      "relation='mp_d1.execution_control'::regclass",
-      "NOT granted",
+      "mode='ShareLock' AND NOT granted",
+      "JOIN holder h ON l.virtualtransaction=h.virtualtransaction",
+      "WHERE (SELECT count(*) FROM holder)=1 AND l.pid IS NULL AND l.locktype='relation'",
+      "l.database=(SELECT oid FROM pg_database WHERE datname=$3)",
+      "l.relation='mp_d1.execution_control'::regclass AND l.mode='RowExclusiveLock' AND l.granted",
+      "WHERE gid=$1 AND owner::text=$2 AND database::text=$3",
+      "transaction::text=$4",
+      "(SELECT count(*)::int FROM pg_catalog.pg_prepared_xacts) AS prepared_count",
     ])
       expect(sql).toContain(required);
+    expect(sql.match(/pg_catalog\.pg_locks/g)).toHaveLength(1);
+    expect(sql).not.toContain("'-1/'");
+    expect(sql).not.toMatch(/\bLIMIT\b|\bmin\(|\bmax\(/i); // Never pick an arbitrary anchor.
     await expect(f.preparedBlocks(0, 41)).rejects.toThrow("D1_PREPARED_IDENTITY_INVALID");
     expect(query).not.toHaveBeenCalled();
   });

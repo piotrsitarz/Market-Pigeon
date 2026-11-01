@@ -1,0 +1,363 @@
+{
+    "event":  "d1d_owned_allocation_offline_regressions",
+    "passed":  88,
+    "failed":  0,
+    "dockerInvoked":  false,
+    "postgresConnected":  false,
+    "acceptedSnapshotSha256":  "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+    "helperSha256":  "E41EC357A1F9BEF0BC14FF2C42F0B8108BAA776008A7D14AFB8DEF77578E836E",
+    "results":  [
+                    {
+                        "name":  "real captured allocation restores authenticated bridge",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deep copy leaves observed and baseline trees unchanged",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "full nine-container ten-volume six-network baseline restored",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 1",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 2",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 3",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 4",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 5",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 6",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 7",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 8",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 9",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 10",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 11",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 12",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 13",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 14",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 15",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 16",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 17",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 18",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 19",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic projection 20",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject inconsistent or reserved allocation 172.17.0.0",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject inconsistent or reserved allocation 172.17.0.1",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject inconsistent or reserved allocation 172.17.255.255",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject inconsistent or reserved allocation 172.18.0.2",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject inconsistent or reserved allocation 172.17.999.2",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject inconsistent or reserved allocation 172.17.00.2",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong before hash",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong before hash",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject changed before image",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: changed before image",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject absent before image",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: absent before image",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong network ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong network ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong network name",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong network name",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject missing owned member",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: missing owned member",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject foreign extra member",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: foreign extra member",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject duplicate endpoint identity",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: duplicate endpoint identity",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject foreign name",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: foreign name",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong endpoint ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong endpoint ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong MAC",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong MAC",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject unexpected endpoint field",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: unexpected endpoint field",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong owned container network ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong owned container network ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject wrong owned container endpoint ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: wrong owned container endpoint ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject extra owned container network",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: extra owned container network",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject allocation unchanged",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: allocation unchanged",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject allocation excessive",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: allocation excessive",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject available unchanged",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: available unchanged",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject available excessive delta",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: available excessive delta",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject string counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: string counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject fractional counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: fractional counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject negative counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: negative counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject missing counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: missing counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject extra subnet",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: extra subnet",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject gateway drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: gateway drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject route configuration drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: route configuration drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject label drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: label drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject status schema drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: status schema drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "reject pre-existing endpoint modified",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial preserves input: pre-existing endpoint modified",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "accepted file unchanged after all projections and denials",
+                        "passed":  true
+                    }
+                ]
+}

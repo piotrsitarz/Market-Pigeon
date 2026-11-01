@@ -1,0 +1,1552 @@
+{
+  "event": "d1d_pd1_08_single_execution_review",
+  "reviewedUtc": "2026-10-31T08:38:40.6651984Z",
+  "result": "INCONCLUSIVE",
+  "vitest": "ONE_TEST_FAILED",
+  "retry": "NOT_AUTHORIZED",
+  "groupInvocations": 1,
+  "preflightInvocations": 1,
+  "head": "892308907839c1264a860be86cfe0ff24dadf792",
+  "containerId": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+  "nonce": "2dfeca7d1fec41d28e210f9c013ead09",
+  "host": "127.0.0.1",
+  "port": 53780,
+  "version": 160011,
+  "systemIdentifier": "7702549985269162023",
+  "sources": [
+    {
+      "path": "tools/mp007-d1d/pd1-08-execution-2026-10-31.json",
+      "sha256": "F8DEEB9A7FA080A09E72E0F4F27B6B2B7F271B31560112823F6D5221DD232E09"
+    },
+    {
+      "path": "tools/mp007-d1d/pd1-08-attempt-2026-10-31.json",
+      "sha256": "5475E29B6EB192C0786B25664DF023D1EF0973B812C8418CE9B7F00EA01AF82D"
+    },
+    {
+      "path": "tools/mp007-d1d/pd1-08-preflight-attempt-2026-10-31.json",
+      "sha256": "8ABE41436846BA37736B2A105E4D5436CFDD4F6D05FC155F2ADD010F0DAB82C3"
+    },
+    {
+      "path": "tools/mp007-d1d/execute-prepared-once-2026-10-31.ps1",
+      "sha256": "7EF4C122810CCE32F3C5F53CD70B95770FDBDAA51F1300F825B716B01D7EA273"
+    },
+    {
+      "path": "tools/mp007-d1d/audit-prepared-readonly.mjs",
+      "sha256": "5150DFA081110FF5245CE664CDC8405C747256544B63E6D895E280F48F78A459"
+    }
+  ],
+  "preflight": {
+    "status": "PASS",
+    "sqlDispatches": 5,
+    "settingsVerified": 22,
+    "slots": 1,
+    "preparedBefore": 0,
+    "unexpectedDatabasesBefore": 0,
+    "unexpectedRolesBefore": 0,
+    "peerBackendsBefore": 0,
+    "privateManifestVerified": true,
+    "sourceAndTargetGates": "PASS"
+  },
+  "prepared": {
+    "acknowledgedPrepareDispatches": 1,
+    "prepareClientMs": 2.8110999999998967,
+    "catalogCensusAfterRun": "COMPLETE_CLUSTER_WIDE",
+    "tuple": {
+      "gid": "mp_d1_62d56f9712af4cf88808b9dcc33c2aad",
+      "xid": "775",
+      "owner": "mp_d1_worker_2fe6f44cff6f",
+      "database": "mp_d1_e974d21e67a64086a7ee959402a29ae6",
+      "prepared_at": "2026-10-31T08:37:02.005865Z"
+    },
+    "originatingConnectionClosedAndBackendGone": true,
+    "identityValidatedInternallyBeforeDetach": true,
+    "remainingPrepared": 1,
+    "rollbackPreparedDispatches": 0,
+    "commitPreparedDispatches": 0,
+    "rollbackAcknowledgment": false,
+    "postResolutionEmptyCensus": false,
+    "probeAndCheckpointRollbackVerified": false,
+    "freshRecoveryAuthorityVerified": false
+  },
+  "takeover": {
+    "attributionPolls": 20,
+    "attributionPollsAcknowledged": 20,
+    "barrierCode": "D1_BARRIER_PREPARED_TAKEOVER_ATTRIBUTED",
+    "completeControlLockAttribution": false,
+    "blockerPid0Verified": false,
+    "conclusiveServerRejection": false,
+    "successfulTakeoverObserved": false,
+    "completeTakeoverDenialProven": false,
+    "readOutcome": "unknown",
+    "readMs": 336.1298999999999,
+    "admissionPrefix": ["I", "S.health", "S.begin", "S.isolation", "S.setup", "S.read"],
+    "rotateOrCommitOnReplacement": 0,
+    "note": "Barrier failed before the test reached denial validation. afterEach closed the replacement connection; its S.read remains unresolved in the client ledger. No 55P03/57014 rejection is retained."
+  },
+  "retainedLockEvidence": {
+    "observed": [
+      {
+        "locktype": "transactionid",
+        "xid": "775",
+        "virtualtransaction": "6/2",
+        "mode": "ExclusiveLock",
+        "granted": true,
+        "pid": null,
+        "database_oid": null,
+        "relation_oid": null
+      }
+    ],
+    "preparedXidLockPid": null,
+    "preparedXidLockVirtualtransaction": "6/2",
+    "harnessControlRelationVirtualtransaction": "-1/775",
+    "limitation": "The post-run query selected transactionid=xid or virtualtransaction=-1/xid. It is not a complete prepared relation-lock census. The 6/2 versus -1/775 representation discrepancy is a candidate for separate read-only review, not a proven single cause of the barrier failure."
+  },
+  "accounting": {
+    "invocations": [
+      {
+        "invocation": 0,
+        "reserved": 32,
+        "attempts": 2,
+        "attempted": 19,
+        "denied": 0,
+        "delegated": 19,
+        "acknowledged": 19,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 39.94619999999986,
+        "cleanupMs": 3.1567000000000007,
+        "processingMs": 56.962399999999434,
+        "ordinaryMs": 48.138600000000224,
+        "terminalMs": 0
+      },
+      {
+        "invocation": 1,
+        "reserved": 32,
+        "attempts": 1,
+        "attempted": 6,
+        "denied": 0,
+        "delegated": 6,
+        "acknowledged": 5,
+        "rejected": 0,
+        "unresolved": 1,
+        "setupMs": 354.83849999999984,
+        "cleanupMs": 0.7641999999996187,
+        "processingMs": 344.1669999999999,
+        "ordinaryMs": 0,
+        "terminalMs": 0
+      }
+    ],
+    "fixture": {
+      "cleanupPassed": false,
+      "categories": {
+        "fixture": {
+          "attempted": 39,
+          "delegated": 39,
+          "acknowledged": 39,
+          "rejected": 0,
+          "unresolved": 0,
+          "denied": 0
+        },
+        "observer": {
+          "attempted": 29,
+          "delegated": 29,
+          "acknowledged": 29,
+          "rejected": 0,
+          "unresolved": 0,
+          "denied": 0
+        },
+        "cleanup": {
+          "attempted": 1,
+          "delegated": 1,
+          "acknowledged": 1,
+          "rejected": 0,
+          "unresolved": 0,
+          "denied": 0
+        }
+      },
+      "fixtureAttempted": 69,
+      "fixtureDelegated": 69,
+      "invocationCharges": 25,
+      "childReserved": 0,
+      "childConnectionReserved": 0,
+      "cleanup": 1,
+      "ddlUncertain": false,
+      "connectionAttempts": 8,
+      "passwordRejections": 3
+    },
+    "fixtureSql": 39,
+    "observerSql": 29,
+    "cleanupSql": 1,
+    "invocationSql": 25,
+    "totalHarnessClientDispatches": 94,
+    "acknowledged": 93,
+    "unresolved": 1,
+    "rejected": 0,
+    "operatorPreflightSql": 5,
+    "operatorPostrunAuditSql": 3,
+    "totalIncludingOperatorQueries": 102,
+    "fixtureConnectionAttempts": 8,
+    "fixturePasswordRejections": 3,
+    "internalStatisticsExported": false,
+    "internalStatisticsLimitation": "Execution stopped before the after/delta statistics report. No runtime nested SQL or WAL totals are available."
+  },
+  "timeAndResources": {
+    "testAndHooksMs": 1957,
+    "vitestTotalMs": 4260,
+    "launcherMs": 12096.662900000001,
+    "preflightMs": 2022.9501,
+    "beforeSample": {
+      "capturedUtc": "2026-10-31T08:36:49.7362335Z",
+      "containerId": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+      "cpuPercent": "9.87%",
+      "memoryUsage": "71.12MiB / 512MiB",
+      "memoryPercent": "13.89%",
+      "pids": "6",
+      "networkIo": "9.49kB / 7.42kB",
+      "blockIo": "23.2MB / 8.19kB",
+      "interpretation": "Point sample, not a peak or exclusive per-test hardware measurement. Host Node is outside container cgroups."
+    },
+    "afterSample": {
+      "capturedUtc": "2026-10-31T08:37:05.4521909Z",
+      "containerId": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+      "cpuPercent": "6.09%",
+      "memoryUsage": "88.71MiB / 512MiB",
+      "memoryPercent": "17.33%",
+      "pids": "6",
+      "networkIo": "88.7kB / 44.3kB",
+      "blockIo": "23.2MB / 8.19kB",
+      "interpretation": "Point sample, not a peak or exclusive per-test hardware measurement. Host Node is outside container cgroups."
+    },
+    "memoryLimitBytes": 536870912,
+    "memoryPlusSwapBytes": 536870912,
+    "nanoCpus": 1000000000,
+    "pidsLimit": 64,
+    "tmpfsMiB": 256,
+    "resourceCaveat": "Snapshots are not peaks or exclusive per-test CPU/WAL measurements; Node runner is outside Docker cgroups."
+  },
+  "cleanup": {
+    "status": "RETAINED_UNRESOLVED_PREPARED_WORK",
+    "harnessCleanupError": "D1_CLEANUP_UNCERTAIN",
+    "cleanupCensusDispatches": 1,
+    "databaseDropDispatches": 0,
+    "roleDropDispatches": 0,
+    "operatorResolutionOrDdlDmlDispatched": false,
+    "remainingPrepared": 1,
+    "remainingFixtureDatabases": ["mp_d1_e974d21e67a64086a7ee959402a29ae6"],
+    "remainingFixtureRoles": [
+      "mp_d1_admission_2fe6f44cff6f",
+      "mp_d1_owner_2fe6f44cff6f",
+      "mp_d1_worker_2fe6f44cff6f"
+    ],
+    "peerClientBackendsAfter": 0,
+    "containerRetainedRunning": true
+  },
+  "historicalIntegrity": {
+    "beforeSnapshotSha256": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+    "afterSnapshotSha256": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+    "originalContainers": 9,
+    "originalVolumes": 10,
+    "originalNetworks": 6,
+    "allNonOwnedResourcesUnchanged": true,
+    "historicalProofArtifactsUnchanged": 5,
+    "acceptedBaselineOverwritten": false,
+    "reviewedHarnessChanged": false,
+    "productionFilesChanged": false
+  },
+  "evidenceEvents": [
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-invocation",
+      "details": {
+        "invocation": 0,
+        "reserved": 32,
+        "attempts": 2,
+        "attempted": 19,
+        "denied": 0,
+        "delegated": 19,
+        "acknowledged": 19,
+        "rejected": 0,
+        "unresolved": 0,
+        "setupMs": 39.94619999999986,
+        "cleanupMs": 3.1567000000000007,
+        "processingMs": 56.962399999999434,
+        "ordinaryMs": 48.138600000000224,
+        "terminalMs": 0
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-client-trace",
+      "details": {
+        "invocation": 0,
+        "offset": 0,
+        "entries": [
+          {
+            "id": "I",
+            "outcome": "acknowledged",
+            "ms": 2.4333999999998923
+          },
+          {
+            "id": "S.health",
+            "outcome": "acknowledged",
+            "ms": 5.297799999999825
+          },
+          {
+            "id": "S.begin",
+            "outcome": "acknowledged",
+            "ms": 1.2430999999996857
+          },
+          {
+            "id": "S.isolation",
+            "outcome": "acknowledged",
+            "ms": 1.0487000000002809
+          },
+          {
+            "id": "S.setup",
+            "outcome": "acknowledged",
+            "ms": 1.6002999999996064
+          },
+          {
+            "id": "S.read",
+            "outcome": "acknowledged",
+            "ms": 6.499899999999798
+          },
+          {
+            "id": "S.rotate",
+            "outcome": "acknowledged",
+            "ms": 4.880500000000211
+          },
+          {
+            "id": "S.commit",
+            "outcome": "acknowledged",
+            "ms": 4.86429999999973
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-client-trace",
+      "details": {
+        "invocation": 0,
+        "offset": 8,
+        "entries": [
+          {
+            "id": "C.health",
+            "outcome": "acknowledged",
+            "ms": 1.2637000000004264
+          },
+          {
+            "id": "C.begin",
+            "outcome": "acknowledged",
+            "ms": 1.2841999999996005
+          },
+          {
+            "id": "C.isolation",
+            "outcome": "acknowledged",
+            "ms": 1.030699999999797
+          },
+          {
+            "id": "C.guard",
+            "outcome": "acknowledged",
+            "ms": 5.9387000000001535
+          },
+          {
+            "id": "C.insert.1.0",
+            "outcome": "acknowledged",
+            "ms": 6.206200000000081
+          },
+          {
+            "id": "C.lock.1",
+            "outcome": "acknowledged",
+            "ms": 1.7058000000001812
+          },
+          {
+            "id": "C.projection",
+            "outcome": "acknowledged",
+            "ms": 2.213799999999992
+          },
+          {
+            "id": "C.revision",
+            "outcome": "acknowledged",
+            "ms": 1.4333999999998923
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-client-trace",
+      "details": {
+        "invocation": 0,
+        "offset": 16,
+        "entries": [
+          {
+            "id": "C.checkpoint",
+            "outcome": "acknowledged",
+            "ms": 3.548399999999674
+          },
+          {
+            "id": "C.prepared.identity",
+            "outcome": "acknowledged",
+            "ms": 1.4062999999996464
+          },
+          {
+            "id": "C.PREPARE",
+            "outcome": "acknowledged",
+            "ms": 2.8110999999998967
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-invocation",
+      "details": {
+        "invocation": 1,
+        "reserved": 32,
+        "attempts": 1,
+        "attempted": 6,
+        "denied": 0,
+        "delegated": 6,
+        "acknowledged": 5,
+        "rejected": 0,
+        "unresolved": 1,
+        "setupMs": 354.83849999999984,
+        "cleanupMs": 0.7641999999996187,
+        "processingMs": 344.1669999999999,
+        "ordinaryMs": 0,
+        "terminalMs": 0
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-client-trace",
+      "details": {
+        "invocation": 1,
+        "offset": 0,
+        "entries": [
+          {
+            "id": "I",
+            "outcome": "acknowledged",
+            "ms": 1.2687000000000808
+          },
+          {
+            "id": "S.health",
+            "outcome": "acknowledged",
+            "ms": 2.141399999999976
+          },
+          {
+            "id": "S.begin",
+            "outcome": "acknowledged",
+            "ms": 0.978099999999813
+          },
+          {
+            "id": "S.isolation",
+            "outcome": "acknowledged",
+            "ms": 1.9496000000003733
+          },
+          {
+            "id": "S.setup",
+            "outcome": "acknowledged",
+            "ms": 1.687800000000152
+          },
+          {
+            "id": "S.read",
+            "outcome": "unknown",
+            "ms": 336.1298999999999
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture",
+      "details": {
+        "cleanupPassed": false,
+        "categories": {
+          "fixture": {
+            "attempted": 39,
+            "delegated": 39,
+            "acknowledged": 39,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          },
+          "observer": {
+            "attempted": 29,
+            "delegated": 29,
+            "acknowledged": 29,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          },
+          "cleanup": {
+            "attempted": 1,
+            "delegated": 1,
+            "acknowledged": 1,
+            "rejected": 0,
+            "unresolved": 0,
+            "denied": 0
+          }
+        },
+        "fixtureAttempted": 69,
+        "fixtureDelegated": 69,
+        "invocationCharges": 25,
+        "childReserved": 0,
+        "childConnectionReserved": 0,
+        "cleanup": 1,
+        "ddlUncertain": false,
+        "connectionAttempts": 8,
+        "passwordRejections": 3
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 0,
+        "entries": [
+          {
+            "category": "fixture",
+            "id": "target.identity",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "target.peers",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "target.prepared",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "target.hba",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "database.create",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "database.revoke",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "public.revoke",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "internal.configuration",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 8,
+        "entries": [
+          {
+            "category": "fixture",
+            "id": "internal.install",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "role.owner",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "role.admission",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "role.worker",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "database.connect",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.0",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.1",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.2",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 16,
+        "entries": [
+          {
+            "category": "fixture",
+            "id": "install.3",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.4",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.5",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.6",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.7",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.8",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.9",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.10",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 24,
+        "entries": [
+          {
+            "category": "fixture",
+            "id": "install.11",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.12",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.13",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.14",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.15",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.16",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.17",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.18",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 32,
+        "entries": [
+          {
+            "category": "fixture",
+            "id": "install.19",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.20",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.21",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.22",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.23",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "install.24",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "fixture",
+            "id": "roles.verify",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "internal.support",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 40,
+        "entries": [
+          {
+            "category": "observer",
+            "id": "internal.snapshot",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "internal.epoch",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "state.control",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.support",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.before",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.visible",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.backend-gone",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.detached",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 48,
+        "entries": [
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 56,
+        "entries": [
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    },
+    {
+      "event": "portable_d1_evidence",
+      "id": "PD1-08-fixture-trace",
+      "details": {
+        "offset": 64,
+        "entries": [
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "observer",
+            "id": "prepared.lock-attribution",
+            "outcome": "acknowledged",
+            "delegated": true
+          },
+          {
+            "category": "cleanup",
+            "id": "cleanup.census",
+            "outcome": "acknowledged",
+            "delegated": true
+          }
+        ]
+      }
+    }
+  ],
+  "clientTrace": [
+    {
+      "id": "I",
+      "outcome": "acknowledged",
+      "ms": 2.4333999999998923
+    },
+    {
+      "id": "S.health",
+      "outcome": "acknowledged",
+      "ms": 5.297799999999825
+    },
+    {
+      "id": "S.begin",
+      "outcome": "acknowledged",
+      "ms": 1.2430999999996857
+    },
+    {
+      "id": "S.isolation",
+      "outcome": "acknowledged",
+      "ms": 1.0487000000002809
+    },
+    {
+      "id": "S.setup",
+      "outcome": "acknowledged",
+      "ms": 1.6002999999996064
+    },
+    {
+      "id": "S.read",
+      "outcome": "acknowledged",
+      "ms": 6.499899999999798
+    },
+    {
+      "id": "S.rotate",
+      "outcome": "acknowledged",
+      "ms": 4.880500000000211
+    },
+    {
+      "id": "S.commit",
+      "outcome": "acknowledged",
+      "ms": 4.86429999999973
+    },
+    {
+      "id": "C.health",
+      "outcome": "acknowledged",
+      "ms": 1.2637000000004264
+    },
+    {
+      "id": "C.begin",
+      "outcome": "acknowledged",
+      "ms": 1.2841999999996005
+    },
+    {
+      "id": "C.isolation",
+      "outcome": "acknowledged",
+      "ms": 1.030699999999797
+    },
+    {
+      "id": "C.guard",
+      "outcome": "acknowledged",
+      "ms": 5.9387000000001535
+    },
+    {
+      "id": "C.insert.1.0",
+      "outcome": "acknowledged",
+      "ms": 6.206200000000081
+    },
+    {
+      "id": "C.lock.1",
+      "outcome": "acknowledged",
+      "ms": 1.7058000000001812
+    },
+    {
+      "id": "C.projection",
+      "outcome": "acknowledged",
+      "ms": 2.213799999999992
+    },
+    {
+      "id": "C.revision",
+      "outcome": "acknowledged",
+      "ms": 1.4333999999998923
+    },
+    {
+      "id": "C.checkpoint",
+      "outcome": "acknowledged",
+      "ms": 3.548399999999674
+    },
+    {
+      "id": "C.prepared.identity",
+      "outcome": "acknowledged",
+      "ms": 1.4062999999996464
+    },
+    {
+      "id": "C.PREPARE",
+      "outcome": "acknowledged",
+      "ms": 2.8110999999998967
+    },
+    {
+      "id": "I",
+      "outcome": "acknowledged",
+      "ms": 1.2687000000000808
+    },
+    {
+      "id": "S.health",
+      "outcome": "acknowledged",
+      "ms": 2.141399999999976
+    },
+    {
+      "id": "S.begin",
+      "outcome": "acknowledged",
+      "ms": 0.978099999999813
+    },
+    {
+      "id": "S.isolation",
+      "outcome": "acknowledged",
+      "ms": 1.9496000000003733
+    },
+    {
+      "id": "S.setup",
+      "outcome": "acknowledged",
+      "ms": 1.687800000000152
+    },
+    {
+      "id": "S.read",
+      "outcome": "unknown",
+      "ms": 336.1298999999999
+    }
+  ],
+  "fixtureTrace": [
+    {
+      "category": "fixture",
+      "id": "target.identity",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "target.peers",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "target.prepared",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "target.hba",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "database.create",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "database.revoke",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "public.revoke",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "internal.configuration",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "internal.install",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "role.owner",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "role.admission",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "role.worker",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "database.connect",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.0",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.1",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.2",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.3",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.4",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.5",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.6",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.7",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.8",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.9",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.10",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.11",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.12",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.13",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.14",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.15",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.16",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.17",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.18",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.19",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.20",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.21",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.22",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.23",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "install.24",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "fixture",
+      "id": "roles.verify",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "internal.support",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "internal.snapshot",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "internal.epoch",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "state.control",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.support",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.before",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.visible",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.backend-gone",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.detached",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "observer",
+      "id": "prepared.lock-attribution",
+      "outcome": "acknowledged",
+      "delegated": true
+    },
+    {
+      "category": "cleanup",
+      "id": "cleanup.census",
+      "outcome": "acknowledged",
+      "delegated": true
+    }
+  ],
+  "disposition": {
+    "furtherDatabaseActions": "STOPPED",
+    "rerun": "NO_GO",
+    "manualResolution": "NO_GO_SEPARATE_RECOVERY_AUTHORIZATION_REQUIRED",
+    "nextRecommendedWork": "Separate read-only lock-attribution reconciliation and review of an exact-tuple recovery plan; no fixture removal while prepared work remains.",
+    "D1Operational": "NO_GO",
+    "fullD5": "NO_GO",
+    "productionB2CB": "NO_GO"
+  }
+}

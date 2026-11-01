@@ -1,0 +1,843 @@
+{
+  "format": "d1d-readonly-postcreation-diagnostic-v1",
+  "capturedUtc": "2026-10-30T19:57:51.5442253Z",
+  "head": "892308907839c1264a860be86cfe0ff24dadf792",
+  "baselineFileSha256": "A4867EF8FA4EDAB826307FFBABB114FDF4521A40803CD73AB0CF5184D904F11B",
+  "baselineSnapshotSha256": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+  "actualSnapshotSha256": "1e98ba0d1bbc9a1655976f4dc746e1906a6c8dfa415307f262d112120fe55ed5",
+  "differences": [
+    {
+      "kind": "networks",
+      "identity": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+      "field": "sha256",
+      "before": "1f4336876bc023ce972624277a714c2ead9e7875c123cdb618d96cc9c97217ba",
+      "after": "66ba49403ebaffe87248dd7989dee222267bb6dcffa414e490d54dde42a7a6a4"
+    }
+  ],
+  "protectedSnapshot": {
+    "format": "d1d-readonly-inventory-v1",
+    "endpoint": "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "engineId": "26787845-28d5-4818-bce1-63754faad996",
+    "containers": [
+      {
+        "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+        "name": "/market_pigeon-postgres-1",
+        "configAndNetworkSha256": "a0bea11df01dbe30d0f91e441cabf09f030d323c00ce5e4331e07cdc86c63060",
+        "status": "running",
+        "started": "2026-10-30T19:09:53.8911997Z",
+        "finished": "2026-10-30T19:09:52.938247Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "market_pigeon_market_pigeon_postgres_data",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+        "name": "/welcome-to-docker",
+        "configAndNetworkSha256": "31b07e425d0ce88481594b0156f1f475adff82b3b92e9f0680e49cf6b6383a56",
+        "status": "exited",
+        "started": "2026-01-09T17:27:21.995789535Z",
+        "finished": "2026-01-09T17:29:57.814569204Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": []
+      },
+      {
+        "id": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+        "name": "/odoo-odoo-1",
+        "configAndNetworkSha256": "4a02d2ccecd08c346d882484683e6bae14cf30a8564d24a7b641ac0e641fecc0",
+        "status": "exited",
+        "started": "2026-03-13T12:14:34.4969203Z",
+        "finished": "2026-03-13T12:14:42.7855391Z",
+        "exitCode": 137,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+            "destination": "/mnt/extra-addons"
+          },
+          {
+            "type": "volume",
+            "name": "odoo_odoo-data",
+            "destination": "/var/lib/odoo"
+          }
+        ]
+      },
+      {
+        "id": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+        "name": "/eco-postgres",
+        "configAndNetworkSha256": "4688d6d492e2bf192b0f79e9c005e1508828f5a66ddad53aa0a89f292aebd689",
+        "status": "exited",
+        "started": "2026-03-13T12:40:31.1167747Z",
+        "finished": "2026-09-21T10:48:56.5385338Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+        "name": "/odoo-db-1",
+        "configAndNetworkSha256": "c0462257f357cd2e7efefe8ff08f7070da241a9a8e314436a2822a93b3e2fc62",
+        "status": "exited",
+        "started": "2026-02-06T13:08:49.623328931Z",
+        "finished": "2026-03-13T12:14:33.7210499Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "odoo_odoo-db",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+        "name": "/multi-container-app-todo-database-1",
+        "configAndNetworkSha256": "9299cbbeab101a1e5b51904420c9515e903f977550f7f18fd316241741874cc0",
+        "status": "exited",
+        "started": "2026-01-09T18:26:50.907029962Z",
+        "finished": "2026-01-09T18:34:17.394864731Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+            "destination": "/data/configdb"
+          },
+          {
+            "type": "volume",
+            "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+            "destination": "/data/db"
+          }
+        ]
+      },
+      {
+        "id": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+        "name": "/multi-container-app-todo-app-1",
+        "configAndNetworkSha256": "379a6610c37dacb80bd4c40c30eb68d6371a4e8db7a2b7d9f49ee8273b410159",
+        "status": "exited",
+        "started": "2026-01-09T18:30:41.079468797Z",
+        "finished": "2026-01-09T18:34:17.003407056Z",
+        "exitCode": 143,
+        "restarts": 0,
+        "mounts": []
+      },
+      {
+        "id": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+        "name": "/market-pigeon-postgres",
+        "configAndNetworkSha256": "44dfd28d54d416bff0dff25bf88d180ae5f12374ccec9fa62efa77187ef6ca59",
+        "status": "exited",
+        "started": "2026-09-30T12:58:51.724699033Z",
+        "finished": "2026-10-01T17:45:11.4769959Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "market-pigeon-pgdata",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      {
+        "id": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+        "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+        "configAndNetworkSha256": "1b9fddc821bf558360c82f39299fd4bb21c3bfb1f15f7117efb3e7e3ad27ff3b",
+        "status": "exited",
+        "started": "2026-10-26T18:24:00.534515697Z",
+        "finished": "2026-10-30T19:09:52.9377446Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": []
+      }
+    ],
+    "volumes": [
+      {
+        "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+        "sha256": "cd61be77de939308ccd32a8c6275b6858f205a171d3f072538cd48d8ad9c5cb0"
+      },
+      {
+        "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+        "sha256": "08fb2ecd6df0817e3ac6dccd522545db12ff2d190e9f4cc4d7e589c89cd6e0ab"
+      },
+      {
+        "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+        "sha256": "a78035edc4e84e6a8285721932b24d5cd46d43c56cb0ad9379fe2511f943453b"
+      },
+      {
+        "name": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+        "sha256": "b779e547d94b21652d1c00d5bb56f4c4c71ac96cc95beabbda925be8cb0a50f2"
+      },
+      {
+        "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+        "sha256": "c0529d874f7417dcd57843005065ae6e2dcb35d945128b44c785a8695a850e37"
+      },
+      {
+        "name": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+        "sha256": "632e81e2d85af3ef8c47007d7d67b27742c5b9c9139a81b37408b46996cf28ca"
+      },
+      {
+        "name": "market_pigeon_market_pigeon_postgres_data",
+        "sha256": "764166a805c8cb0660d48c4373569dfb3f9291946af26240b0f9f1d27bb607f0"
+      },
+      {
+        "name": "market-pigeon-pgdata",
+        "sha256": "aff49f484e7273e87fccaaceeb5be50a57fd4518edd8f46925c8a3c7a01fb970"
+      },
+      {
+        "name": "odoo_odoo-data",
+        "sha256": "4736fb0d2c519a760f0b7d7ff8c1668c02f3cb22fca5a68cdb56d2a249c86c9a"
+      },
+      {
+        "name": "odoo_odoo-db",
+        "sha256": "388a479a94c85f825061d3fe77b2c73ec5057cab6e0999097ba7e68276fb486a"
+      }
+    ],
+    "networks": [
+      {
+        "id": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+        "name": "odoo_default",
+        "created": "2026-01-23T12:47:36.630394894Z",
+        "sha256": "af892bd51147ab6b41002b5900a176e09792b9dd23ce7b9201f66a7c90ac02be"
+      },
+      {
+        "id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+        "name": "bridge",
+        "created": "2026-10-30T19:09:53.8049009Z",
+        "sha256": "66ba49403ebaffe87248dd7989dee222267bb6dcffa414e490d54dde42a7a6a4"
+      },
+      {
+        "id": "33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036",
+        "name": "none",
+        "created": "2026-01-09T13:24:49.7048737Z",
+        "sha256": "aee9bce3a56eaea91702ac4768ebee759da865888e0f1e1081888f8fe4b74e44"
+      },
+      {
+        "id": "50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4",
+        "name": "multi-container-app_default",
+        "created": "2026-01-09T18:26:50.400609613Z",
+        "sha256": "acbb41f9f53ed12f0d70c14eee89c617ef15dae6204ac226150bba41c0355bbb"
+      },
+      {
+        "id": "8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d",
+        "name": "host",
+        "created": "2026-01-09T13:24:49.7157603Z",
+        "sha256": "7f0a839d9f1f293510383a9c5250814536f007096ae18524615f890fed15c757"
+      },
+      {
+        "id": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+        "name": "market_pigeon_default",
+        "created": "2026-10-01T17:47:12.465061147Z",
+        "sha256": "d90a37db49c602d460309406371b1a3ae8f6d4e3c6b9c90202912e0c1b8f1e5c"
+      }
+    ]
+  },
+  "bridgeFixtureSha256": "1f4336876bc023ce972624277a714c2ead9e7875c123cdb618d96cc9c97217ba",
+  "beforeBridge": {
+    "Name": "bridge",
+    "Id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+    "Created": "2026-10-30T19:09:53.8049009Z",
+    "Scope": "local",
+    "Driver": "bridge",
+    "EnableIPv4": true,
+    "EnableIPv6": false,
+    "IPAM": {
+      "Driver": "default",
+      "Options": null,
+      "Config": [
+        {
+          "Subnet": "172.17.0.0/16",
+          "IPRange": "",
+          "Gateway": "172.17.0.1"
+        }
+      ]
+    },
+    "Internal": false,
+    "Attachable": false,
+    "Ingress": false,
+    "ConfigFrom": {
+      "Network": ""
+    },
+    "ConfigOnly": false,
+    "Options": {
+      "com.docker.network.bridge.default_bridge": "true",
+      "com.docker.network.bridge.enable_icc": "true",
+      "com.docker.network.bridge.enable_ip_masquerade": "true",
+      "com.docker.network.bridge.host_binding_ipv4": "0.0.0.0",
+      "com.docker.network.bridge.name": "docker0",
+      "com.docker.network.driver.mtu": "1500"
+    },
+    "Labels": {},
+    "Containers": {},
+    "Status": {
+      "IPAM": {
+        "Subnets": {
+          "172.17.0.0/16": {
+            "IPsInUse": 3,
+            "DynamicIPsAvailable": 65533
+          }
+        }
+      }
+    }
+  },
+  "currentBridge": {
+    "Name": "bridge",
+    "Id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+    "Created": "2026-10-30T19:09:53.8049009Z",
+    "Scope": "local",
+    "Driver": "bridge",
+    "EnableIPv4": true,
+    "EnableIPv6": false,
+    "IPAM": {
+      "Driver": "default",
+      "Options": null,
+      "Config": [
+        {
+          "Subnet": "172.17.0.0/16",
+          "IPRange": "",
+          "Gateway": "172.17.0.1"
+        }
+      ]
+    },
+    "Internal": false,
+    "Attachable": false,
+    "Ingress": false,
+    "ConfigFrom": {
+      "Network": ""
+    },
+    "ConfigOnly": false,
+    "Options": {
+      "com.docker.network.bridge.default_bridge": "true",
+      "com.docker.network.bridge.enable_icc": "true",
+      "com.docker.network.bridge.enable_ip_masquerade": "true",
+      "com.docker.network.bridge.host_binding_ipv4": "0.0.0.0",
+      "com.docker.network.bridge.name": "docker0",
+      "com.docker.network.driver.mtu": "1500"
+    },
+    "Labels": {},
+    "Containers": {
+      "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d": {
+        "Name": "mp-b2ba-2dfeca7d1fec41d28e210f9c013ead09",
+        "EndpointID": "4645c41ef97af71e10d8c27d506e1a793b5dd04123115e33085c0a6bf84f1010",
+        "MacAddress": "16:02:5d:b2:5c:89",
+        "IPv4Address": "172.17.0.2/16",
+        "IPv6Address": ""
+      }
+    },
+    "Status": {
+      "IPAM": {
+        "Subnets": {
+          "172.17.0.0/16": {
+            "IPsInUse": 4,
+            "DynamicIPsAvailable": 65532
+          }
+        }
+      }
+    }
+  },
+  "currentNetworks": [
+    {
+      "Name": "bridge",
+      "Id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+      "Created": "2026-10-30T19:09:53.8049009Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.17.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.17.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.bridge.default_bridge": "true",
+        "com.docker.network.bridge.enable_icc": "true",
+        "com.docker.network.bridge.enable_ip_masquerade": "true",
+        "com.docker.network.bridge.host_binding_ipv4": "0.0.0.0",
+        "com.docker.network.bridge.name": "docker0",
+        "com.docker.network.driver.mtu": "1500"
+      },
+      "Labels": {},
+      "Containers": {
+        "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d": {
+          "Name": "mp-b2ba-2dfeca7d1fec41d28e210f9c013ead09",
+          "EndpointID": "4645c41ef97af71e10d8c27d506e1a793b5dd04123115e33085c0a6bf84f1010",
+          "MacAddress": "16:02:5d:b2:5c:89",
+          "IPv4Address": "172.17.0.2/16",
+          "IPv6Address": ""
+        }
+      },
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.17.0.0/16": {
+              "IPsInUse": 4,
+              "DynamicIPsAvailable": 65532
+            }
+          }
+        }
+      }
+    },
+    {
+      "Name": "host",
+      "Id": "8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d",
+      "Created": "2026-01-09T13:24:49.7157603Z",
+      "Scope": "local",
+      "Driver": "host",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": null
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {},
+      "Labels": {},
+      "Containers": {},
+      "Status": {
+        "IPAM": {}
+      }
+    },
+    {
+      "Name": "market_pigeon_default",
+      "Id": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+      "Created": "2026-10-01T17:47:12.465061147Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.20.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.20.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.enable_ipv4": "true",
+        "com.docker.network.enable_ipv6": "false"
+      },
+      "Labels": {
+        "com.docker.compose.config-hash": "da244e3eae202d02214887a911f7c9d80711310534eceb64c3bc77cc309c3a9d",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "market_pigeon",
+        "com.docker.compose.version": "2.40.3"
+      },
+      "Containers": {
+        "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be": {
+          "Name": "market_pigeon-postgres-1",
+          "EndpointID": "4bf6c34c03470610043c67d22fe47b6725ac9db76773644301113b9c8f9675ea",
+          "MacAddress": "ee:45:7d:6b:f8:fe",
+          "IPv4Address": "172.20.0.2/16",
+          "IPv6Address": ""
+        }
+      },
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.20.0.0/16": {
+              "IPsInUse": 4,
+              "DynamicIPsAvailable": 65532
+            }
+          }
+        }
+      }
+    },
+    {
+      "Name": "multi-container-app_default",
+      "Id": "50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4",
+      "Created": "2026-01-09T18:26:50.400609613Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.18.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.18.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.enable_ipv4": "true",
+        "com.docker.network.enable_ipv6": "false"
+      },
+      "Labels": {
+        "com.docker.compose.config-hash": "a70f044c7de6b11e6118e014e70d0308e8a4dd3675caacd7be44327dd3d7c29a",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "multi-container-app",
+        "com.docker.compose.version": "2.40.3"
+      },
+      "Containers": {},
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.18.0.0/16": {
+              "IPsInUse": 3,
+              "DynamicIPsAvailable": 65533
+            }
+          }
+        }
+      }
+    },
+    {
+      "Name": "none",
+      "Id": "33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036",
+      "Created": "2026-01-09T13:24:49.7048737Z",
+      "Scope": "local",
+      "Driver": "null",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": null
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {},
+      "Labels": {},
+      "Containers": {},
+      "Status": {
+        "IPAM": {}
+      }
+    },
+    {
+      "Name": "odoo_default",
+      "Id": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+      "Created": "2026-01-23T12:47:36.630394894Z",
+      "Scope": "local",
+      "Driver": "bridge",
+      "EnableIPv4": true,
+      "EnableIPv6": false,
+      "IPAM": {
+        "Driver": "default",
+        "Options": null,
+        "Config": [
+          {
+            "Subnet": "172.19.0.0/16",
+            "IPRange": "",
+            "Gateway": "172.19.0.1"
+          }
+        ]
+      },
+      "Internal": false,
+      "Attachable": false,
+      "Ingress": false,
+      "ConfigFrom": {
+        "Network": ""
+      },
+      "ConfigOnly": false,
+      "Options": {
+        "com.docker.network.enable_ipv4": "true",
+        "com.docker.network.enable_ipv6": "false"
+      },
+      "Labels": {
+        "com.docker.compose.config-hash": "d12fdfea0ed65d8bf40ed11a681a1ef2d1564df1bd281543d47f7c20db55d931",
+        "com.docker.compose.network": "default",
+        "com.docker.compose.project": "odoo",
+        "com.docker.compose.version": "2.40.3"
+      },
+      "Containers": {},
+      "Status": {
+        "IPAM": {
+          "Subnets": {
+            "172.19.0.0/16": {
+              "IPsInUse": 3,
+              "DynamicIPsAvailable": 65533
+            }
+          }
+        }
+      }
+    }
+  ],
+  "target": {
+    "id": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+    "name": "/mp-b2ba-2dfeca7d1fec41d28e210f9c013ead09",
+    "created": "2026-10-30T19:47:50.493597546Z",
+    "image": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "configuredImage": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "labels": {
+      "market-pigeon.b2ba": "2dfeca7d1fec41d28e210f9c013ead09",
+      "market-pigeon.purpose": "mp007-d1d-prepared"
+    },
+    "entrypoint": ["docker-entrypoint.sh"],
+    "cmd": [
+      "postgres",
+      "-c",
+      "synchronous_commit=on",
+      "-c",
+      "fsync=on",
+      "-c",
+      "full_page_writes=on",
+      "-c",
+      "shared_preload_libraries=pg_stat_statements",
+      "-c",
+      "pg_stat_statements.track=all",
+      "-c",
+      "pg_stat_statements.track_utility=off",
+      "-c",
+      "compute_query_id=on",
+      "-c",
+      "session_preload_libraries=",
+      "-c",
+      "local_preload_libraries=",
+      "-c",
+      "log_parameter_max_length=0",
+      "-c",
+      "log_parameter_max_length_on_error=0",
+      "-c",
+      "log_statement=none",
+      "-c",
+      "log_min_duration_statement=-1",
+      "-c",
+      "log_min_duration_sample=-1",
+      "-c",
+      "log_transaction_sample_rate=0",
+      "-c",
+      "log_min_error_statement=panic",
+      "-c",
+      "password_encryption=scram-sha-256",
+      "-c",
+      "max_prepared_transactions=1",
+      "-c",
+      "max_connections=16",
+      "-c",
+      "max_wal_size=64MB",
+      "-c",
+      "min_wal_size=32MB"
+    ],
+    "envKeys": [
+      "POSTGRES_USER",
+      "POSTGRES_DB",
+      "POSTGRES_PASSWORD",
+      "POSTGRES_HOST_AUTH_METHOD",
+      "POSTGRES_INITDB_ARGS",
+      "PATH",
+      "GOSU_VERSION",
+      "LANG",
+      "PG_MAJOR",
+      "PG_VERSION",
+      "PGDATA"
+    ],
+    "hostConfig": {
+      "Binds": null,
+      "ContainerIDFile": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\mp-d1d-2dfeca7d1fec41d28e210f9c013ead09\\container.cid",
+      "LogConfig": {
+        "Type": "local",
+        "Config": {
+          "compress": "false",
+          "max-file": "1",
+          "max-size": "1m"
+        }
+      },
+      "NetworkMode": "bridge",
+      "PortBindings": {
+        "5432/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": ""
+          }
+        ]
+      },
+      "RestartPolicy": {
+        "Name": "no",
+        "MaximumRetryCount": 0
+      },
+      "AutoRemove": false,
+      "VolumeDriver": "",
+      "VolumesFrom": null,
+      "ConsoleSize": [0, 0],
+      "CapAdd": null,
+      "CapDrop": null,
+      "CgroupnsMode": "private",
+      "Dns": null,
+      "DnsOptions": [],
+      "DnsSearch": [],
+      "ExtraHosts": null,
+      "GroupAdd": null,
+      "IpcMode": "private",
+      "Cgroup": "",
+      "Links": null,
+      "OomScoreAdj": 0,
+      "PidMode": "",
+      "Privileged": false,
+      "PublishAllPorts": false,
+      "ReadonlyRootfs": false,
+      "SecurityOpt": null,
+      "Tmpfs": {
+        "/var/lib/postgresql/data": "rw,size=256m"
+      },
+      "UTSMode": "",
+      "UsernsMode": "",
+      "ShmSize": 67108864,
+      "Runtime": "runc",
+      "Isolation": "",
+      "CpuShares": 0,
+      "Memory": 536870912,
+      "NanoCpus": 1000000000,
+      "CgroupParent": "",
+      "BlkioWeight": 0,
+      "BlkioWeightDevice": [],
+      "BlkioDeviceReadBps": [],
+      "BlkioDeviceWriteBps": [],
+      "BlkioDeviceReadIOps": [],
+      "BlkioDeviceWriteIOps": [],
+      "CpuPeriod": 0,
+      "CpuQuota": 0,
+      "CpuRealtimePeriod": 0,
+      "CpuRealtimeRuntime": 0,
+      "CpusetCpus": "",
+      "CpusetMems": "",
+      "Devices": [],
+      "DeviceCgroupRules": null,
+      "DeviceRequests": null,
+      "MemoryReservation": 0,
+      "MemorySwap": 536870912,
+      "MemorySwappiness": null,
+      "OomKillDisable": null,
+      "PidsLimit": 64,
+      "Ulimits": [],
+      "CpuCount": 0,
+      "CpuPercent": 0,
+      "IOMaximumIOps": 0,
+      "IOMaximumBandwidth": 0,
+      "MaskedPaths": [
+        "/proc/acpi",
+        "/proc/asound",
+        "/proc/interrupts",
+        "/proc/kcore",
+        "/proc/keys",
+        "/proc/latency_stats",
+        "/proc/sched_debug",
+        "/proc/scsi",
+        "/proc/timer_list",
+        "/proc/timer_stats",
+        "/sys/devices/virtual/powercap",
+        "/sys/firmware"
+      ],
+      "ReadonlyPaths": ["/proc/bus", "/proc/fs", "/proc/irq", "/proc/sys", "/proc/sysrq-trigger"]
+    },
+    "mounts": [],
+    "networkSettings": {
+      "Bridge": "",
+      "SandboxID": "c9bc14e684888cfe95552dea97fb81bf032e30ec6de0e291f4d2bc9c78d80218",
+      "SandboxKey": "/var/run/docker/netns/c9bc14e68488",
+      "Ports": {
+        "5432/tcp": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "53780"
+          }
+        ]
+      },
+      "HairpinMode": false,
+      "LinkLocalIPv6Address": "",
+      "LinkLocalIPv6PrefixLen": 0,
+      "SecondaryIPAddresses": null,
+      "SecondaryIPv6Addresses": null,
+      "EndpointID": "",
+      "Gateway": "",
+      "GlobalIPv6Address": "",
+      "GlobalIPv6PrefixLen": 0,
+      "IPAddress": "",
+      "IPPrefixLen": 0,
+      "IPv6Gateway": "",
+      "MacAddress": "",
+      "Networks": {
+        "bridge": {
+          "IPAMConfig": null,
+          "Links": null,
+          "Aliases": null,
+          "MacAddress": "16:02:5d:b2:5c:89",
+          "DriverOpts": null,
+          "GwPriority": 0,
+          "NetworkID": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+          "EndpointID": "4645c41ef97af71e10d8c27d506e1a793b5dd04123115e33085c0a6bf84f1010",
+          "Gateway": "172.17.0.1",
+          "IPAddress": "172.17.0.2",
+          "IPPrefixLen": 16,
+          "IPv6Gateway": "",
+          "GlobalIPv6Address": "",
+          "GlobalIPv6PrefixLen": 0,
+          "DNSNames": null
+        }
+      }
+    },
+    "state": {
+      "status": "running",
+      "running": true,
+      "paused": false,
+      "restarting": false,
+      "oomKilled": false,
+      "dead": false,
+      "pid": 9870,
+      "exitCode": 0,
+      "error": "",
+      "startedAt": "2026-10-30T19:47:50.604906404Z",
+      "finishedAt": "0001-01-01T00:00:00Z"
+    },
+    "restartCount": 0
+  }
+}

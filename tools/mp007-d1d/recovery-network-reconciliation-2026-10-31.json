@@ -1,0 +1,922 @@
+{
+  "event": "d1d_recovery_network_reconciliation",
+  "reviewedUtc": "2026-10-31T19:32:03.045Z",
+  "result": "NO_GO_ACTUAL_LIFECYCLE_AND_ENDPOINT_DRIFT",
+  "endpoint": {
+    "endpoint": "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "id": "26787845-28d5-4818-bce1-63754faad996",
+    "serverVersion": "29.1.3",
+    "osType": "linux",
+    "architecture": "x86_64"
+  },
+  "acceptedBaseline": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+  "repeatedObservedHash": "698d1646f8cdd77e92b5e019b5d042b351d83a82e8ee782fe2ff449696f082ad",
+  "repeatedSnapshotsIdentical": true,
+  "resourceComparisons": [
+    {
+      "kind": "containers",
+      "identity": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+      "name": "/market_pigeon-postgres-1",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": false,
+      "differences": [
+        {
+          "path": "/configAndNetworkSha256",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "a0bea11df01dbe30d0f91e441cabf09f030d323c00ce5e4331e07cdc86c63060",
+          "after": "6380280bac7b21d5a10143a2f8eb79a209edd6f5115653e079e22bcd7ae6bc19"
+        },
+        {
+          "path": "/finished",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "2026-10-30T19:09:52.938247Z",
+          "after": "2026-10-31T19:11:20.7640898Z"
+        },
+        {
+          "path": "/started",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "2026-10-30T19:09:53.8911997Z",
+          "after": "2026-10-31T19:11:21.6742179Z"
+        }
+      ]
+    },
+    {
+      "kind": "containers",
+      "identity": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+      "name": "/welcome-to-docker",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+      "name": "/odoo-odoo-1",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+      "name": "/eco-postgres",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+      "name": "/odoo-db-1",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+      "name": "/multi-container-app-todo-database-1",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+      "name": "/multi-container-app-todo-app-1",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+      "name": "/market-pigeon-postgres",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "containers",
+      "identity": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+      "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+      "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+      "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+      "name": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+      "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+      "name": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "market-pigeon-pgdata",
+      "name": "market-pigeon-pgdata",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "market_pigeon_market_pigeon_postgres_data",
+      "name": "market_pigeon_market_pigeon_postgres_data",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "odoo_odoo-data",
+      "name": "odoo_odoo-data",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "volumes",
+      "identity": "odoo_odoo-db",
+      "name": "odoo_odoo-db",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "networks",
+      "identity": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+      "name": "odoo_default",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "networks",
+      "identity": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+      "name": "bridge",
+      "beforePresent": true,
+      "afterPresent": false,
+      "equal": false,
+      "differences": [
+        {
+          "path": "",
+          "beforePresent": true,
+          "afterPresent": false,
+          "before": {
+            "id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+            "name": "bridge",
+            "created": "2026-10-30T19:09:53.8049009Z",
+            "sha256": "1f4336876bc023ce972624277a714c2ead9e7875c123cdb618d96cc9c97217ba"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "networks",
+      "identity": "33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036",
+      "name": "none",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "networks",
+      "identity": "50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4",
+      "name": "multi-container-app_default",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "networks",
+      "identity": "8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d",
+      "name": "host",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": true,
+      "differences": []
+    },
+    {
+      "kind": "networks",
+      "identity": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+      "name": "market_pigeon_default",
+      "beforePresent": true,
+      "afterPresent": true,
+      "equal": false,
+      "differences": [
+        {
+          "path": "/sha256",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "d90a37db49c602d460309406371b1a3ae8f6d4e3c6b9c90202912e0c1b8f1e5c",
+          "after": "9348ef3c139be430c6da948036d6313f8ff311c4d117a52bda79c8c089d85863"
+        }
+      ]
+    },
+    {
+      "kind": "networks",
+      "identity": "9b75eac12bda9bd6d1bbf997f787173407e8e43e86f2be103f089a7c87605980",
+      "name": "bridge",
+      "beforePresent": false,
+      "afterPresent": true,
+      "equal": false,
+      "differences": [
+        {
+          "path": "",
+          "beforePresent": false,
+          "afterPresent": true,
+          "after": {
+            "id": "9b75eac12bda9bd6d1bbf997f787173407e8e43e86f2be103f089a7c87605980",
+            "name": "bridge",
+            "created": "2026-10-31T19:11:21.6086923Z",
+            "sha256": "4091a1e83c1e98503773a2413f71595ee7a8af59492399c30373ae9e0537e87c"
+          }
+        }
+      ]
+    }
+  ],
+  "networkComparisons": [
+    {
+      "name": "bridge",
+      "beforeId": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+      "afterId": "9b75eac12bda9bd6d1bbf997f787173407e8e43e86f2be103f089a7c87605980",
+      "differences": [
+        {
+          "path": "/Created",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "2026-10-30T19:09:53.8049009Z",
+          "after": "2026-10-31T19:11:21.6086923Z"
+        },
+        {
+          "path": "/Id",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+          "after": "9b75eac12bda9bd6d1bbf997f787173407e8e43e86f2be103f089a7c87605980"
+        }
+      ]
+    },
+    {
+      "name": "market_pigeon_default",
+      "beforeId": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+      "afterId": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+      "differences": [
+        {
+          "path": "/Containers/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be/EndpointID",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "4bf6c34c03470610043c67d22fe47b6725ac9db76773644301113b9c8f9675ea",
+          "after": "9ed3707ebb24c3bbb0038e33fa12f76ee9d24047d44b6526f94f17d97a8ba360"
+        },
+        {
+          "path": "/Containers/140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be/MacAddress",
+          "beforePresent": true,
+          "afterPresent": true,
+          "before": "ee:45:7d:6b:f8:fe",
+          "after": "02:c7:2f:f7:37:4e"
+        }
+      ]
+    },
+    {
+      "name": "odoo_default",
+      "beforeId": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+      "afterId": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+      "differences": []
+    }
+  ],
+  "ownedDifferencesFromOriginal": {
+    "networkSettings": [
+      {
+        "path": "/Networks/bridge/EndpointID",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": "4645c41ef97af71e10d8c27d506e1a793b5dd04123115e33085c0a6bf84f1010",
+        "after": ""
+      },
+      {
+        "path": "/Networks/bridge/Gateway",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": "172.17.0.1",
+        "after": ""
+      },
+      {
+        "path": "/Networks/bridge/IPAddress",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": "172.17.0.2",
+        "after": ""
+      },
+      {
+        "path": "/Networks/bridge/IPPrefixLen",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": 16,
+        "after": 0
+      },
+      {
+        "path": "/Networks/bridge/MacAddress",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": "16:02:5d:b2:5c:89",
+        "after": ""
+      },
+      {
+        "path": "/Ports/5432~1tcp",
+        "beforePresent": true,
+        "afterPresent": false,
+        "before": [
+          {
+            "HostIp": "127.0.0.1",
+            "HostPort": "53780"
+          }
+        ]
+      },
+      {
+        "path": "/SandboxID",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": "c9bc14e684888cfe95552dea97fb81bf032e30ec6de0e291f4d2bc9c78d80218",
+        "after": ""
+      },
+      {
+        "path": "/SandboxKey",
+        "beforePresent": true,
+        "afterPresent": true,
+        "before": "/var/run/docker/netns/c9bc14e68488",
+        "after": ""
+      }
+    ],
+    "hostConfig": [
+      {
+        "path": "/HostConfig/Dns",
+        "before": null,
+        "after": []
+      }
+    ],
+    "state": {
+      "status": "exited",
+      "running": false,
+      "paused": false,
+      "restarting": false,
+      "oomKilled": false,
+      "dead": false,
+      "pid": 0,
+      "exitCode": 255,
+      "errorPresent": false,
+      "startedAt": "2026-10-30T19:47:50.604906404Z",
+      "finishedAt": "2026-10-31T19:11:20.7641356Z",
+      "restarts": 0,
+      "healthStatus": "starting"
+    }
+  },
+  "failedGuard": {
+    "code": "D1_INVENTORY_EXCLUSION_NETWORK",
+    "networkMembershipCount": 0,
+    "requiredMembershipCount": 1,
+    "requiredNetworkName": "bridge",
+    "ownedContainerBridgeEndpointId": "",
+    "ownedContainerBridgeNetworkId": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+    "currentBridgeId": "9b75eac12bda9bd6d1bbf997f787173407e8e43e86f2be103f089a7c87605980",
+    "currentBridgeCreated": "2026-10-31T19:11:21.6086923Z",
+    "actualCurrentBridgeCounters": {
+      "IPsInUse": 3,
+      "DynamicIPsAvailable": 65533
+    },
+    "expectedWhileRunning": {
+      "IPsInUse": 4,
+      "DynamicIPsAvailable": 65532
+    }
+  },
+  "privateManifest": {
+    "status": "PASS",
+    "manifestSha256": "1A1B278032B4FEFA161378872E04554EA1879DD168126D8012F3B81E590D8A07",
+    "manifestBytes": 354,
+    "aclAndAncestorsVerified": true,
+    "creationReceiptAndCidVerified": true,
+    "environmentMatchesImageAndManifest": true,
+    "credentialContentsExported": false,
+    "cachedImageVerified": true
+  },
+  "eventWindow": {
+    "since": "2026-10-31T19:10:50Z",
+    "until": "2026-10-31T19:12:00Z",
+    "filterContainer": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+    "returnedCount": 0,
+    "events": []
+  },
+  "preparedWork": "TREAT_AS_RETAINED_UNRESOLVED_NO_SQL_OBSERVATION",
+  "comparatorDivergence": false,
+  "correction": "NO_COMPARATOR_CORRECTION_SUPPORTED_DO_NOT_BYPASS_GATE",
+  "resourcesModified": false,
+  "sqlConnections": 0,
+  "phaseA": "NO_GO",
+  "phaseB": "NO_GO",
+  "D1Operational": "NO_GO",
+  "fullD5": "NO_GO",
+  "productionB2CB": "NO_GO",
+  "sourceEvidence": [
+    {
+      "path": "tools/mp007-d1d/accepted-inventory-2026-10-30.json",
+      "sha256": "A4867EF8FA4EDAB826307FFBABB114FDF4521A40803CD73AB0CF5184D904F11B"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-phase-a-execution-2026-10-31.json",
+      "sha256": "95455CDA5BEC6D53634297C22BFABF8693D4C7DECDC3106713A0C67FD9B22E63"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-snapshot-1-2026-10-31.json",
+      "sha256": "B5265C73CAF91742AA0A509E6CA9D6460FF519ABBEC7C0BAED0EBB75DF8893DF"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-snapshot-2-2026-10-31.json",
+      "sha256": "087072ACE606B28A4E8FABDBFF21B4FE6CBF338F9DCF2812794698A41BF82215"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-target-fields-2026-10-31.json",
+      "sha256": "BF23E85EAB919FA5D084AAA65A353844CFDCC92F17802B82969C26DB52F2C39F"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-config-drift-2026-10-31.json",
+      "sha256": "F9243914A553F7E9C71082D1364A96AAC62956A068325D4476291FAD4893971E"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-offline-validation-2026-10-31.json",
+      "sha256": "9071CAB8B524A33582AAFB39134F53032510F54C4205CF6393BC8C88522DB9D8"
+    },
+    {
+      "path": "tools/mp007-d1d/preflight-once-2026-10-31.ps1",
+      "sha256": "D93CC69784814A116BA680FA5AC8151FDA43A1F688C0139BCAD74023C15C8EA8"
+    },
+    {
+      "path": "tools/mp007-d1d/recover-phase-a-once-2026-10-31.ps1",
+      "sha256": "2FC1A80B8E224992CDC8B92EDCFB51ADF0111257C20299B6685E5CC605C437DD"
+    },
+    {
+      "path": "tools/mp007-d1d/inventory.ps1",
+      "sha256": "E41EC357A1F9BEF0BC14FF2C42F0B8108BAA776008A7D14AFB8DEF77578E836E"
+    }
+  ],
+  "comparatorAudit": {
+    "operationalWrappers": [
+      {
+        "path": "tools/mp007-d1d/preflight-once-2026-10-31.ps1",
+        "sha256": "D93CC69784814A116BA680FA5AC8151FDA43A1F688C0139BCAD74023C15C8EA8",
+        "readProtected": "return Get-D1OperatorInventory -InvokeDocker ${function:Read-Docker} -ExcludeOwnedContainerId $containerId -OwnershipNonce $nonce -ProtectedContainerIds @($accepted.snapshot.containers.id) -OwnedBridgeBefore $bridgeBefore -ExpectedBridgeSha256 $bridgeHash",
+        "pinsCorrectedHelper": true
+      },
+      {
+        "path": "tools/mp007-d1d/execute-prepared-once-2026-10-31.ps1",
+        "sha256": "7EF4C122810CCE32F3C5F53CD70B95770FDBDAA51F1300F825B716B01D7EA273",
+        "readProtected": "return Get-D1OperatorInventory -InvokeDocker ${function:Read-Docker} -ExcludeOwnedContainerId $containerId -OwnershipNonce $nonce -ProtectedContainerIds @($accepted.snapshot.containers.id) -OwnedBridgeBefore $bridgeBefore -ExpectedBridgeSha256 $bridgeHash",
+        "pinsCorrectedHelper": true
+      },
+      {
+        "path": "tools/mp007-d1d/reconcile-locks-once-2026-10-31.ps1",
+        "sha256": "94FAC87B8FD0B052B36B08FA4CA2ED6744C7FCDB3C20F0B2901DC94F25EA0A0F",
+        "readProtected": "return Get-D1OperatorInventory -InvokeDocker ${function:Read-Docker} -ExcludeOwnedContainerId $containerId -OwnershipNonce $nonce -ProtectedContainerIds @($accepted.snapshot.containers.id) -OwnedBridgeBefore $bridgeBefore -ExpectedBridgeSha256 $bridgeHash",
+        "pinsCorrectedHelper": true
+      },
+      {
+        "path": "tools/mp007-d1d/recover-phase-a-once-2026-10-31.ps1",
+        "sha256": "2FC1A80B8E224992CDC8B92EDCFB51ADF0111257C20299B6685E5CC605C437DD",
+        "readProtected": "return Get-D1OperatorInventory -InvokeDocker ${function:Read-Docker} -ExcludeOwnedContainerId $containerId -OwnershipNonce $nonce -ProtectedContainerIds @($accepted.snapshot.containers.id) -OwnedBridgeBefore $bridgeBefore -ExpectedBridgeSha256 $bridgeHash",
+        "pinsCorrectedHelper": true
+      }
+    ],
+    "readProtectedBodiesIdentical": true,
+    "sharedHelper": "tools/mp007-d1d/inventory.ps1",
+    "sharedHelperSha256": "E41EC357A1F9BEF0BC14FF2C42F0B8108BAA776008A7D14AFB8DEF77578E836E",
+    "recoveryInvokesReviewedEndpointAndCounterNormalization": true,
+    "actualFailedGuard": "New-D1InventorySnapshot membership count, line 159; fails before Get-D1OwnedBridgeProjection",
+    "originalProvisioning": {
+      "helperPin": "8F94A01B103668E942FD88AF4B9AD8FF6A075C030BF99A7EDB402D3401F41798",
+      "status": "HISTORICAL_CONSUMED_PRE_CORRECTION_WRAPPER",
+      "postCreation": "Failed under the earlier endpoint-only exclusion; corrected preflight and recovery both use E41EC357..."
+    }
+  },
+  "configDriftEvidence": {
+    "event": "d1d_readonly_recovery_network_config_drift",
+    "capturedUtc": "2026-10-31T19:32:45.1256726Z",
+    "operatorSha256": "39CB2812C8F27A1C6A38511AFE9E31060DF1DC2824AB90724765850A0A6DC240",
+    "comparisons": [
+      {
+        "id": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+        "currentRecord": {
+          "id": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+          "name": "/mp-b2ba-2dfeca7d1fec41d28e210f9c013ead09",
+          "configAndNetworkSha256": "a4f1a98e2f4a86defdf7a39d57959f3a7c327f17c03fe31971d865571ee9711c",
+          "status": "exited",
+          "started": "2026-10-30T19:47:50.604906404Z",
+          "finished": "2026-10-31T19:11:20.7641356Z",
+          "exitCode": 255,
+          "restarts": 0,
+          "mounts": []
+        },
+        "hostConfigDifferences": [
+          {
+            "path": "/HostConfig/Dns",
+            "before": null,
+            "after": []
+          }
+        ],
+        "networkDifferences": [
+          {
+            "path": "/NetworkSettings/Networks/bridge/EndpointID",
+            "before": "4645c41ef97af71e10d8c27d506e1a793b5dd04123115e33085c0a6bf84f1010",
+            "after": ""
+          },
+          {
+            "path": "/NetworkSettings/Networks/bridge/Gateway",
+            "before": "172.17.0.1",
+            "after": ""
+          },
+          {
+            "path": "/NetworkSettings/Networks/bridge/IPAddress",
+            "before": "172.17.0.2",
+            "after": ""
+          },
+          {
+            "path": "/NetworkSettings/Networks/bridge/IPPrefixLen",
+            "before": 16,
+            "after": 0
+          },
+          {
+            "path": "/NetworkSettings/Networks/bridge/MacAddress",
+            "before": "16:02:5d:b2:5c:89",
+            "after": ""
+          }
+        ],
+        "portDifferences": [
+          {
+            "path": "/NetworkSettings/Ports/5432~1tcp",
+            "beforePresent": true,
+            "afterPresent": false,
+            "before": [
+              {
+                "HostIp": "127.0.0.1",
+                "HostPort": "53780"
+              }
+            ],
+            "after": null
+          }
+        ],
+        "privateInverseReconstructionMatchesHistorical": true,
+        "historicalDigest": "65641bc6c425295bc82cc67ec06f02281aea509220cfe44e67bd6e6773728c1a",
+        "reconstructedConfigAndNetworkSha256": "5f234215fc3eb3093df708102a86f6b3454f35af21999dff3b2597c2f0b40f32",
+        "limitation": "Offline inverse reconstruction only; never accepts drift or rewrites an observed or accepted snapshot."
+      },
+      {
+        "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+        "currentRecord": {
+          "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+          "name": "/market_pigeon-postgres-1",
+          "configAndNetworkSha256": "6380280bac7b21d5a10143a2f8eb79a209edd6f5115653e079e22bcd7ae6bc19",
+          "status": "running",
+          "started": "2026-10-31T19:11:21.6742179Z",
+          "finished": "2026-10-31T19:11:20.7640898Z",
+          "exitCode": 0,
+          "restarts": 0,
+          "mounts": [
+            {
+              "type": "volume",
+              "name": "market_pigeon_market_pigeon_postgres_data",
+              "destination": "/var/lib/postgresql/data"
+            }
+          ]
+        },
+        "hostConfigDifferences": [],
+        "networkDifferences": [
+          {
+            "path": "/NetworkSettings/Networks/market_pigeon_default/EndpointID",
+            "before": "4bf6c34c03470610043c67d22fe47b6725ac9db76773644301113b9c8f9675ea",
+            "after": "9ed3707ebb24c3bbb0038e33fa12f76ee9d24047d44b6526f94f17d97a8ba360"
+          },
+          {
+            "path": "/NetworkSettings/Networks/market_pigeon_default/MacAddress",
+            "before": "ee:45:7d:6b:f8:fe",
+            "after": "02:c7:2f:f7:37:4e"
+          }
+        ],
+        "portDifferences": [],
+        "privateInverseReconstructionMatchesHistorical": true,
+        "historicalDigest": "a0bea11df01dbe30d0f91e441cabf09f030d323c00ce5e4331e07cdc86c63060",
+        "reconstructedConfigAndNetworkSha256": "a0bea11df01dbe30d0f91e441cabf09f030d323c00ce5e4331e07cdc86c63060",
+        "limitation": "Offline inverse reconstruction only; never accepts drift or rewrites an observed or accepted snapshot."
+      }
+    ],
+    "sqlConnections": 0,
+    "resourceModifications": 0,
+    "rawInspectExported": false
+  },
+  "offlineValidation": {
+    "event": "d1d_recovery_network_offline_validation",
+    "capturedUtc": "2026-10-31T19:33:36.8387283Z",
+    "originalTests": [
+      {
+        "source": "test-inventory.ps1",
+        "sourceSha256": "585523CA8CC41D9EE6460C65D7D6A0F18B4A7DEC2BB036CF5FD27C6FE703A30A",
+        "passed": 64,
+        "failed": 0,
+        "historicalOutputPreserved": true,
+        "newOutput": ""
+      },
+      {
+        "source": "test-postcreation-reconciliation.ps1",
+        "sourceSha256": "3C2D5AEE72EF34DCB0BE8D15ADFB2B348EAAA4146EF08BD94FCC6384B5A6CBA3",
+        "passed": 91,
+        "failed": 0,
+        "historicalOutputPreserved": true,
+        "newOutput": "recovery-network-offline-reconciliation-2026-10-31.json"
+      },
+      {
+        "source": "test-owned-allocation.ps1",
+        "sourceSha256": "0290D81D2C8CD8F5708FF32D75A5A4E5A57EA06E9AF2A950E8781C3000C0EA2E",
+        "passed": 88,
+        "failed": 0,
+        "historicalOutputPreserved": true,
+        "newOutput": "recovery-network-offline-owned-allocation-2026-10-31.json"
+      }
+    ],
+    "targetedPassed": 45,
+    "targetedFailed": 0,
+    "results": [
+      {
+        "name": "exact captured owned endpoint passes full shared snapshot comparator",
+        "passed": true
+      },
+      {
+        "name": "successful comparison leaves inputs and before-image unchanged",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 1",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 2",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 3",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 4",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 5",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 6",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 7",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 8",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 9",
+        "passed": true
+      },
+      {
+        "name": "deterministic full projection 10",
+        "passed": true
+      },
+      {
+        "name": "deny missing owned endpoint",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: missing owned endpoint",
+        "passed": true
+      },
+      {
+        "name": "deny extra foreign endpoint",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: extra foreign endpoint",
+        "passed": true
+      },
+      {
+        "name": "deny duplicate owned membership on foreign network",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: duplicate owned membership on foreign network",
+        "passed": true
+      },
+      {
+        "name": "deny unexpected used counter",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: unexpected used counter",
+        "passed": true
+      },
+      {
+        "name": "deny unexpected available counter",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: unexpected available counter",
+        "passed": true
+      },
+      {
+        "name": "deny mismatched endpoint ID",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: mismatched endpoint ID",
+        "passed": true
+      },
+      {
+        "name": "deny wrong ownership nonce",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: wrong ownership nonce",
+        "passed": true
+      },
+      {
+        "name": "deny foreign network config drift",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: foreign network config drift",
+        "passed": true
+      },
+      {
+        "name": "deny historical container configuration drift",
+        "passed": true
+      },
+      {
+        "name": "denial leaves captured trees unchanged: historical container configuration drift",
+        "passed": true
+      },
+      {
+        "name": "raw historical network authenticated: bridge",
+        "passed": true
+      },
+      {
+        "name": "raw historical network authenticated: market_pigeon_default",
+        "passed": true
+      },
+      {
+        "name": "raw historical network authenticated: odoo_default",
+        "passed": true
+      },
+      {
+        "name": "two observed full snapshots have identical declared hashes",
+        "passed": true
+      },
+      {
+        "name": "first observed snapshot content authenticates",
+        "passed": true
+      },
+      {
+        "name": "second observed snapshot content authenticates",
+        "passed": true
+      },
+      {
+        "name": "exact current missing membership denied by both captures",
+        "passed": true
+      },
+      {
+        "name": "failure reproduced from captured concrete field: zero memberships",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: accepted-inventory-2026-10-30.json",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: inventory.ps1",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: recovery-phase-a-execution-2026-10-31.json",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: postcreation-reconciliation-validation-2026-10-31.json",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: owned-allocation-validation-2026-10-31.json",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: pd1-08-execution-2026-10-31.json",
+        "passed": true
+      },
+      {
+        "name": "unchanged historical file: prepared-lock-reconciliation-execution-2026-10-31.json",
+        "passed": true
+      }
+    ],
+    "sharedComparatorSha256": "E41EC357A1F9BEF0BC14FF2C42F0B8108BAA776008A7D14AFB8DEF77578E836E",
+    "baselineUnchanged": true,
+    "dockerInvoked": false,
+    "postgresConnected": false,
+    "liveTargetAccepted": false
+  },
+  "totals": {
+    "historicalContainerIdsRetained": 9,
+    "historicalContainerRecordsUnchanged": 8,
+    "historicalContainerRecordsChanged": 1,
+    "volumesUnchanged": 10,
+    "networkNamesRetained": 6,
+    "networkRecordsUnchanged": 4,
+    "networkRecordsChanged": 2,
+    "ownedContainers": 1,
+    "unexpectedContainerOrVolumeNames": 0,
+    "currentBridgeReplacedHistoricalId": true
+  },
+  "lifecycleConclusion": "Container exit, bridge recreation and one historical restart/endpoint regeneration are directly observed and consistent with an Engine/Desktop lifecycle transition. Initiator and reason for exit 255 are unestablished; fixed historical events query returned no retained events.",
+  "originalFailureLimitation": "Original failed receipt did not preserve raw network state. Fresh repeated capture reproduces the exact guard failure; recorded exit predates the original attempt, but transient intervening state cannot be reconstructed.",
+  "diagnosticAccounting": {
+    "nativeDockerReadCommands": 20,
+    "inventorySnapshots": 2,
+    "sqlConnections": 0,
+    "sqlDispatches": 0,
+    "dockerExec": 0,
+    "resourceMutations": 0,
+    "initialFieldFormatterFailure": "One read-only inspect completed, then local null hashing failed before evidence write/events. Null handling was corrected only in the new diagnostic formatter; a bounded read-only capture completed. No comparator or recovery code changed."
+  }
+}

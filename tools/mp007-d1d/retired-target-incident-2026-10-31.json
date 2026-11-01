@@ -1,0 +1,134 @@
+{
+  "event": "d1d_retired_target_incident_disposition",
+  "recordedUtc": "2026-10-31T20:16:34.853Z",
+  "incidentDisposition": "CLOSED_EVIDENCE_PRESERVING_TARGET_RETIRED",
+  "targetDisposition": "RETIRED_EXCLUDED_FROM_REUSE",
+  "reuseAuthorized": false,
+  "restartOrCleanupAuthorized": false,
+  "target": {
+    "containerId": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+    "nonce": "2dfeca7d1fec41d28e210f9c013ead09",
+    "host": "127.0.0.1",
+    "port": 53780,
+    "systemIdentifier": "7702549985269162023",
+    "version": 160011,
+    "pinnedImageVerified": true,
+    "privateManifestVerified": true
+  },
+  "ownershipNonce": "2dfeca7d1fec41d28e210f9c013ead09",
+  "purpose": "mp007-d1d-prepared",
+  "historicalPreparedTuple": {
+    "gid": "mp_d1_62d56f9712af4cf88808b9dcc33c2aad",
+    "owner": "mp_d1_worker_2fe6f44cff6f",
+    "database": "mp_d1_e974d21e67a64086a7ee959402a29ae6",
+    "xid": "775",
+    "prepared_at": "2026-10-31T08:37:02.005865Z"
+  },
+  "historicalPreparedState": "EXACT_SINGLE_TUPLE_RETAINED_AT_LAST_SQL_FORENSICS",
+  "lastSqlForensicsCompletedUtc": "2026-10-31T08:53:46.2380733Z",
+  "lastRecordedDockerObservation": {
+    "capturedUtc": "2026-10-31T19:30:47.5904543Z",
+    "state": {
+      "status": "exited",
+      "running": false,
+      "paused": false,
+      "restarting": false,
+      "oomKilled": false,
+      "dead": false,
+      "pid": 0,
+      "exitCode": 255,
+      "errorPresent": false,
+      "startedAt": "2026-10-30T19:47:50.604906404Z",
+      "finishedAt": "2026-10-31T19:11:20.7641356Z",
+      "restarts": 0,
+      "healthStatus": "starting"
+    },
+    "activeOwnedEndpoint": false,
+    "pgdataStorage": "tmpfs",
+    "postgresSystemIdentifierFreshlyVerified": false
+  },
+  "resolution": {
+    "rollbackDispatched": false,
+    "rollbackAcknowledged": false,
+    "currentPreparedTuplePresence": "UNATTESTED_TREAT_AS_UNRESOLVED",
+    "successfulRollbackClaimed": false,
+    "verifiedRecoveryClaimed": false,
+    "fixtureCleanupClaimed": false
+  },
+  "recoveryAttempt": {
+    "status": "STOPPED_INCONCLUSIVE_NO_RETRY",
+    "failureCode": "D1_INVENTORY_EXCLUSION_NETWORK",
+    "stage": "corrected_inventory",
+    "sqlDispatches": 0
+  },
+  "limitations": [
+    "No new Docker or SQL observation was made for retirement.",
+    "Volatile tmpfs and a lifecycle break do not establish SQL rollback acknowledgment, prepared absence or verified fixture cleanup.",
+    "Historical manifests, system identifier and capabilities are evidence only; never rebind them to a replacement or restarted target.",
+    "Closing this incident does not close the incomplete PD1-08 proof."
+  ],
+  "validation": {
+    "selectedOfflineFiles": [
+      "packages/db/test/metadataPortableD1.prepared.unit.test.ts",
+      "packages/db/test/metadataPortableD1.unit.test.ts"
+    ],
+    "passed": [146, 107],
+    "total": 253,
+    "typescript": "PASS_TSC_NO_EMIT_TSCONFIG_TEST",
+    "scopedLint": "PASS",
+    "dockerInvocations": 0,
+    "sqlConnections": 0,
+    "sqlQueriesExecuted": 0
+  },
+  "readiness": {
+    "reviewedTestOnlyPR": "GO_FOR_SUBSEQUENT_REVIEW_NO_PR_CREATED",
+    "runtimeProof": "NO_GO_PENDING_NEW_TARGET_AND_SEPARATE_EXECUTION_AUTHORIZATION",
+    "retiredTargetRecovery": "NO_GO",
+    "PD1_08": "INCONCLUSIVE",
+    "D1Operational": "NO_GO",
+    "fullD5": "NO_GO",
+    "productionB2CB": "NO_GO"
+  },
+  "sourceEvidence": [
+    {
+      "path": "tools/mp007-d1d/pd1-08-execution-2026-10-31.json",
+      "sha256": "F8DEEB9A7FA080A09E72E0F4F27B6B2B7F271B31560112823F6D5221DD232E09"
+    },
+    {
+      "path": "tools/mp007-d1d/pd1-08-review-2026-10-31.json",
+      "sha256": "96E00E0227098B5F07A978E00F2DD496EE58EB018085F4D2031E96254E082D82"
+    },
+    {
+      "path": "tools/mp007-d1d/prepared-lock-reconciliation-execution-2026-10-31.json",
+      "sha256": "6B7D02C983C74862E5278011DFF4A3BBBF248B3B2EDEC0AF0FE8F555BEDBEEEF"
+    },
+    {
+      "path": "tools/mp007-d1d/prepared-lock-reconciliation-review-2026-10-31.json",
+      "sha256": "47D2467DDF691BAE129DE169204FDB8E169596C564C6E8AB62086BF5ABF29814"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-phase-a-execution-2026-10-31.json",
+      "sha256": "95455CDA5BEC6D53634297C22BFABF8693D4C7DECDC3106713A0C67FD9B22E63"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-phase-a-review-2026-10-31.json",
+      "sha256": "D13ADABAFACE70F64C092FA68C35178CF2BE6ED9667E59EF97DD852C4D68EAFA"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-snapshot-1-2026-10-31.json",
+      "sha256": "B5265C73CAF91742AA0A509E6CA9D6460FF519ABBEC7C0BAED0EBB75DF8893DF"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-snapshot-2-2026-10-31.json",
+      "sha256": "087072ACE606B28A4E8FABDBFF21B4FE6CBF338F9DCF2812794698A41BF82215"
+    },
+    {
+      "path": "tools/mp007-d1d/recovery-network-reconciliation-2026-10-31.json",
+      "sha256": "0ECB421DFEA972E3EE5D77A90CDC9F5805608408EE50FA2495AAA464BD9C269F"
+    },
+    {
+      "path": "tools/mp007-d1d/accepted-inventory-2026-10-30.json",
+      "sha256": "A4867EF8FA4EDAB826307FFBABB114FDF4521A40803CD73AB0CF5184D904F11B"
+    }
+  ]
+}
