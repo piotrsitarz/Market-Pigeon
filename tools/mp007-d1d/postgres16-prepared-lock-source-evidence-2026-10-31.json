@@ -1,0 +1,47 @@
+{
+  "event": "postgres_16_11_prepared_lock_primary_source_review",
+  "reviewedUtc": "2026-10-31T08:57:01.4681712Z",
+  "ref": "REL_16_11",
+  "sources": [
+    {
+      "url": "https://github.com/postgres/postgres/blob/REL_16_11/src/backend/access/transam/twophase.c",
+      "gitBlobSha": "95aa8be9c538149f71e8397d18636a6bd8d2cee2",
+      "functions": ["MarkAsPreparingGuts", "LockGXact"],
+      "finding": "Live preparation copies the backend ID and local transaction ID into the prepared dummy process. Startup fallback instead uses InvalidBackendId and the permanent xid. The dummy has process ID zero. Resolution requires the original database and original owner or superuser."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/REL_16_11/src/include/storage/backendid.h",
+      "gitBlobSha": "1e90b602f0cb5be264d28fd41a4f871691c1c7d0",
+      "finding": "InvalidBackendId is -1."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/REL_16_11/src/backend/storage/lmgr/lock.c",
+      "gitBlobSha": "ec8113bdbb30b4cafd0609d15a1682a995d9ea02",
+      "functions": ["PostPrepare_Locks", "GetLockStatusData"],
+      "finding": "Prepared ownership transfers to the dummy process, excluding virtualxid locks. Lock snapshots retain that process backend/local transaction identity."
+    },
+    {
+      "url": "https://github.com/postgres/postgres/blob/REL_16_11/src/backend/utils/adt/lockfuncs.c",
+      "gitBlobSha": "f9b9590997b9245b20bd78fe8bb53a71e8caceb9",
+      "finding": "virtualtransaction is formatted from snapshot backend/local ID; internal process ID zero becomes SQL NULL."
+    },
+    {
+      "url": "https://www.postgresql.org/docs/16/view-pg-locks.html",
+      "finding": "Distinguishes holder virtualtransaction from virtualxid lock target. Row locks normally reside on disk. The generic -1/xid example is not universal for live preparation in the reviewed 16.11 implementation."
+    },
+    {
+      "url": "https://www.postgresql.org/docs/16/functions-info.html",
+      "finding": "pg_blocking_pids reports zero for a conflicting prepared transaction, but an actual waiting backend is required to observe it."
+    },
+    {
+      "url": "https://www.postgresql.org/docs/16/sql-rollback-prepared.html",
+      "finding": "Rollback requires owner/superuser and must run outside a transaction block."
+    }
+  ],
+  "documentationRetrievedVia": [
+    "PostgreSQL official web documentation",
+    "Context7 PostgreSQL 16 documentation",
+    "GitHub plugin read-only tagged source fetch"
+  ],
+  "noSourceInstalledOrExecuted": true
+}

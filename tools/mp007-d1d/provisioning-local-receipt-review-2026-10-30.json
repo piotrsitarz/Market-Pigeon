@@ -1,0 +1,116 @@
+{
+  "event": "mp007_d1d_local_receipt_review_after_mandatory_stop",
+  "status": "CREATED_VERIFICATION_INCOMPLETE_NO_RETRY",
+  "sourceEvidence": [
+    "tools/mp007-d1d/provisioning-attempt-2026-10-30.json",
+    "tools/mp007-d1d/provisioning-execution-2026-10-30.json",
+    "C:/Users/Administrator/AppData/Local/Temp/mp-d1d-2dfeca7d1fec41d28e210f9c013ead09/creation.json",
+    "Private target.json filesystem metadata only; credential-bearing contents not read during this review"
+  ],
+  "baseline": "892308907839c1264a860be86cfe0ff24dadf792",
+  "acceptedPlanningInventorySha256": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+  "localArtifactIntegrity": {
+    "historicalArtifactHashesChecked": 5,
+    "historicalArtifactsChanged": 0,
+    "acceptedBaselineFileUnchanged": true,
+    "dispatchMarkerSha256": "46FBD3910FEA0E8FF78C762CE866FC7DAF2299939FD195EA5E6973BACCECE4DE",
+    "originalExecutionRecordSha256": "BB4A83722870DCCA17F800F93551ABC38E2905F6A42CA84FC0BE15EEB3AF97CF"
+  },
+  "prerequisites": {
+    "matchedAcceptedInventory": true,
+    "containers": 9,
+    "volumes": 10,
+    "networks": 6,
+    "passedAtUtc": "2026-10-30T19:47:50.3684468Z"
+  },
+  "creation": {
+    "dispatches": 1,
+    "fullContainerId": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+    "name": "mp-b2ba-2dfeca7d1fec41d28e210f9c013ead09",
+    "ownershipNonce": "2dfeca7d1fec41d28e210f9c013ead09",
+    "purpose": "mp007-d1d-prepared",
+    "endpoint": "npipe:////./pipe/dockerDesktopLinuxEngine",
+    "host": "127.0.0.1",
+    "port": 53780,
+    "image": "postgres:16@sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "imageId": "sha256:056b54f00419b49289227ab12d09df508543883f407fe9935a2cec430ef8aa8d",
+    "dispatchAtUtc": "2026-10-30T19:47:50.3903973Z",
+    "createdAtUtc": "2026-10-30T19:47:50.493597546Z",
+    "acknowledgedAtUtc": "2026-10-30T19:47:50.7816419Z",
+    "receiptWrittenAfterChecks": [
+      "returned full ID equals fresh CID file and is outside the protected set",
+      "fresh creation timestamp and exact name/nonce/purpose",
+      "exact configured image, actual image ID, postgres arguments and entrypoint",
+      "single loopback port binding",
+      "resource, logging, tmpfs, mount and isolation configuration",
+      "container environment equals image defaults plus reviewed bootstrap overrides",
+      "private manifest and creation receipt written with restricted ACL verification"
+    ]
+  },
+  "configuredSettings": {
+    "maxPreparedTransactions": 1,
+    "maxConnections": 16,
+    "memoryBytes": 536870912,
+    "memorySwapBytes": 536870912,
+    "nanoCpus": 1000000000,
+    "pidsLimit": 64,
+    "tmpfs": "/var/lib/postgresql/data:rw,size=256m",
+    "logging": {
+      "driver": "local",
+      "maxSize": "1m",
+      "maxFile": "1",
+      "compress": "false"
+    },
+    "authLocal": "scram-sha-256",
+    "authHost": "scram-sha-256",
+    "synchronousCommit": "on",
+    "fsync": "on",
+    "fullPageWrites": "on",
+    "preload": "pg_stat_statements",
+    "track": "all",
+    "trackUtility": "off"
+  },
+  "runtime": {
+    "postgresVersion": null,
+    "systemIdentifier": null,
+    "healthAfterStop": null,
+    "note": "No further Docker or PostgreSQL calls followed the mandatory stop; configured settings are not SQL-runtime verification."
+  },
+  "privateManifest": {
+    "path": "C:/Users/Administrator/AppData/Local/Temp/mp-d1d-2dfeca7d1fec41d28e210f9c013ead09/target.json",
+    "bytes": 354,
+    "sha256": "1A1B278032B4FEFA161378872E04554EA1879DD168126D8012F3B81E590D8A07",
+    "ownerMatchesOperator": true,
+    "unexpectedAllowEntries": 0,
+    "reparsePoint": false,
+    "credentialContentsExported": false
+  },
+  "stop": {
+    "code": "D1_INVENTORY_DRIFT_REVIEW_REQUIRED",
+    "stage": "post-creation protected-inventory comparison",
+    "actualDifferingFields": null,
+    "postCreationSnapshotExported": false,
+    "historicalResourcesUnchangedAfterCreation": null,
+    "note": "Failure code retained; full failed snapshot/diff was not exported. No cause or unchanged-resource conclusion is inferred."
+  },
+  "dedicatedPreflight": {
+    "status": "NOT_RUN",
+    "invocations": 0,
+    "overallReadiness": "INCONCLUSIVE"
+  },
+  "prohibitedActions": {
+    "fixtureInstalled": false,
+    "D1SuitesExecuted": false,
+    "preparedWorkExecuted": false,
+    "retryPerformed": false,
+    "cleanupPerformed": false,
+    "preexistingResourcesIntentionallyModified": false
+  },
+  "next": {
+    "PD1_08": "NO_GO",
+    "requires": "Separately authorized read-only reconciliation of the failed protected-resource comparison and successful dedicated D1-D preflight on this exact target. No replacement or cleanup is authorized.",
+    "D1Operational": "NO_GO",
+    "fullD5": "NO_GO",
+    "productionB2CB": "NO_GO"
+  }
+}

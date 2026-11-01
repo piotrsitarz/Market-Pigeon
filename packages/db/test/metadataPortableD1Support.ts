@@ -1268,6 +1268,14 @@ export function preparedBlockerObserved(input: unknown, owned: PreparedIdentity)
       r.xid === owned.xid &&
       r.prepared_at === owned.prepared_at &&
       r.prepared_count === 1 &&
+      typeof r.prepared_holder_count === "number" &&
+      Number.isSafeInteger(r.prepared_holder_count) &&
+      r.prepared_holder_count >= 0 &&
+      (r.prepared_holder_count === 1
+        ? typeof r.prepared_holder === "string" &&
+          r.prepared_holder.length <= 32 &&
+          /^(?:-1|[1-9]\d*)\/[1-9]\d*$/.test(r.prepared_holder)
+        : r.prepared_holder === null) &&
       Array.isArray(r.blockers) &&
       r.blockers.every((pid) => Number.isSafeInteger(pid) && pid >= 0) &&
       ["backend_gone", "waiter", "prepared_xid_lock", "waiter_xid_lock", "control_lock"].every(
@@ -1276,6 +1284,7 @@ export function preparedBlockerObserved(input: unknown, owned: PreparedIdentity)
     "D1_PREPARED_LOCK_EVIDENCE_INVALID",
   );
   return (
+    r.prepared_holder_count === 1 &&
     r.backend_gone === true &&
     r.waiter === true &&
     r.prepared_xid_lock === true &&
@@ -1920,23 +1929,34 @@ export class Fixture {
     );
     const owned = this.preparedIdentity;
     const result = await this.observe(
-      `SELECT p.gid,p.owner::text AS owner,p.database::text AS database,
+      // Live PREPARE can retain its original backend/lxid holder; startup recovery
+      // can use -1/xid. Attribute through the unique exact xid lock, not a format.
+      `WITH held AS MATERIALIZED (SELECT * FROM pg_catalog.pg_locks),
+      prepared AS MATERIALIZED (
+        SELECT * FROM pg_catalog.pg_prepared_xacts WHERE gid=$1 AND owner::text=$2 AND database::text=$3
+          AND transaction::text=$4 AND to_char(prepared AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$5
+      ), holder AS MATERIALIZED (
+        SELECT l.virtualtransaction FROM held l JOIN prepared p ON l.transactionid=p.transaction
+        WHERE l.pid IS NULL AND l.locktype='transactionid' AND l.mode='ExclusiveLock' AND l.granted
+      )
+      SELECT p.gid,p.owner::text AS owner,p.database::text AS database,
       p.transaction::text AS xid,to_char(p.prepared AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS prepared_at,
       (SELECT count(*)::int FROM pg_catalog.pg_prepared_xacts) AS prepared_count,
+      (SELECT count(*)::int FROM holder) AS prepared_holder_count,
+      (SELECT virtualtransaction FROM holder WHERE (SELECT count(*) FROM holder)=1) AS prepared_holder,
       NOT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$7) AS backend_gone,
       pg_blocking_pids($6) AS blockers,
       EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$6 AND datname=$3 AND usename=$8
         AND backend_type='client backend' AND state='active' AND wait_event_type='Lock'
         AND query='SELECT mp_d1.admission_read() AS control') AS waiter,
-      EXISTS(SELECT 1 FROM pg_locks WHERE pid IS NULL AND locktype='transactionid'
-        AND transactionid=p.transaction AND mode='ExclusiveLock' AND granted) AS prepared_xid_lock,
-      EXISTS(SELECT 1 FROM pg_locks WHERE pid=$6 AND locktype='transactionid'
+      (SELECT count(*)=1 FROM holder) AS prepared_xid_lock,
+      EXISTS(SELECT 1 FROM held WHERE pid=$6 AND locktype='transactionid'
         AND transactionid=p.transaction AND mode='ShareLock' AND NOT granted) AS waiter_xid_lock,
-      EXISTS(SELECT 1 FROM pg_locks WHERE pid IS NULL AND virtualtransaction='-1/'||p.transaction::text
-        AND locktype='relation' AND database=(SELECT oid FROM pg_database WHERE datname=$3)
-        AND relation='mp_d1.execution_control'::regclass AND mode='RowExclusiveLock' AND granted) AS control_lock
-      FROM pg_catalog.pg_prepared_xacts p WHERE p.gid=$1 AND p.owner::text=$2 AND p.database::text=$3
-        AND p.transaction::text=$4 AND to_char(p.prepared AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')=$5`,
+      EXISTS(SELECT 1 FROM held l JOIN holder h ON l.virtualtransaction=h.virtualtransaction
+        WHERE (SELECT count(*) FROM holder)=1 AND l.pid IS NULL AND l.locktype='relation'
+        AND l.database=(SELECT oid FROM pg_database WHERE datname=$3)
+        AND l.relation='mp_d1.execution_control'::regclass AND l.mode='RowExclusiveLock' AND l.granted) AS control_lock
+      FROM prepared p`,
       [
         owned.gid,
         owned.owner,

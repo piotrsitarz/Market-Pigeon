@@ -1,0 +1,219 @@
+{
+    "event":  "d1d_recovery_network_offline_validation",
+    "capturedUtc":  "2026-10-31T19:33:36.8387283Z",
+    "originalTests":  [
+                          {
+                              "source":  "test-inventory.ps1",
+                              "sourceSha256":  "585523CA8CC41D9EE6460C65D7D6A0F18B4A7DEC2BB036CF5FD27C6FE703A30A",
+                              "passed":  64,
+                              "failed":  0,
+                              "historicalOutputPreserved":  true,
+                              "newOutput":  ""
+                          },
+                          {
+                              "source":  "test-postcreation-reconciliation.ps1",
+                              "sourceSha256":  "3C2D5AEE72EF34DCB0BE8D15ADFB2B348EAAA4146EF08BD94FCC6384B5A6CBA3",
+                              "passed":  91,
+                              "failed":  0,
+                              "historicalOutputPreserved":  true,
+                              "newOutput":  "recovery-network-offline-reconciliation-2026-10-31.json"
+                          },
+                          {
+                              "source":  "test-owned-allocation.ps1",
+                              "sourceSha256":  "0290D81D2C8CD8F5708FF32D75A5A4E5A57EA06E9AF2A950E8781C3000C0EA2E",
+                              "passed":  88,
+                              "failed":  0,
+                              "historicalOutputPreserved":  true,
+                              "newOutput":  "recovery-network-offline-owned-allocation-2026-10-31.json"
+                          }
+                      ],
+    "targetedPassed":  45,
+    "targetedFailed":  0,
+    "results":  [
+                    {
+                        "name":  "exact captured owned endpoint passes full shared snapshot comparator",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "successful comparison leaves inputs and before-image unchanged",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 1",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 2",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 3",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 4",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 5",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 6",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 7",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 8",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 9",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deterministic full projection 10",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny missing owned endpoint",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: missing owned endpoint",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny extra foreign endpoint",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: extra foreign endpoint",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny duplicate owned membership on foreign network",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: duplicate owned membership on foreign network",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny unexpected used counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: unexpected used counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny unexpected available counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: unexpected available counter",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny mismatched endpoint ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: mismatched endpoint ID",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny wrong ownership nonce",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: wrong ownership nonce",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny foreign network config drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: foreign network config drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "deny historical container configuration drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "denial leaves captured trees unchanged: historical container configuration drift",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "raw historical network authenticated: bridge",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "raw historical network authenticated: market_pigeon_default",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "raw historical network authenticated: odoo_default",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "two observed full snapshots have identical declared hashes",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "first observed snapshot content authenticates",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "second observed snapshot content authenticates",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "exact current missing membership denied by both captures",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "failure reproduced from captured concrete field: zero memberships",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: accepted-inventory-2026-10-30.json",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: inventory.ps1",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: recovery-phase-a-execution-2026-10-31.json",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: postcreation-reconciliation-validation-2026-10-31.json",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: owned-allocation-validation-2026-10-31.json",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: pd1-08-execution-2026-10-31.json",
+                        "passed":  true
+                    },
+                    {
+                        "name":  "unchanged historical file: prepared-lock-reconciliation-execution-2026-10-31.json",
+                        "passed":  true
+                    }
+                ],
+    "sharedComparatorSha256":  "E41EC357A1F9BEF0BC14FF2C42F0B8108BAA776008A7D14AFB8DEF77578E836E",
+    "baselineUnchanged":  true,
+    "dockerInvoked":  false,
+    "postgresConnected":  false,
+    "liveTargetAccepted":  false
+}

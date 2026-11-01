@@ -1,0 +1,1070 @@
+{
+  "format": "d1d-postcreation-offline-reconciliation-v1",
+  "analyzedUtc": "2026-10-30T20:01:23.0507073Z",
+  "firstCapturedUtc": "2026-10-30T19:57:51.5442253Z",
+  "secondCapturedUtc": "2026-10-30T19:59:21.2595429Z",
+  "baselineSnapshotSha256": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+  "baselineFileSha256": "A4867EF8FA4EDAB826307FFBABB114FDF4521A40803CD73AB0CF5184D904F11B",
+  "observedProtectedSnapshotSha256": "1e98ba0d1bbc9a1655976f4dc746e1906a6c8dfa415307f262d112120fe55ed5",
+  "strictlyReconciledSnapshotSha256": "c6908cfa5c432e442ff9c36cb6a014fa6ee674a7db404e685da20c22e6cb5738",
+  "sourceEvidence": [
+    {
+      "path": "tools/mp007-d1d/accepted-inventory-2026-10-30.json",
+      "sha256": "A4867EF8FA4EDAB826307FFBABB114FDF4521A40803CD73AB0CF5184D904F11B"
+    },
+    {
+      "path": "tools/mp007-d1d/fixtures/inventory.sanitized.json",
+      "sha256": "60A3291C24178209AB58A77490816F8F89F37B32A451123029713101ED255BD4"
+    },
+    {
+      "path": "tools/mp007-d1d/postcreation-inventory-diagnostic-2026-10-30.json",
+      "sha256": "8119412D0A9F56D00394483DC22681DDE81AC3872867F56A6424F4361D58C638"
+    },
+    {
+      "path": "tools/mp007-d1d/postcreation-target-attestation-2026-10-30.json",
+      "sha256": "0DD8DC9757264CE29EEE1B9D42CB438E15F957BEF1C77290E91168740273C33E"
+    },
+    {
+      "path": "tools/mp007-d1d/test-postcreation-reconciliation.ps1",
+      "sha256": "6D081E5FA2CC729B66C71932324D3D3EF280C97E3AB2BD5993DFA6C05154C61D"
+    }
+  ],
+  "resourceComparisons": [
+    {
+      "kind": "containers",
+      "identity": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+      "name": "/market_pigeon-postgres-1",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+        "name": "/market_pigeon-postgres-1",
+        "configAndNetworkSha256": "a0bea11df01dbe30d0f91e441cabf09f030d323c00ce5e4331e07cdc86c63060",
+        "status": "running",
+        "started": "2026-10-30T19:09:53.8911997Z",
+        "finished": "2026-10-30T19:09:52.938247Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "market_pigeon_market_pigeon_postgres_data",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      "after": {
+        "id": "140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be",
+        "name": "/market_pigeon-postgres-1",
+        "configAndNetworkSha256": "a0bea11df01dbe30d0f91e441cabf09f030d323c00ce5e4331e07cdc86c63060",
+        "status": "running",
+        "started": "2026-10-30T19:09:53.8911997Z",
+        "finished": "2026-10-30T19:09:52.938247Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "market_pigeon_market_pigeon_postgres_data",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+      "name": "/welcome-to-docker",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+        "name": "/welcome-to-docker",
+        "configAndNetworkSha256": "31b07e425d0ce88481594b0156f1f475adff82b3b92e9f0680e49cf6b6383a56",
+        "status": "exited",
+        "started": "2026-01-09T17:27:21.995789535Z",
+        "finished": "2026-01-09T17:29:57.814569204Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": []
+      },
+      "after": {
+        "id": "1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959",
+        "name": "/welcome-to-docker",
+        "configAndNetworkSha256": "31b07e425d0ce88481594b0156f1f475adff82b3b92e9f0680e49cf6b6383a56",
+        "status": "exited",
+        "started": "2026-01-09T17:27:21.995789535Z",
+        "finished": "2026-01-09T17:29:57.814569204Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": []
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+      "name": "/odoo-odoo-1",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+        "name": "/odoo-odoo-1",
+        "configAndNetworkSha256": "4a02d2ccecd08c346d882484683e6bae14cf30a8564d24a7b641ac0e641fecc0",
+        "status": "exited",
+        "started": "2026-03-13T12:14:34.4969203Z",
+        "finished": "2026-03-13T12:14:42.7855391Z",
+        "exitCode": 137,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+            "destination": "/mnt/extra-addons"
+          },
+          {
+            "type": "volume",
+            "name": "odoo_odoo-data",
+            "destination": "/var/lib/odoo"
+          }
+        ]
+      },
+      "after": {
+        "id": "676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183",
+        "name": "/odoo-odoo-1",
+        "configAndNetworkSha256": "4a02d2ccecd08c346d882484683e6bae14cf30a8564d24a7b641ac0e641fecc0",
+        "status": "exited",
+        "started": "2026-03-13T12:14:34.4969203Z",
+        "finished": "2026-03-13T12:14:42.7855391Z",
+        "exitCode": 137,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+            "destination": "/mnt/extra-addons"
+          },
+          {
+            "type": "volume",
+            "name": "odoo_odoo-data",
+            "destination": "/var/lib/odoo"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+      "name": "/eco-postgres",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+        "name": "/eco-postgres",
+        "configAndNetworkSha256": "4688d6d492e2bf192b0f79e9c005e1508828f5a66ddad53aa0a89f292aebd689",
+        "status": "exited",
+        "started": "2026-03-13T12:40:31.1167747Z",
+        "finished": "2026-09-21T10:48:56.5385338Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      "after": {
+        "id": "6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981",
+        "name": "/eco-postgres",
+        "configAndNetworkSha256": "4688d6d492e2bf192b0f79e9c005e1508828f5a66ddad53aa0a89f292aebd689",
+        "status": "exited",
+        "started": "2026-03-13T12:40:31.1167747Z",
+        "finished": "2026-09-21T10:48:56.5385338Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+      "name": "/odoo-db-1",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+        "name": "/odoo-db-1",
+        "configAndNetworkSha256": "c0462257f357cd2e7efefe8ff08f7070da241a9a8e314436a2822a93b3e2fc62",
+        "status": "exited",
+        "started": "2026-02-06T13:08:49.623328931Z",
+        "finished": "2026-03-13T12:14:33.7210499Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "odoo_odoo-db",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      "after": {
+        "id": "7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832",
+        "name": "/odoo-db-1",
+        "configAndNetworkSha256": "c0462257f357cd2e7efefe8ff08f7070da241a9a8e314436a2822a93b3e2fc62",
+        "status": "exited",
+        "started": "2026-02-06T13:08:49.623328931Z",
+        "finished": "2026-03-13T12:14:33.7210499Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "odoo_odoo-db",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+      "name": "/multi-container-app-todo-database-1",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+        "name": "/multi-container-app-todo-database-1",
+        "configAndNetworkSha256": "9299cbbeab101a1e5b51904420c9515e903f977550f7f18fd316241741874cc0",
+        "status": "exited",
+        "started": "2026-01-09T18:26:50.907029962Z",
+        "finished": "2026-01-09T18:34:17.394864731Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+            "destination": "/data/configdb"
+          },
+          {
+            "type": "volume",
+            "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+            "destination": "/data/db"
+          }
+        ]
+      },
+      "after": {
+        "id": "8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27",
+        "name": "/multi-container-app-todo-database-1",
+        "configAndNetworkSha256": "9299cbbeab101a1e5b51904420c9515e903f977550f7f18fd316241741874cc0",
+        "status": "exited",
+        "started": "2026-01-09T18:26:50.907029962Z",
+        "finished": "2026-01-09T18:34:17.394864731Z",
+        "exitCode": 0,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+            "destination": "/data/configdb"
+          },
+          {
+            "type": "volume",
+            "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+            "destination": "/data/db"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+      "name": "/multi-container-app-todo-app-1",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+        "name": "/multi-container-app-todo-app-1",
+        "configAndNetworkSha256": "379a6610c37dacb80bd4c40c30eb68d6371a4e8db7a2b7d9f49ee8273b410159",
+        "status": "exited",
+        "started": "2026-01-09T18:30:41.079468797Z",
+        "finished": "2026-01-09T18:34:17.003407056Z",
+        "exitCode": 143,
+        "restarts": 0,
+        "mounts": []
+      },
+      "after": {
+        "id": "995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329",
+        "name": "/multi-container-app-todo-app-1",
+        "configAndNetworkSha256": "379a6610c37dacb80bd4c40c30eb68d6371a4e8db7a2b7d9f49ee8273b410159",
+        "status": "exited",
+        "started": "2026-01-09T18:30:41.079468797Z",
+        "finished": "2026-01-09T18:34:17.003407056Z",
+        "exitCode": 143,
+        "restarts": 0,
+        "mounts": []
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+      "name": "/market-pigeon-postgres",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+        "name": "/market-pigeon-postgres",
+        "configAndNetworkSha256": "44dfd28d54d416bff0dff25bf88d180ae5f12374ccec9fa62efa77187ef6ca59",
+        "status": "exited",
+        "started": "2026-09-30T12:58:51.724699033Z",
+        "finished": "2026-10-01T17:45:11.4769959Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "market-pigeon-pgdata",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      },
+      "after": {
+        "id": "d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe",
+        "name": "/market-pigeon-postgres",
+        "configAndNetworkSha256": "44dfd28d54d416bff0dff25bf88d180ae5f12374ccec9fa62efa77187ef6ca59",
+        "status": "exited",
+        "started": "2026-09-30T12:58:51.724699033Z",
+        "finished": "2026-10-01T17:45:11.4769959Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": [
+          {
+            "type": "volume",
+            "name": "market-pigeon-pgdata",
+            "destination": "/var/lib/postgresql/data"
+          }
+        ]
+      }
+    },
+    {
+      "kind": "containers",
+      "identity": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+      "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+        "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+        "configAndNetworkSha256": "1b9fddc821bf558360c82f39299fd4bb21c3bfb1f15f7117efb3e7e3ad27ff3b",
+        "status": "exited",
+        "started": "2026-10-26T18:24:00.534515697Z",
+        "finished": "2026-10-30T19:09:52.9377446Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": []
+      },
+      "after": {
+        "id": "f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e",
+        "name": "/mp-b2ba-d4c57f8212764b36a98d5f65584c4761",
+        "configAndNetworkSha256": "1b9fddc821bf558360c82f39299fd4bb21c3bfb1f15f7117efb3e7e3ad27ff3b",
+        "status": "exited",
+        "started": "2026-10-26T18:24:00.534515697Z",
+        "finished": "2026-10-30T19:09:52.9377446Z",
+        "exitCode": 255,
+        "restarts": 0,
+        "mounts": []
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+      "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+        "sha256": "cd61be77de939308ccd32a8c6275b6858f205a171d3f072538cd48d8ad9c5cb0"
+      },
+      "after": {
+        "name": "16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9",
+        "sha256": "cd61be77de939308ccd32a8c6275b6858f205a171d3f072538cd48d8ad9c5cb0"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+      "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+        "sha256": "08fb2ecd6df0817e3ac6dccd522545db12ff2d190e9f4cc4d7e589c89cd6e0ab"
+      },
+      "after": {
+        "name": "60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69",
+        "sha256": "08fb2ecd6df0817e3ac6dccd522545db12ff2d190e9f4cc4d7e589c89cd6e0ab"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+      "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+        "sha256": "a78035edc4e84e6a8285721932b24d5cd46d43c56cb0ad9379fe2511f943453b"
+      },
+      "after": {
+        "name": "76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9",
+        "sha256": "a78035edc4e84e6a8285721932b24d5cd46d43c56cb0ad9379fe2511f943453b"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+      "name": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+        "sha256": "b779e547d94b21652d1c00d5bb56f4c4c71ac96cc95beabbda925be8cb0a50f2"
+      },
+      "after": {
+        "name": "9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092",
+        "sha256": "b779e547d94b21652d1c00d5bb56f4c4c71ac96cc95beabbda925be8cb0a50f2"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+      "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+        "sha256": "c0529d874f7417dcd57843005065ae6e2dcb35d945128b44c785a8695a850e37"
+      },
+      "after": {
+        "name": "ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd",
+        "sha256": "c0529d874f7417dcd57843005065ae6e2dcb35d945128b44c785a8695a850e37"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+      "name": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+        "sha256": "632e81e2d85af3ef8c47007d7d67b27742c5b9c9139a81b37408b46996cf28ca"
+      },
+      "after": {
+        "name": "e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96",
+        "sha256": "632e81e2d85af3ef8c47007d7d67b27742c5b9c9139a81b37408b46996cf28ca"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "market_pigeon_market_pigeon_postgres_data",
+      "name": "market_pigeon_market_pigeon_postgres_data",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "market_pigeon_market_pigeon_postgres_data",
+        "sha256": "764166a805c8cb0660d48c4373569dfb3f9291946af26240b0f9f1d27bb607f0"
+      },
+      "after": {
+        "name": "market_pigeon_market_pigeon_postgres_data",
+        "sha256": "764166a805c8cb0660d48c4373569dfb3f9291946af26240b0f9f1d27bb607f0"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "market-pigeon-pgdata",
+      "name": "market-pigeon-pgdata",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "market-pigeon-pgdata",
+        "sha256": "aff49f484e7273e87fccaaceeb5be50a57fd4518edd8f46925c8a3c7a01fb970"
+      },
+      "after": {
+        "name": "market-pigeon-pgdata",
+        "sha256": "aff49f484e7273e87fccaaceeb5be50a57fd4518edd8f46925c8a3c7a01fb970"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "odoo_odoo-data",
+      "name": "odoo_odoo-data",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "odoo_odoo-data",
+        "sha256": "4736fb0d2c519a760f0b7d7ff8c1668c02f3cb22fca5a68cdb56d2a249c86c9a"
+      },
+      "after": {
+        "name": "odoo_odoo-data",
+        "sha256": "4736fb0d2c519a760f0b7d7ff8c1668c02f3cb22fca5a68cdb56d2a249c86c9a"
+      }
+    },
+    {
+      "kind": "volumes",
+      "identity": "odoo_odoo-db",
+      "name": "odoo_odoo-db",
+      "exactRecordEqual": true,
+      "before": {
+        "name": "odoo_odoo-db",
+        "sha256": "388a479a94c85f825061d3fe77b2c73ec5057cab6e0999097ba7e68276fb486a"
+      },
+      "after": {
+        "name": "odoo_odoo-db",
+        "sha256": "388a479a94c85f825061d3fe77b2c73ec5057cab6e0999097ba7e68276fb486a"
+      }
+    },
+    {
+      "kind": "networks",
+      "identity": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+      "name": "odoo_default",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+        "name": "odoo_default",
+        "created": "2026-01-23T12:47:36.630394894Z",
+        "sha256": "af892bd51147ab6b41002b5900a176e09792b9dd23ce7b9201f66a7c90ac02be"
+      },
+      "after": {
+        "id": "2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b",
+        "name": "odoo_default",
+        "created": "2026-01-23T12:47:36.630394894Z",
+        "sha256": "af892bd51147ab6b41002b5900a176e09792b9dd23ce7b9201f66a7c90ac02be"
+      }
+    },
+    {
+      "kind": "networks",
+      "identity": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+      "name": "bridge",
+      "exactRecordEqual": false,
+      "before": {
+        "id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+        "name": "bridge",
+        "created": "2026-10-30T19:09:53.8049009Z",
+        "sha256": "1f4336876bc023ce972624277a714c2ead9e7875c123cdb618d96cc9c97217ba"
+      },
+      "after": {
+        "id": "2753f603f6f1cc1f6f88e6a592f9a9472bd751dfa6b1d6c604f5027585fe8280",
+        "name": "bridge",
+        "created": "2026-10-30T19:09:53.8049009Z",
+        "sha256": "66ba49403ebaffe87248dd7989dee222267bb6dcffa414e490d54dde42a7a6a4"
+      }
+    },
+    {
+      "kind": "networks",
+      "identity": "33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036",
+      "name": "none",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036",
+        "name": "none",
+        "created": "2026-01-09T13:24:49.7048737Z",
+        "sha256": "aee9bce3a56eaea91702ac4768ebee759da865888e0f1e1081888f8fe4b74e44"
+      },
+      "after": {
+        "id": "33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036",
+        "name": "none",
+        "created": "2026-01-09T13:24:49.7048737Z",
+        "sha256": "aee9bce3a56eaea91702ac4768ebee759da865888e0f1e1081888f8fe4b74e44"
+      }
+    },
+    {
+      "kind": "networks",
+      "identity": "50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4",
+      "name": "multi-container-app_default",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4",
+        "name": "multi-container-app_default",
+        "created": "2026-01-09T18:26:50.400609613Z",
+        "sha256": "acbb41f9f53ed12f0d70c14eee89c617ef15dae6204ac226150bba41c0355bbb"
+      },
+      "after": {
+        "id": "50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4",
+        "name": "multi-container-app_default",
+        "created": "2026-01-09T18:26:50.400609613Z",
+        "sha256": "acbb41f9f53ed12f0d70c14eee89c617ef15dae6204ac226150bba41c0355bbb"
+      }
+    },
+    {
+      "kind": "networks",
+      "identity": "8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d",
+      "name": "host",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d",
+        "name": "host",
+        "created": "2026-01-09T13:24:49.7157603Z",
+        "sha256": "7f0a839d9f1f293510383a9c5250814536f007096ae18524615f890fed15c757"
+      },
+      "after": {
+        "id": "8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d",
+        "name": "host",
+        "created": "2026-01-09T13:24:49.7157603Z",
+        "sha256": "7f0a839d9f1f293510383a9c5250814536f007096ae18524615f890fed15c757"
+      }
+    },
+    {
+      "kind": "networks",
+      "identity": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+      "name": "market_pigeon_default",
+      "exactRecordEqual": true,
+      "before": {
+        "id": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+        "name": "market_pigeon_default",
+        "created": "2026-10-01T17:47:12.465061147Z",
+        "sha256": "d90a37db49c602d460309406371b1a3ae8f6d4e3c6b9c90202912e0c1b8f1e5c"
+      },
+      "after": {
+        "id": "8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb",
+        "name": "market_pigeon_default",
+        "created": "2026-10-01T17:47:12.465061147Z",
+        "sha256": "d90a37db49c602d460309406371b1a3ae8f6d4e3c6b9c90202912e0c1b8f1e5c"
+      }
+    }
+  ],
+  "bridgeFieldDifferences": [
+    {
+      "path": "/Containers/eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+      "beforePresent": false,
+      "afterPresent": true,
+      "before": null,
+      "after": {
+        "Name": "mp-b2ba-2dfeca7d1fec41d28e210f9c013ead09",
+        "EndpointID": "4645c41ef97af71e10d8c27d506e1a793b5dd04123115e33085c0a6bf84f1010",
+        "MacAddress": "16:02:5d:b2:5c:89",
+        "IPv4Address": "172.17.0.2/16",
+        "IPv6Address": ""
+      }
+    },
+    {
+      "path": "/Status/IPAM/Subnets/172.17.0.0~116/DynamicIPsAvailable",
+      "beforePresent": true,
+      "afterPresent": true,
+      "before": 65533,
+      "after": 65532
+    },
+    {
+      "path": "/Status/IPAM/Subnets/172.17.0.0~116/IPsInUse",
+      "beforePresent": true,
+      "afterPresent": true,
+      "before": 3,
+      "after": 4
+    }
+  ],
+  "beforeBridgeSha256": "1f4336876bc023ce972624277a714c2ead9e7875c123cdb618d96cc9c97217ba",
+  "currentBridgeSha256": "92e47e563b1904f402e34a35d89ee2640addd64d2fea9a67b776c96c42a56b62",
+  "endpointOnlyExcludedBridgeSha256": "66ba49403ebaffe87248dd7989dee222267bb6dcffa414e490d54dde42a7a6a4",
+  "strictInverseAccountingBridgeSha256": "1f4336876bc023ce972624277a714c2ead9e7875c123cdb618d96cc9c97217ba",
+  "target": {
+    "id": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+    "ownershipNonce": "2dfeca7d1fec41d28e210f9c013ead09",
+    "purpose": "mp007-d1d-prepared",
+    "host": "127.0.0.1",
+    "port": 53780,
+    "checks": {
+      "fullIdAndCid": true,
+      "nameAndOwnership": true,
+      "image": true,
+      "command": true,
+      "entrypoint": true,
+      "environment": true,
+      "memoryCpuPids": true,
+      "isolation": true,
+      "storage": true,
+      "logging": true,
+      "port": true,
+      "networkCrossAttestation": true,
+      "runningWithoutRestart": true,
+      "creationReceipt": true,
+      "manifestUnchanged": true
+    },
+    "dockerHealth": "healthy"
+  },
+  "limitation": "The original failing post-creation snapshot was not exported. The same failure is reproduced now, and exact current differences are authenticated against the accepted before-image; transient changes in the uncaptured interval cannot be reconstructed. Docker health is not PostgreSQL preflight.",
+  "creationEvents": "The bounded historical Docker events query returned no matching events; no retained event is claimed as corroboration.",
+  "proposal": "Attest the exact owned endpoint against exact-ID container inspection, require all pre-existing endpoint/configuration fields unchanged, and verify precisely one matching IPv4 allocation (used +1, available -1) before inverse accounting. Reject any other delta or schema ambiguity. Preserve original baseline and failure receipts. Do not drop network Status or ignore the bridge.",
+  "comparatorModified": false,
+  "preflightExecuted": false,
+  "databaseConnectionsDispatched": 0,
+  "readiness": {
+    "reconciliation": "PASS",
+    "dockerResourceBlockers": 0,
+    "operatorComparisonCorrectionRequired": true,
+    "separatelyAuthorizedReadOnlyPreflight": "NO_GO_UNTIL_REVIEWED_COMPARISON_CORRECTION",
+    "PD1_08": "NO_GO",
+    "D1Operational": "NO_GO",
+    "fullD5": "NO_GO",
+    "productionB2CB": "NO_GO"
+  },
+  "tests": {
+    "passed": 91,
+    "failed": 0,
+    "results": [
+      {
+        "name": "accepted file retains original SHA256",
+        "passed": true
+      },
+      {
+        "name": "captured fixture bridge exactly authenticates against accepted hash",
+        "passed": true
+      },
+      {
+        "name": "before bridge exactly authenticates against accepted hash",
+        "passed": true
+      },
+      {
+        "name": "first snapshot evidence authenticates",
+        "passed": true
+      },
+      {
+        "name": "second snapshot evidence authenticates",
+        "passed": true
+      },
+      {
+        "name": "repeated live snapshots identical",
+        "passed": true
+      },
+      {
+        "name": "fixed endpoint and daemon unchanged",
+        "passed": true
+      },
+      {
+        "name": "unmodified comparator still refuses observed mismatch",
+        "passed": true
+      },
+      {
+        "name": "containers exact protected identity set",
+        "passed": true
+      },
+      {
+        "name": "containers: 140c34ce792149c6fc7f3dab1ebf915a3663fa8a0f804232dae1ac62f72ab1be complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: 1ae3a23d41e57d79ff6e349c60338a03bbae2694a29e38a10ead1b5c14b45959 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: 676c1761e8634ecbc61488a21fc43599079a2747f36780834ff1dbfd3a87f183 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: 6e93503baf4ff62998f29961b7ceac7e20c7f831111b59ac65d63f5577dbe981 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: 7a4292a29de62435bd699470d47215e2cb2e3a7639c1188b85e57112f94c2832 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: 8ecb4dd60ad372e5eb20f0753e008381343a298c1e8a39eebaff69ffdb503f27 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: 995149cd8cecf9c74b25100b0501a8a02bef464f54b6fc4e23aadb478440c329 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: d8a1eb51dcbd2dd51fe216d7810df1679f750f0f78ba873240d23e698b4a5ebe complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "containers: f6da103961361952e9d0531f28c2c71f8c9fe554f93dd38a4f0ebe6cd516af7e complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes exact protected identity set",
+        "passed": true
+      },
+      {
+        "name": "volumes: 16eb15b5fafe3bb52d402df2c8c2463fce9f29cdd0661ac33604608aa6794db9 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: 60f4cde9650ab83fa74f8d606e64529a66fb1887bd0dee3c341cc2f4336e5a69 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: 76a0e677a28342023b6b4e71caa9cee11ab49339c785e2393f935ea844f8ddf9 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: 9ca40431fb01296d2584fccafe46431d3900fd0d0c4e21c42bcd5a06b8c8e092 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: ba9e5af5280ec313825875cf9583d122b0100dd0e2788c8611118419e8751dfd complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: e7867087cc4cba53adaa01872456bef2e20ec01859641960f99701a598820c96 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: market_pigeon_market_pigeon_postgres_data complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: market-pigeon-pgdata complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: odoo_odoo-data complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "volumes: odoo_odoo-db complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "networks exact protected identity set",
+        "passed": true
+      },
+      {
+        "name": "networks: 2383bf727cb2354d58edbb8c604280ad2ad337c1ace3144e1232052633c5364b complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "only bridge hash differs; bridge identity/name/creation unchanged",
+        "passed": true
+      },
+      {
+        "name": "networks: 33feb9c2bddf3e528696dfe6c3683ffdf1607fa7d9d2f4f92cfb1767d8fbd036 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "networks: 50e490979faf4cda6fc47f571c9a42473a2eb9d79a3c68dea16a83b250282dc4 complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "networks: 8500664d54e7dfa70e6a41b2aeeef52ff055fd3e49a5adf52c2220c67226947d complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "networks: 8e7c08ddd9dd5e8dd9ab6974e9b52a20a1cc00deba36670d91966b8b2f6cfacb complete protected record unchanged",
+        "passed": true
+      },
+      {
+        "name": "exactly the owned endpoint and two allocation counters differ",
+        "passed": true
+      },
+      {
+        "name": "strict inverse accounting reproduces full original bridge hash",
+        "passed": true
+      },
+      {
+        "name": "strict reconciled snapshot reproduces entire accepted inventory hash",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 1",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 2",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 3",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 4",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 5",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 6",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 7",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 8",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 9",
+        "passed": true
+      },
+      {
+        "name": "repeat exact-target projection 10",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: network identity",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: network creation",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: network labels",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: network driver option",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: network IPAM gateway",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: extra endpoint",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: changed owned endpoint ID",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: changed owned endpoint MAC",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: changed owned endpoint IP",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: excess used allocation",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: excess available allocation",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: extra subnet status",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: extra status metadata",
+        "passed": true
+      },
+      {
+        "name": "deny mutation: missing owned endpoint",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: fullIdAndCid",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: nameAndOwnership",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: image",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: command",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: entrypoint",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: environment",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: memoryCpuPids",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: isolation",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: storage",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: logging",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: port",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: networkCrossAttestation",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: runningWithoutRestart",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: creationReceipt",
+        "passed": true
+      },
+      {
+        "name": "independent target attestation: manifestUnchanged",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1d/inventory.ps1",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1d/accepted-inventory-2026-10-30.json",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1d/verify-target.mjs",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: packages/db/test/metadataPortableD1PreparedVerifier.ts",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: packages/db/test/metadataPortableD1Support.ts",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1b/provisioning-evidence.json",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1b/safe-rerun-preflight-2026-10-27.json",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1b/safe-rerun-execution-2026-10-27.json",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1c/process-attempt-2026-10-28.json",
+        "passed": true
+      },
+      {
+        "name": "retained artifact: tools/mp007-d1c/process-execution-2026-10-28.json",
+        "passed": true
+      },
+      {
+        "name": "original dispatch marker unchanged",
+        "passed": true
+      },
+      {
+        "name": "original execution receipt unchanged",
+        "passed": true
+      },
+      {
+        "name": "accepted baseline not overwritten",
+        "passed": true
+      }
+    ]
+  }
+}

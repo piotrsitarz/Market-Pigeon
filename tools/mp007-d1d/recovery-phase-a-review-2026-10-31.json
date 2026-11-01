@@ -1,0 +1,51 @@
+{
+  "event": "d1d_phase_a_stop_review",
+  "reviewedUtc": "2026-10-31T19:17:49.231Z",
+  "result": "STOPPED_BEFORE_SQL_NO_RETRY",
+  "evidence": {
+    "path": "tools/mp007-d1d/recovery-phase-a-execution-2026-10-31.json",
+    "sha256": "95455CDA5BEC6D53634297C22BFABF8693D4C7DECDC3106713A0C67FD9B22E63"
+  },
+  "head": "892308907839c1264a860be86cfe0ff24dadf792",
+  "target": {
+    "containerId": "eb08b72a308a0757a6feab6f26ac49685612c00372b29e1d30e60b31d8f4716d",
+    "nonce": "2dfeca7d1fec41d28e210f9c013ead09",
+    "host": "127.0.0.1",
+    "port": 53780
+  },
+  "failure": {
+    "stage": "corrected_inventory",
+    "code": "D1_INVENTORY_EXCLUSION_NETWORK",
+    "exactNetworkSubcondition": "NOT_EXPORTED_NO_FURTHER_INSPECTION"
+  },
+  "accounting": {
+    "operatorInvocations": 1,
+    "phaseAHelperInvocations": 0,
+    "sqlConnections": 0,
+    "sqlDispatches": 0,
+    "rollbackDispatches": 0,
+    "rollbackAcknowledgments": 0,
+    "automaticRetries": 0
+  },
+  "verification": {
+    "sourcePins": 15,
+    "historicalEvidenceHashes": 5,
+    "acceptedBaselineFileUnchanged": true,
+    "currentHistoricalDockerInventory": "INCOMPLETE",
+    "freshPrivateManifest": "NOT_REACHED",
+    "freshSqlSystemIdentifier": "NOT_RUN",
+    "exactPreparedTuple": "NOT_RECHECKED",
+    "independentPreparedLockAbsence": "NOT_RUN",
+    "probeCheckpointState": "NOT_RUN"
+  },
+  "fixtureCleanupExecuted": false,
+  "admissionExecuted": false,
+  "D1SuitesExecuted": false,
+  "containerLifecycleActionExecuted": false,
+  "remainingFixtureState": "LAST_KNOWN_RETAINED_NOT_FRESHLY_VERIFIED",
+  "phaseBCleanup": "NO_GO",
+  "nextRequirement": "SEPARATELY_AUTHORIZED_READONLY_INVENTORY_RECONCILIATION",
+  "D1Operational": "NO_GO",
+  "fullD5": "NO_GO",
+  "productionB2CB": "NO_GO"
+}
