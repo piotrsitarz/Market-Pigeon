@@ -79,7 +79,9 @@ export async function verifyPreparedTarget(args: readonly string[], deps = depen
       limits.NanoCpus === 1_000_000_000 &&
       limits.PidsLimit === 64 &&
       limits.RestartPolicy.Name === "no" &&
-      limits.Tmpfs["/var/lib/postgresql/data"] === "rw,size=256m" &&
+      (target.storage
+        ? Object.keys(limits.Tmpfs ?? {}).length === 0
+        : limits.Tmpfs["/var/lib/postgresql/data"] === "rw,size=256m") &&
       limits.LogConfig.Type === "local" &&
       limits.LogConfig.Config["max-size"] === "1m" &&
       limits.LogConfig.Config["max-file"] === "1" &&
@@ -95,7 +97,10 @@ export async function verifyPreparedTarget(args: readonly string[], deps = depen
     "/var/lib/postgresql/data",
   ]);
   const system = control.match(/Database system identifier:\s+(\d{10,20})/)?.[1];
-  requireD1(system, "D1_PREFLIGHT_SYSTEM_ID");
+  requireD1(
+    system && (!target.storage || system === target.storage.systemIdentifier),
+    "D1_PREFLIGHT_SYSTEM_ID",
+  );
   const config = { ...baseConfig(target), options: "-c default_transaction_read_only=on" };
   const wrong = new pg.Client({ ...config, password: "invalid-" + target.target.password });
   wrong.on("error", () => {});

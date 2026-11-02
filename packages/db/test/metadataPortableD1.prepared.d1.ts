@@ -15,6 +15,7 @@ import {
   within,
   type Fixture,
 } from "./metadataPortableD1Support.js";
+import { fingerprint } from "./metadataPortableD1Persistent.js";
 
 describe("Portable D1 prepared transaction lock retention", () => {
   let f: Fixture;
@@ -72,6 +73,7 @@ describe("Portable D1 prepared transaction lock retention", () => {
     const old = await newInvocation(f);
     runs.push(old);
     const before = preparedControl(await f.state());
+    report("PD1-08-baseline", { controlSha256: fingerprint(before) });
     const w = await old.begin();
     await w.guard();
     await w.insert(1);
@@ -79,6 +81,7 @@ describe("Portable D1 prepared transaction lock retention", () => {
     await w.projection();
     await w.checkpoint([1], await w.revision(), 1);
     const { owned, pid } = await f.prepare(w);
+    report("PD1-08-prepared-identity", { ...owned, originatingPid: pid });
     await old.close();
     await f.barrier(() => f.backendGone(pid, "prepared.backend-gone"), "PREPARED_BACKEND_GONE");
     requirePreparedCensus(await f.preparedCensus("prepared.detached"), owned);
@@ -127,6 +130,7 @@ describe("Portable D1 prepared transaction lock retention", () => {
     requirePreparedCensus(await f.preparedCensus("prepared.after-resolution"));
     expect(await f.probes()).toEqual([]);
     expect(preparedControl(await f.state())).toEqual(before); // Includes checkpoint, manifest and revision.
+    await f.auditPreparedResolution(before);
 
     const next = await newInvocation(f, "RECOVER");
     runs.push(next);
@@ -158,5 +162,6 @@ describe("Portable D1 prepared transaction lock retention", () => {
       commitPrepared: "UNPROVED",
       completeAcquireBudget: "UNPROVED",
     });
+    f.completePreparedProof();
   });
 });
