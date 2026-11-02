@@ -13,6 +13,20 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { checkTarget, inspectTarget, type TestTarget } from "./postgresHarness.js";
 import { localDocker, parseDockerJson, toolEnvironment } from "./dockerTestSupport.js";
+import {
+  inspectPersistentTarget,
+  requireCapacityApproval,
+  requireCreationReceipt,
+  validatePersistentStorage,
+  type PersistentStorage,
+} from "./metadataPortableD1Persistent.js";
+import {
+  RESOLUTION_AUDIT_SQL,
+  requireResolutionAudit,
+  resolutionAuditIdentity,
+  type ResolutionAuditIdentity,
+} from "./metadataPortableD1ResolutionAudit.js";
+import { boundedNative } from "./metadataPortableD1Native.js";
 
 export const LIMITS = Object.freeze({
   sql: 96,
@@ -41,7 +55,7 @@ export type Group = (typeof GROUPS)[number];
 export type Profile = "ACQUIRE" | "RECOVER" | "HOLD";
 export type Phase = "C" | "O" | "F" | "R" | "H";
 export type Target =
-  | { kind: "docker"; target: TestTarget }
+  | { kind: "docker"; target: TestTarget; storage?: PersistentStorage }
   | {
       kind: "native";
       nonce: string;
@@ -128,7 +142,7 @@ export function validateTarget(value: unknown): Target {
   requireD1(value && typeof value === "object" && !Array.isArray(value), "D1_TARGET_INVALID");
   const t = value as Target;
   if (t.kind === "docker") {
-    keys(t, ["kind", "target"]);
+    keys(t, ["kind", "target", "storage"]);
     requireD1(t.target && t.target.ci === false, "D1_PRIVATE_LOCAL_CONTAINER_REQUIRED");
     keys(t.target, [
       "containerId",
@@ -143,6 +157,19 @@ export function validateTarget(value: unknown): Target {
     checkTarget(t.target);
     // Full independent inspection is mandatory in verifyTarget, before any SQL.
     requireD1(/^[0-9a-f]{32}$/.test(t.target.runId), "D1_TARGET_INVALID");
+    if (t.storage !== undefined) {
+      validatePersistentStorage(t.storage, t.target.runId);
+      requireD1(
+        localAbsolutePath(t.storage.capacity.approvalFile) &&
+          !/^\.env(?:\.|$)/i.test(path.basename(t.storage.capacity.approvalFile)),
+        "D1_CAPACITY_APPROVAL_REQUIRED",
+      );
+      requireD1(
+        localAbsolutePath(t.storage.creationReceiptFile) &&
+          !/^\.env(?:\.|$)/i.test(path.basename(t.storage.creationReceiptFile)),
+        "D1_PERSISTENT_CREATION_RECEIPT",
+      );
+    }
   } else {
     requireD1(t.kind === "native", "D1_TARGET_INVALID");
     keys(t, [
@@ -373,31 +400,73 @@ async function verifyNative(t: Extract<Target, { kind: "native" }>) {
     "D1_NATIVE_SYSTEM_MISMATCH",
   );
 }
-export async function verifyTarget(input: unknown, a: Authorization): Promise<Target> {
+export async function verifyTarget(
+  input: unknown,
+  a: Authorization,
+  deadline = Date.now() + 45_000,
+): Promise<Target> {
   authorize(a);
   const t = validateTarget(input);
   if (t.kind === "docker") {
-    await inspectTarget(t.target);
-    const info = parseDockerJson<Parameters<typeof requireDockerStorage>[0][]>(
-      await localDocker(t.target.dockerEndpoint).run("inspect", ["inspect", t.target.containerId]),
-      "inspect",
-    );
-    requireD1(info.length === 1, "D1_DOCKER_STORAGE_UNVERIFIED");
-    requireDockerStorage(info[0]);
-    const control = await localDocker(t.target.dockerEndpoint).run("version", [
+    if (t.storage) {
+      requireD1(a.group === "prepared", "D1_PERSISTENT_PREPARED_ONLY");
+      requireCapacityApproval(
+        await readBoundedFile(t.storage.capacity.approvalFile, 4096),
+        t.storage,
+        t.target.runId,
+      );
+      requireCreationReceipt(
+        await readBoundedFile(t.storage.creationReceiptFile, 16_384),
+        t.storage,
+        t.target,
+      );
+      await inspectPersistentTarget(
+        t.target,
+        t.storage,
+        0,
+        Math.min(deadline, Date.now() + 35_000),
+      );
+    } else {
+      await inspectTarget(t.target);
+      const info = parseDockerJson<Parameters<typeof requireDockerStorage>[0][]>(
+        await localDocker(t.target.dockerEndpoint).run("inspect", [
+          "inspect",
+          t.target.containerId,
+        ]),
+        "inspect",
+      );
+      requireD1(info.length === 1, "D1_DOCKER_STORAGE_UNVERIFIED");
+      requireDockerStorage(info[0]);
+    }
+    const controlArgs = [
       "exec",
       t.target.containerId,
       "env",
       "LC_ALL=C",
       "pg_controldata",
       "/var/lib/postgresql/data",
-    ]);
+    ];
+    const control = t.storage
+      ? await boundedNative({
+          file: "docker",
+          args: ["--host", t.target.dockerEndpoint, ...controlArgs],
+          deadline,
+          maxBytes: 16_384,
+        })
+      : await localDocker(t.target.dockerEndpoint).run("version", controlArgs);
     const system = control.match(/Database system identifier:\s+(\d{10,20})/)?.[1];
     requireD1(system, "D1_DOCKER_SYSTEM_UNVERIFIED");
+    requireD1(!t.storage || system === t.storage.systemIdentifier, "D1_PERSISTENT_SYSTEM_MISMATCH");
     verifiedSystemIdentifiers.set(t, system);
   } else await verifyNative(t);
   if (t.kind === "native") verifiedSystemIdentifiers.set(t, t.systemIdentifier);
-  if (t.kind === "docker") Object.freeze(t.target);
+  if (t.kind === "docker") {
+    Object.freeze(t.target);
+    if (t.storage) {
+      Object.freeze(t.storage.capacity);
+      Object.freeze(t.storage);
+    }
+  }
   Object.freeze(t);
   verifiedTargets.add(t);
   return t;
@@ -1417,7 +1486,10 @@ export class Fixture {
   readonly gid = `mp_d1_${randomUUID().replaceAll("-", "")}`;
   private prepared = false;
   private preparedUncertain = false;
+  private preparedAuditPending = false;
+  private preparedProofPending = false;
   private preparedIdentity?: PreparedIdentity;
+  private resolutionIdentity?: ResolutionAuditIdentity;
   private invocationDispatches = 0;
   private childReservations = 0;
   private childConnections = 0;
@@ -1448,7 +1520,7 @@ export class Fixture {
       config.user!,
     );
   }
-  private async connect(config: pg.ClientConfig, rejectPassword = false) {
+  private async connect(config: pg.ClientConfig, rejectPassword = false, requestMs = 500) {
     authorize(this.authorization);
     requireD1(verifiedTargets.has(this.target), "D1_TARGET_NOT_INDEPENDENTLY_VERIFIED");
     requireD1(
@@ -1465,7 +1537,7 @@ export class Fixture {
     this.clients.add(connection);
     this.connectionAttempts++;
     try {
-      await within(c.connect(), 500, () => {
+      await within(c.connect(), Math.min(500, requestMs), () => {
         void connection.close().catch(() => {});
       });
       requireD1(
@@ -1634,6 +1706,7 @@ export class Fixture {
           (await realpath(identity.directory)) === (await realpath(this.target.dataDirectory)),
         "D1_NATIVE_DATABASE_IDENTITY",
       );
+    this.resolutionIdentity = resolutionAuditIdentity(this.target, identity.directory);
     const peers = await this.sql(
       "fixture",
       "target.peers",
@@ -1880,6 +1953,8 @@ export class Fixture {
     };
     // A lost PREPARE response is never permission to retry or destroy the fixture.
     this.preparedUncertain = true;
+    this.preparedAuditPending = true;
+    this.preparedProofPending = true;
     requirePreparedCommand(
       await w.query("PREPARE", `PREPARE TRANSACTION '${this.gid}'`),
       "PREPARE",
@@ -1997,13 +2072,81 @@ export class Fixture {
     this.prepared = false;
     this.preparedUncertain = false;
   }
+  async auditPreparedResolution(before: ReturnType<typeof preparedControl>) {
+    requireD1(
+      this.preparedIdentity &&
+        this.preparedAuditPending &&
+        this.resolutionIdentity &&
+        !this.prepared &&
+        !this.preparedUncertain,
+      "D1_RESOLUTION_AUDIT_GATE",
+    );
+    // A fresh read-only backend, independent of the worker, resolver and observer.
+    // One counted SELECT and its connection/close fit the ORIGINAL case limits.
+    const connection = await this.connect(
+      {
+        ...baseConfig(this.target),
+        database: this.database,
+        options: "-c default_transaction_read_only=on",
+        application_name: "mp-d1d-independent-resolution-audit",
+      },
+      false,
+      Math.max(0, LIMITS.case - (performance.now() - this.started)),
+    );
+    try {
+      const result = await this.sql(
+        "observer",
+        "prepared.independent-resolution-audit",
+        RESOLUTION_AUDIT_SQL,
+        [this.preparedIdentity.xid],
+        connection,
+      );
+      requireResolutionAudit(result, {
+        database: this.database,
+        role: baseConfig(this.target).user!,
+        system: verifiedSystemIdentifiers.get(this.target)!,
+        owner: this.roles.owner,
+        before,
+        identity: this.resolutionIdentity,
+      });
+    } finally {
+      await connection.close(
+        Math.max(1, Math.min(500, LIMITS.case - (performance.now() - this.started))),
+      );
+    }
+    this.preparedAuditPending = false;
+    report("PD1-08-independent-resolution-audit", {
+      readOnly: true,
+      sqlDispatches: 1,
+      preparedAbsent: true,
+      locksAbsent: true,
+      probeAbsent: true,
+      controlUnchanged: true,
+    });
+  }
+  completePreparedProof() {
+    requireD1(
+      this.preparedIdentity &&
+        this.preparedProofPending &&
+        !this.preparedAuditPending &&
+        !this.prepared &&
+        !this.preparedUncertain,
+      "D1_RESOLUTION_AUDIT_GATE",
+    );
+    this.preparedProofPending = false;
+  }
   close() {
     return (this.closePromise ??= this.dispose());
   }
   private async dispose() {
     this.cleanupStarted = true;
     const deadline = performance.now() + LIMITS.setupCleanup;
-    let uncertain = this.ddlUncertain || this.prepared || this.preparedUncertain;
+    let uncertain =
+      this.ddlUncertain ||
+      this.prepared ||
+      this.preparedUncertain ||
+      this.preparedAuditPending ||
+      this.preparedProofPending;
     for (const c of [...this.clients].filter((c) => c !== this.admin && c !== this.observer)) {
       try {
         await c.close(Math.max(1, deadline - performance.now()));
