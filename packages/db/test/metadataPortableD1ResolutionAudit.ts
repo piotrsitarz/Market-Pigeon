@@ -1,5 +1,29 @@
 // Import-safe, independently connected post-resolution checkpoint. No secret fields.
 import { isDeepStrictEqual } from "node:util";
+import { DATA_DIRECTORY } from "./metadataPortableD1Persistent.js";
+import type { Target } from "./metadataPortableD1Support.js";
+
+export type ResolutionAuditIdentity = Readonly<{
+  directory: string;
+  version: "16.x" | 160011;
+}>;
+// Call only after target and SQL identity verification. Native SQL may spell the
+// same verified realpath differently from the manifest; retain that server value.
+export function resolutionAuditIdentity(
+  target: Target,
+  verifiedDirectory: string,
+): ResolutionAuditIdentity {
+  if (
+    typeof verifiedDirectory !== "string" ||
+    !verifiedDirectory ||
+    (target.kind === "docker" && verifiedDirectory !== DATA_DIRECTORY)
+  )
+    throw new Error("D1_RESOLUTION_AUDIT_INCOMPLETE");
+  return Object.freeze({
+    directory: verifiedDirectory,
+    version: target.kind === "docker" && target.storage ? 160011 : "16.x",
+  });
+}
 
 export const RESOLUTION_AUDIT_SQL = `SELECT
  current_database() AS database,session_user AS role,
@@ -25,6 +49,7 @@ type ExpectedSnapshot = {
   system: string;
   owner: string;
   before: unknown;
+  identity: ResolutionAuditIdentity;
 };
 function requireSnapshot(input: unknown, expected: ExpectedSnapshot, retained: boolean) {
   const result = input as { rowCount?: unknown; rows?: Record<string, unknown>[] } | null;
@@ -39,10 +64,17 @@ function requireSnapshot(input: unknown, expected: ExpectedSnapshot, retained: b
     row.role !== expected.role ||
     row.system !== expected.system ||
     row.owner !== expected.owner ||
-    row.version !== 160011 ||
+    !expected.identity ||
+    typeof expected.identity.directory !== "string" ||
+    !expected.identity.directory ||
+    !(expected.identity.version === "16.x"
+      ? Number.isInteger(row.version) &&
+        (row.version as number) >= 160000 &&
+        (row.version as number) < 170000
+      : expected.identity.version === 160011 && row.version === 160011) ||
     row.recovery !== false ||
     row.readonly !== "on" ||
-    row.directory !== "/var/lib/postgresql/data" ||
+    row.directory !== expected.identity.directory ||
     row.sync !== "on" ||
     row.fsync !== "on" ||
     row.full !== "on" ||

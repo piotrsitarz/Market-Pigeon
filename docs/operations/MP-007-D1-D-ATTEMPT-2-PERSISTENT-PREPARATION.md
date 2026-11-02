@@ -307,3 +307,73 @@ capacity limitation and explicit exception proposal, prepared-only contract,
 operator/audit/recovery boundaries, accounting and remaining approvals. No existing
 Markdown, task, Skill, repository instruction, accepted ADR or historical evidence
 was edited.
+
+## PR #44 P2 correction and ancestry verification — 2026-11-02
+
+The shared resolution snapshot originally imposed Docker's exact PostgreSQL 16.11
+and PGDATA path on every target. Native target verification and fixture installation
+already support PostgreSQL 16.x and a manifest-owned data directory, checked by
+realpath. The fixture now captures the verified server directory after that check
+and carries its target-specific version policy into the independent audit. Native
+and existing tmpfs Docker retain the integer 16.x policy; persistent Docker remains
+pinned to numeric version 160011 and `/var/lib/postgresql/data`. The persistent
+storage attestation, immutable image, ownership and capacity requirements are
+unchanged. The separately authorized persistent recovery path supplies the same
+strict policy to both retained and post-resolution snapshots.
+
+Missing expected identity or unsupported policy fails closed. A fixture without
+verified SQL identity cannot open the audit connection or clear its cleanup latch.
+All existing database, role, system, owner, recovery, read-only, durability, prepared
+work, locks, probe and checkpoint checks remain mandatory. No SQL, connection or
+timeout limits were increased. The offline fixture also uses the host's local
+Docker transport so that Linux CI does not receive a Windows named pipe.
+
+Selected offline validation now passes **484/484** tests: attempt-two 194, prepared
+146, portable D1 107, Docker support 26 and PostgreSQL harness 11. The additional
+92 cases cover native and both Docker profiles, valid 16.x patches, malformed or
+unsupported versions, changed or missing identity/configuration/effects, native
+server path spelling, persistent patch pinning and refusal before I/O when verified
+identity is absent. These are stubbed offline results, not native PostgreSQL or
+Docker execution evidence. Strict test TypeScript and scoped lint passed. Formatting
+and diff checks are included in the final review checks.
+
+Fresh remote metadata and fetched refs agree on:
+
+| Ref or relationship                             | Exact commit                               |
+| ----------------------------------------------- | ------------------------------------------ |
+| `origin/main`, PR #43 squash merge              | `428589e7ec129ca0a894f7327436524836263ddc` |
+| PR #44 published head                           | `d1de540901761803203666d8a1a50f464031756a` |
+| Published head's parent, pre-squash PR #43 head | `68062731938edd99eb7c2773cfc8b736e4199713` |
+| Published PR #44 merge base                     | `892308907839c1264a860be86cfe0ff24dadf792` |
+
+The pre-squash PR #43 head and its squash merge have the identical tree
+`0935ad40f869e5d1f9cb7705bad355246dd8ab01`. PR #44 inherited the former without
+incorporating the squash merge as an ancestor. Thus GitHub's three-dot comparison
+repeats the historical PR #43 changes: **68 files, 18,597 additions, 31 deletions**.
+Direct `origin/main`-to-published-head comparison contains only the intended
+**13 files, 3,573 additions, 18 deletions**. The extra 55 paths are already present
+on main, including historical D1-D documents, consumed scripts, evidence and the
+prepared unit-test repair. They must not be deleted or regenerated to shrink the PR.
+
+The minimum correction is a normal merge of the fetched `origin/main` into the
+existing PR branch. `git merge --no-commit --no-ff origin/main` was prepared locally,
+without a commit or push. It resolved automatically, left the index tree identical
+to the published head and preserved the four modified TypeScript files byte-for-byte.
+`MERGE_HEAD` records the exact main commit above; the working changes remain
+uncommitted. Completing that merge in a later authorized commit supplies the missing
+ancestry. A subsequent normal push can update PR #44 without a force-push, rebase,
+reset, historical evidence edit or replacement PR. Until a commit exists, GitHub's
+published comparison necessarily remains unchanged.
+
+PR #44 remains **NO-GO for merge as published** pending inclusion of these fixes
+and the ancestry correction, fresh hosted CI and review. Local preparation is ready
+for that review. No provisioning, PostgreSQL connection, PD1-08, rollback, cleanup,
+staging or production operation was performed. Capacity approval and all runtime
+gates remain separate and unresolved; D1 operational clearance, full D5 feasibility
+and production B2C-B remain NO-GO.
+
+Documentation change report: **modified**
+`docs/operations/MP-007-D1-D-ATTEMPT-2-PERSISTENT-PREPARATION.md`, appending this
+review correction, updated offline results and exact ancestry diagnosis so reviewers
+can assess the compatibility fix and safe branch correction. Historical evidence,
+accepted baselines, ADRs, tasks and repository instructions remain unchanged.

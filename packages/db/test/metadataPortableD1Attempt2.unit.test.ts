@@ -35,6 +35,8 @@ import {
 import {
   RESOLUTION_AUDIT_SQL,
   requireResolutionAudit,
+  requireRetainedSnapshot,
+  resolutionAuditIdentity,
 } from "./metadataPortableD1ResolutionAudit.js";
 import {
   PREPARED_HOLDER_AUDIT_SQL,
@@ -46,6 +48,7 @@ import {
   Connection,
   validateTarget,
   verifyTarget,
+  type Target,
 } from "./metadataPortableD1Support.js";
 import { POSTGRES_IMAGE, type TestTarget } from "./postgresHarness.js";
 import {
@@ -115,7 +118,7 @@ const target: TestTarget = {
   containerId: "b".repeat(64),
   port: 56431,
   runId: nonce,
-  dockerEndpoint: ATTEMPT2_ENDPOINT,
+  dockerEndpoint: process.platform === "win32" ? ATTEMPT2_ENDPOINT : "unix:///var/run/docker.sock",
   user: "mp_b2ba_verify",
   database: "mp_b2ba_bootstrap",
   password: "c".repeat(48),
@@ -593,8 +596,169 @@ const expected = {
   system: "7703000000000000000",
   owner: "owner",
   before: baseline,
+  identity: resolutionAuditIdentity(
+    { kind: "docker", target, storage: specimen().storage },
+    DATA_DIRECTORY,
+  ),
 };
 describe("independent post-resolution and retained-holder audits", () => {
+  const native: Target = {
+    kind: "native",
+    nonce,
+    dataDirectory:
+      process.platform === "win32" ? `C:\\private\\mp-d1-${nonce}` : `/tmp/mp-d1-${nonce}`,
+    postgresBinary:
+      process.platform === "win32" ? "C:\\pgsql\\bin\\postgres.exe" : "/usr/bin/postgres",
+    systemIdentifier: expected.system,
+    pid: 12345,
+    port: 56431,
+    user: "mp_d1_fixture",
+    password: "c".repeat(48),
+    database: "mp_d1_bootstrap",
+  };
+  const targets = [
+    { name: "native", target: native, directory: native.dataDirectory },
+    {
+      name: "tmpfs Docker",
+      target: { kind: "docker" as const, target },
+      directory: DATA_DIRECTORY,
+    },
+    {
+      name: "persistent Docker",
+      target: { kind: "docker" as const, target, storage: specimen().storage },
+      directory: DATA_DIRECTORY,
+    },
+  ];
+  describe.each(targets)("$name target policy", ({ target: selected, directory }) => {
+    const identity = resolutionAuditIdentity(selected, directory);
+    const nativeRole = selected.kind === "native" ? selected.user : selected.target.user;
+    const snapshot = { ...expected, role: nativeRole, identity };
+    const row = { ...audit(), role: nativeRole, directory };
+    const versions = identity.version === 160011 ? [160011] : [160000, 160003, 160011, 160015];
+    it.each(versions)(
+      "accepts verified ownership and PostgreSQL %i for both snapshots",
+      (version) => {
+        expect(() =>
+          requireResolutionAudit({ rowCount: 1, rows: [{ ...row, version }] }, snapshot),
+        ).not.toThrow();
+        expect(() =>
+          requireRetainedSnapshot(
+            { rowCount: 1, rows: [{ ...row, version, prepared: 1, retained_locks: 1 }] },
+            snapshot,
+          ),
+        ).not.toThrow();
+      },
+    );
+    it.each([
+      159999,
+      170000,
+      160011.5,
+      "160011",
+      undefined,
+      null,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ])("rejects unsupported or malformed PostgreSQL version %s", (version) => {
+      expect(() =>
+        requireResolutionAudit({ rowCount: 1, rows: [{ ...row, version }] }, snapshot),
+      ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+      expect(() =>
+        requireRetainedSnapshot(
+          { rowCount: 1, rows: [{ ...row, version, prepared: 1, retained_locks: 1 }] },
+          snapshot,
+        ),
+      ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+    });
+    it.each([
+      "directory",
+      "system",
+      "database",
+      "role",
+      "owner",
+      "readonly",
+      "sync",
+      "fsync",
+      "full",
+      "recovery",
+      "prepared",
+      "retained_locks",
+      "probes",
+      "controls",
+      "control",
+    ])("rejects missing or changed %s under the selected policy", (field) => {
+      for (const value of [undefined, "foreign"])
+        expect(() =>
+          requireResolutionAudit({ rowCount: 1, rows: [{ ...row, [field]: value }] }, snapshot),
+        ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+    });
+  });
+  it("retains the native server directory spelling already matched by realpath verification", () => {
+    const directory = `${native.dataDirectory}/.`;
+    const identity = resolutionAuditIdentity(native, directory);
+    expect(() =>
+      requireResolutionAudit(
+        { rowCount: 1, rows: [{ ...audit(), directory, version: 160003 }] },
+        { ...expected, identity },
+      ),
+    ).not.toThrow();
+    expect(() =>
+      requireResolutionAudit(
+        { rowCount: 1, rows: [{ ...audit(), directory: native.dataDirectory }] },
+        { ...expected, identity },
+      ),
+    ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+  });
+  it.each([160000, 160010, 160012])(
+    "keeps persistent Docker pinned to 16.11 instead of accepting %i",
+    (version) => {
+      expect(() =>
+        requireResolutionAudit({ rowCount: 1, rows: [{ ...audit(), version }] }, expected),
+      ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+      expect(() =>
+        requireRetainedSnapshot(
+          { rowCount: 1, rows: [{ ...audit(), version, prepared: 1, retained_locks: 1 }] },
+          expected,
+        ),
+      ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+    },
+  );
+  it.each([undefined, "", "/foreign", native.dataDirectory])(
+    "refuses an unverified Docker directory %s",
+    (directory) => {
+      expect(() =>
+        resolutionAuditIdentity({ kind: "docker", target }, directory as string),
+      ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+    },
+  );
+  it.each([
+    undefined,
+    {},
+    { directory: DATA_DIRECTORY },
+    { directory: DATA_DIRECTORY, version: "17.x" },
+    { directory: "", version: 160011 },
+  ])("refuses missing or unsupported expected identity %#", (identity) => {
+    expect(() =>
+      requireResolutionAudit({ rowCount: 1, rows: [audit()] }, {
+        ...expected,
+        identity,
+      } as typeof expected),
+    ).toThrow("D1_RESOLUTION_AUDIT_INCOMPLETE");
+  });
+  it("refuses the fixture audit before any I/O if verified SQL identity was never established", async () => {
+    const f = new Fixture(native, {
+      group: "prepared",
+      phrase: EXECUTION_PHRASE,
+      resolvePrepared: true,
+    });
+    Reflect.set(f, "preparedIdentity", { xid: "42" });
+    Reflect.set(f, "preparedAuditPending", true);
+    await expect(f.auditPreparedResolution(baseline)).rejects.toThrow("D1_RESOLUTION_AUDIT_GATE");
+    expect(boundaries.open).not.toHaveBeenCalled();
+    expect(boundaries.spawn).not.toHaveBeenCalled();
+    expect(pg.Client.prototype.connect).not.toHaveBeenCalled();
+    expect(Reflect.get(f, "preparedAuditPending")).toBe(true);
+    expect(f.trace).toEqual([]);
+  });
   it("checks rollback effects and checkpoint while the fixture exists", () => {
     expect(() => requireResolutionAudit({ rowCount: 1, rows: [audit()] }, expected)).not.toThrow();
     expect(RESOLUTION_AUDIT_SQL).toContain("FROM mp_d1.probe");

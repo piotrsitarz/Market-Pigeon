@@ -43,6 +43,7 @@ import {
   RESOLUTION_AUDIT_SQL,
   requireResolutionAudit,
   requireRetainedSnapshot,
+  resolutionAuditIdentity,
 } from "./metadataPortableD1ResolutionAudit.js";
 
 export type RecoveryReview = {
@@ -345,6 +346,7 @@ export async function recoverOwnedPreparedOnce(input: {
         system: target.storage!.systemIdentifier,
         owner,
         before,
+        identity: resolutionAuditIdentity(target, row.directory),
       });
     });
     await session(false, async (client) => {
@@ -360,12 +362,14 @@ export async function recoverOwnedPreparedOnce(input: {
       rollbackAcknowledged = true;
     });
     await session(true, async (client) => {
-      requireResolutionAudit(await query(client, RESOLUTION_AUDIT_SQL, [review.prepared.xid]), {
+      const result = await query(client, RESOLUTION_AUDIT_SQL, [review.prepared.xid]);
+      requireResolutionAudit(result, {
         database: review.prepared.database,
         role: target.target.user,
         system: target.storage!.systemIdentifier,
         owner,
         before,
+        identity: resolutionAuditIdentity(target, "/var/lib/postgresql/data"),
       });
     });
     await inspectPersistentTarget(

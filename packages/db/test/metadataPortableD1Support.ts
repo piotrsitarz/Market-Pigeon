@@ -23,6 +23,8 @@ import {
 import {
   RESOLUTION_AUDIT_SQL,
   requireResolutionAudit,
+  resolutionAuditIdentity,
+  type ResolutionAuditIdentity,
 } from "./metadataPortableD1ResolutionAudit.js";
 import { boundedNative } from "./metadataPortableD1Native.js";
 
@@ -1487,6 +1489,7 @@ export class Fixture {
   private preparedAuditPending = false;
   private preparedProofPending = false;
   private preparedIdentity?: PreparedIdentity;
+  private resolutionIdentity?: ResolutionAuditIdentity;
   private invocationDispatches = 0;
   private childReservations = 0;
   private childConnections = 0;
@@ -1703,6 +1706,7 @@ export class Fixture {
           (await realpath(identity.directory)) === (await realpath(this.target.dataDirectory)),
         "D1_NATIVE_DATABASE_IDENTITY",
       );
+    this.resolutionIdentity = resolutionAuditIdentity(this.target, identity.directory);
     const peers = await this.sql(
       "fixture",
       "target.peers",
@@ -2072,6 +2076,7 @@ export class Fixture {
     requireD1(
       this.preparedIdentity &&
         this.preparedAuditPending &&
+        this.resolutionIdentity &&
         !this.prepared &&
         !this.preparedUncertain,
       "D1_RESOLUTION_AUDIT_GATE",
@@ -2102,6 +2107,7 @@ export class Fixture {
         system: verifiedSystemIdentifiers.get(this.target)!,
         owner: this.roles.owner,
         before,
+        identity: this.resolutionIdentity,
       });
     } finally {
       await connection.close(
