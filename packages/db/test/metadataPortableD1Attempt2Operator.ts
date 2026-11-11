@@ -1,8 +1,10 @@
 // Attempt-two operator boundary. Importing never reads files, invokes Docker or opens SQL.
 import { open, lstat, realpath } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import {
   fingerprint,
+  requireCreationReceipt,
   persistentAssert as check,
   type PersistentContainer,
   type VolumeInspection,
@@ -152,6 +154,104 @@ export function requireFreshNames(before: Inventory, nonce: string) {
         (v) => v.Name === `mp-d1d-a2-${nonce}` || v.Labels?.["market-pigeon.b2ba"] === nonce,
       ),
     "D1_A2_PREEXISTING_RESOURCE",
+  );
+}
+export function requireBoundCreationReceipt(input: {
+  raw: string;
+  marker: string;
+  markerSha256: string;
+  storage: PersistentStorage;
+  target: TestTarget;
+  baseline: Inventory;
+  acceptedBaselineSha256: string;
+  sourcePinsSha256: string;
+}) {
+  const { raw, marker, storage, target, baseline } = input;
+  requireCreationReceipt(raw, storage, target);
+  requireFreshNames(baseline, target.runId);
+  const hash = (v: string) => /^[a-f0-9]{64}$/.test(v);
+  check(
+    Buffer.byteLength(marker) <= 4096 &&
+      hash(input.markerSha256) &&
+      hash(input.acceptedBaselineSha256) &&
+      hash(input.sourcePinsSha256),
+    "D1_A2_CREATION_BINDING",
+  );
+  const receipt = JSON.parse(raw),
+    grant = JSON.parse(marker);
+  check(
+    !RETIRED_IDS.includes(target.containerId) &&
+      !["7702549985269162023", "7701044041030340647"].includes(storage.systemIdentifier),
+    "D1_A2_RETIRED_TARGET",
+  );
+  check(
+    grant &&
+      Object.keys(grant).sort().join(",") ===
+        [
+          "event",
+          "nonce",
+          "daemonId",
+          "volumeName",
+          "acceptedBaselineSha256",
+          "sourcePinsSha256",
+          "maximumVolumes",
+          "maximumContainers",
+          "automaticRetry",
+          "issuedAt",
+          "expiresAt",
+        ]
+          .sort()
+          .join(","),
+    "D1_A2_CREATION_BINDING",
+  );
+  // Raw byte hash is supplied independently, never inferred from a receipt's own assertions.
+  check(
+    createHash("sha256").update(marker).digest("hex") === input.markerSha256 &&
+      receipt.markerSha256 === input.markerSha256 &&
+      receipt.acceptedBaselineSha256 === input.acceptedBaselineSha256 &&
+      receipt.beforeInventoryDigest === inventoryDigest(baseline) &&
+      receipt.sourcePinsSha256 === input.sourcePinsSha256 &&
+      grant.event === "d1d_attempt2_creation_dispatch_authorized" &&
+      grant.nonce === target.runId &&
+      grant.daemonId === storage.daemonId &&
+      baseline.daemonId === storage.daemonId &&
+      grant.volumeName === storage.volumeName &&
+      grant.acceptedBaselineSha256 === input.acceptedBaselineSha256 &&
+      grant.sourcePinsSha256 === input.sourcePinsSha256 &&
+      grant.maximumVolumes === 1 &&
+      grant.maximumContainers === 1 &&
+      grant.automaticRetry === false,
+    "D1_A2_CREATION_BINDING",
+  );
+  const same = (actual: unknown, expected: string[]) =>
+    Array.isArray(actual) &&
+    actual.length === expected.length &&
+    new Set(actual).size === actual.length &&
+    [...actual].sort().join(",") === [...expected].sort().join(",");
+  check(
+    same(
+      receipt.beforeContainerIds,
+      baseline.containers.map((c) => c.Id),
+    ) &&
+      same(
+        receipt.beforeVolumeNames,
+        baseline.volumes.map((v) => v.Name),
+      ),
+    "D1_A2_CREATION_BASELINE_MISMATCH",
+  );
+  const issued = Date.parse(grant.issuedAt),
+    expires = Date.parse(grant.expiresAt),
+    recorded = Date.parse(receipt.recordedAt);
+  check(
+    [issued, expires, recorded].every(Number.isFinite) &&
+      expires > issued &&
+      expires - issued <= 35_000 &&
+      issued <= Date.parse(storage.volumeCreatedAt) &&
+      Date.parse(storage.volumeCreatedAt) <= Date.parse(storage.containerCreatedAt) &&
+      Date.parse(storage.containerCreatedAt) <= Date.parse(storage.startedAt) &&
+      Date.parse(storage.startedAt) <= recorded &&
+      recorded <= expires,
+    "D1_A2_CREATION_STALE",
   );
 }
 export function requireProtectedInventory(

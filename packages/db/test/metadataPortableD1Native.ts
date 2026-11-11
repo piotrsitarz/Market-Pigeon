@@ -6,15 +6,19 @@ export type NativeRequest = {
   args: string[];
   deadline: number;
   maxBytes: number;
+  rejectStderr?: boolean;
+  signal?: AbortSignal;
   env?: NodeJS.ProcessEnv;
 };
 export type NativeExecutor = (request: NativeRequest) => Promise<string>;
 export const boundedNative: NativeExecutor = (request) =>
   new Promise((resolve, reject) => {
-    const remaining = Math.min(5000, request.deadline - Date.now());
+    const completionDeadline = Math.min(request.deadline, Date.now() + 5000);
+    const remaining = completionDeadline - Date.now();
     if (
       !Number.isFinite(request.deadline) ||
       remaining <= 0 ||
+      request.signal?.aborted ||
       !Number.isInteger(request.maxBytes) ||
       request.maxBytes < 1 ||
       request.maxBytes > 1_048_576
@@ -35,6 +39,7 @@ export const boundedNative: NativeExecutor = (request) =>
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      request.signal?.removeEventListener("abort", aborted);
       if (code) {
         try {
           child.kill("SIGKILL");
@@ -45,9 +50,15 @@ export const boundedNative: NativeExecutor = (request) =>
       } else resolve(output);
     };
     const timer = setTimeout(() => finish("D1_A2_NATIVE_DEADLINE"), remaining);
+    const aborted = () => finish("D1_A2_NATIVE_ABORTED");
+    request.signal?.addEventListener("abort", aborted, { once: true });
     const capture = (data: Buffer, stdout: boolean) => {
       if (settled) return;
       bytes += data.length;
+      if (!stdout && request.rejectStderr && data.length) {
+        finish("D1_A2_NATIVE_DIAGNOSTIC");
+        return;
+      }
       if (bytes > request.maxBytes) {
         finish("D1_A2_NATIVE_OUTPUT_BOUND");
         return;
@@ -58,6 +69,7 @@ export const boundedNative: NativeExecutor = (request) =>
     child.stderr.on("data", (v: Buffer) => capture(v, false));
     child.on("error", () => finish("D1_A2_NATIVE_FAILED"));
     child.on("close", (code) =>
-      finish(code === 0 && Date.now() < request.deadline ? undefined : "D1_A2_NATIVE_UNCERTAIN"),
+      finish(code === 0 && Date.now() < completionDeadline ? undefined : "D1_A2_NATIVE_UNCERTAIN"),
     );
+    if (request.signal?.aborted) aborted();
   });

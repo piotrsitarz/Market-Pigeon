@@ -877,6 +877,65 @@ describe("bounded native calls (stub process handles only)", () => {
     await expect(result).rejects.toThrow("D1_A2_NATIVE_UNCERTAIN");
     expect(boundaries.spawn).toHaveBeenCalledTimes(1);
   });
+  it("refuses an already-aborted read without spawning", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      boundedNative({
+        file: "docker",
+        args: ["info"],
+        deadline: Date.now() + 1000,
+        maxBytes: 1024,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow("NATIVE_BOUND");
+    expect(boundaries.spawn).not.toHaveBeenCalled();
+  });
+  it("rejects a late native success when the five-second completion timer was delayed", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
+    const handle = child();
+    const result = boundedNative({
+      file: "docker",
+      args: ["info"],
+      deadline: 35000,
+      maxBytes: 1024,
+    });
+    vi.setSystemTime(5001);
+    handle.emit("close", 0);
+    await expect(result).rejects.toThrow("NATIVE_UNCERTAIN");
+    expect(handle.kill).toHaveBeenCalledTimes(1);
+  });
+  it("actively cancels the owned native handle and ignores late success", async () => {
+    const handle = child(),
+      controller = new AbortController();
+    const result = boundedNative({
+      file: "docker",
+      args: ["info"],
+      deadline: Date.now() + 1000,
+      maxBytes: 1024,
+      signal: controller.signal,
+    });
+    controller.abort();
+    handle.emit("close", 0);
+    await expect(result).rejects.toThrow("NATIVE_ABORTED");
+    expect(handle.kill).toHaveBeenCalledTimes(1);
+  });
+  it("refuses successful-exit partial measurements with stderr diagnostics", async () => {
+    const handle = child();
+    const result = boundedNative({
+      file: "docker",
+      args: ["info"],
+      deadline: Date.now() + 1000,
+      maxBytes: 1024,
+      rejectStderr: true,
+    });
+    handle.stdout.emit("data", Buffer.from("123"));
+    handle.stderr.emit("data", Buffer.from("partial read"));
+    handle.emit("close", 0);
+    await expect(result).rejects.toThrow("NATIVE_DIAGNOSTIC");
+    expect(handle.kill).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("one-shot execution and recovery admission (no live dependencies)", () => {
@@ -915,6 +974,37 @@ describe("one-shot execution and recovery admission (no live dependencies)", () 
       outputFile: manifestFile + ".result",
       preflight,
       sourcePins: {},
+      creation: {
+        markerFile: manifestFile + ".creation",
+        markerSha256: "1".repeat(64),
+        acceptedBaselineSha256: "2".repeat(64),
+      },
+      monitor: {
+        requireExecutionBinding: vi.fn(),
+        start: vi.fn(async () => {}),
+        assertHealthy: vi.fn(),
+        signal: new AbortController().signal,
+        finish: vi.fn(() => ({
+          status: "COMPLETE_PENDING_REVIEW" as const,
+          samples: 1,
+          automaticRetry: false as const,
+          cleanupDispatched: false as const,
+        })),
+        fail: vi.fn(() => ({
+          status: "STOP_RETAIN_RESOURCES" as const,
+          samples: 1,
+          automaticRetry: false as const,
+          cleanupDispatched: false as const,
+        })),
+      },
+      handoff: vi.fn(async () => ({
+        phrase: "ACKNOWLEDGE_ATTEMPT2_ATTENDED_RETENTION" as const,
+        operator: "offline",
+        bindingSha256: "1".repeat(64),
+        lifecycle: "2".repeat(64),
+        acceptedAt: 0,
+        until: 1,
+      })),
     };
     const order: string[] = [];
     const deps = {
@@ -942,6 +1032,7 @@ describe("one-shot execution and recovery admission (no live dependencies)", () 
       }),
       writeNewEvidence: vi.fn(async () => {}),
       requirePrivatePath: vi.fn(async () => {}),
+      requireBoundCreationReceipt: vi.fn(),
       readBoundedFile: vi.fn(async () => JSON.stringify(owned)),
       sampleAttempt2Resources: vi.fn(async () => ({
         capturedAt: new Date().toISOString(),
@@ -1003,6 +1094,44 @@ describe("one-shot execution and recovery admission (no live dependencies)", () 
       "D1_A2_REVIEWED_SOURCE_CHANGED",
     );
     expect(f.deps.runOwnedNode).not.toHaveBeenCalled();
+  });
+  it("rejects a foreign monitoring target or creation baseline before starting the monitor", async () => {
+    const a = execution();
+    a.input.monitor.requireExecutionBinding.mockImplementation(() => {
+      throw new Error("FOREIGN_MONITOR");
+    });
+    await expect(executePreparedOnce(a.input, a.deps)).rejects.toThrow("FOREIGN_MONITOR");
+    expect(a.input.monitor.start).not.toHaveBeenCalled();
+    expect(a.deps.verifyTarget).not.toHaveBeenCalled();
+    const b = execution();
+    b.deps.requireBoundCreationReceipt.mockImplementation(() => {
+      throw new Error("FOREIGN_BASELINE");
+    });
+    await expect(executePreparedOnce(b.input, b.deps)).rejects.toThrow("FOREIGN_BASELINE");
+    expect(b.input.monitor.start).not.toHaveBeenCalled();
+    expect(b.deps.runOwnedNode).not.toHaveBeenCalled();
+  });
+  it("never writes PASS when the retained-resource handoff fails", async () => {
+    const f = execution();
+    f.input.monitor.finish.mockReturnValue({
+      status: "STOP_RETAIN_RESOURCES",
+      samples: 1,
+      automaticRetry: false,
+      cleanupDispatched: false,
+    } as never);
+    await expect(executePreparedOnce(f.input, f.deps)).rejects.toThrow("HANDOFF_REQUIRED");
+    expect(
+      (f.deps.writeNewEvidence.mock.calls as unknown as [string, unknown][])[0][1],
+    ).toMatchObject({ status: "INCONCLUSIVE_RETAIN_CONTAINER_AND_VOLUME" });
+    expect(f.input.monitor.fail).toHaveBeenCalledTimes(1);
+  });
+  it("does not dispatch proof work after failed monitoring admission", async () => {
+    const f = execution();
+    f.input.monitor.start.mockRejectedValue(new Error("CAPACITY_ADMISSION"));
+    await expect(executePreparedOnce(f.input, f.deps)).rejects.toThrow("CAPACITY_ADMISSION");
+    expect(f.deps.verifyTarget).not.toHaveBeenCalled();
+    expect(f.deps.runOwnedNode).not.toHaveBeenCalled();
+    expect(f.input.monitor.fail).toHaveBeenCalledTimes(1);
   });
   it("keeps an incomplete external audit inconclusive after a nominal test pass", async () => {
     const { input, deps } = execution();
