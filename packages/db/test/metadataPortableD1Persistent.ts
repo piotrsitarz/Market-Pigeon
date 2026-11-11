@@ -199,6 +199,35 @@ export function requireCapacitySample(text: string) {
   );
   return { allocatedBytes: allocated.toString(), freeBytes: free.toString(), hardQuota: false };
 }
+export function requirePersistentCapacityProbe(raw: string) {
+  // Direct du + df blocks + df inodes. No filtered/partial producer output is accepted.
+  const lines = raw.trim().split(/\r?\n/);
+  persistentAssert(lines.length === 5, "D1_CAPACITY_SAMPLE_INCOMPLETE");
+  const data = lines[0].trim().split(/\s+/);
+  const blocks = lines[2].trim().split(/\s+/),
+    inodes = lines[4].trim().split(/\s+/);
+  persistentAssert(
+    data.length === 2 &&
+      data[1] === DATA_DIRECTORY &&
+      /^\d{1,20}$/.test(data[0]) &&
+      lines[1].trim().split(/\s+/)[1] === "1024-blocks" &&
+      lines[3].trim().split(/\s+/)[1] === "Inodes" &&
+      blocks.length === 6 &&
+      inodes.length === 6 &&
+      blocks[0] === inodes[0] &&
+      blocks[5] === inodes[5] &&
+      [blocks[1], blocks[2], blocks[3], inodes[1], inodes[2], inodes[3]].every((n) =>
+        /^\d{1,20}$/.test(n),
+      ) &&
+      BigInt(blocks[1]) > 0n &&
+      BigInt(blocks[2]) + BigInt(blocks[3]) <= BigInt(blocks[1]) &&
+      BigInt(inodes[1]) > 0n &&
+      BigInt(inodes[2]) + BigInt(inodes[3]) <= BigInt(inodes[1]) &&
+      BigInt(inodes[3]) >= 16_384n,
+    "D1_CAPACITY_SAMPLE_INCOMPLETE",
+  );
+  return requireCapacitySample(`${data[0]}\n${blocks[3]}`);
+}
 export type PersistentContainer = {
   Id: string;
   Name: string;
@@ -374,6 +403,7 @@ export async function inspectPersistentTarget(
         args: ["--host", target.dockerEndpoint, ...args],
         deadline,
         maxBytes: 524_288,
+        rejectStderr: true,
       }),
   };
   const engine = JSON.parse(await docker.run("inspect", ["info", "--format", "{{json .ID}}"]));
@@ -424,7 +454,7 @@ export async function inspectPersistentTarget(
     target.containerId,
     "sh",
     "-ec",
-    'test ! -L /var/lib/postgresql/data; test ! -L /var/lib/postgresql/data/pg_wal; test "$(stat -c %a /var/lib/postgresql/data)" = 700; test "$(stat -c %U /var/lib/postgresql/data)" = postgres; du -sk /var/lib/postgresql/data | cut -f1; df -Pk /var/lib/postgresql/data | awk \'NR==2 {print $4}\'',
+    'export LC_ALL=C; test ! -L /var/lib/postgresql/data; test ! -L /var/lib/postgresql/data/pg_wal; pigeonMode=$(stat -c %a /var/lib/postgresql/data); test "$pigeonMode" = 700; pigeonOwner=$(stat -c %U /var/lib/postgresql/data); test "$pigeonOwner" = postgres; du -sk /var/lib/postgresql/data; df -Pk /var/lib/postgresql/data; df -Pi /var/lib/postgresql/data',
   ]);
-  requireCapacitySample(sample);
+  requirePersistentCapacityProbe(sample);
 }

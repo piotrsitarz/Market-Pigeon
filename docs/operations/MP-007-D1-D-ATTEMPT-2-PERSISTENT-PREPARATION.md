@@ -1,5 +1,12 @@
 # MP-007 D1-D — Attempt two persistent storage preparation
 
+Current status, 2026-11-11: the [offline safety closure](MP-007-D1-D-ATTEMPT-2-OFFLINE-SAFETY-CLOSURE.md)
+adds complete proposed capacity/monitoring contracts and receipt binding. The
+SQL-capable attempt-two operator entries are now disabled pending a reviewed
+read-only storage provider and demonstrated sampling feasibility. The table and
+original approval proposal below describe the historical preparation. No storage
+exception, provisioning, proof, recovery or cleanup is approved by this update.
+
 Prepared: 2026-11-01; offline validation completed: 2026-11-02, Europe/Warsaw.
 **Offline preparation only.** No new target,
 volume, SQL connection, prepared experiment or recovery has been executed.

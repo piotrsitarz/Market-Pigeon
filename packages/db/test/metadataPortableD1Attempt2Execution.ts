@@ -12,6 +12,7 @@ import {
   requireD1,
   verifyTarget,
   type Target,
+  within,
 } from "./metadataPortableD1Support.js";
 import {
   captureInventory,
@@ -23,11 +24,19 @@ import {
   sampleAttempt2Resources,
   type ActionGrant,
   type Inventory,
+  requireBoundCreationReceipt,
 } from "./metadataPortableD1Attempt2Operator.js";
-import { fingerprint } from "./metadataPortableD1Persistent.js";
+import { fingerprint, type PersistentStorage } from "./metadataPortableD1Persistent.js";
+import { type TestTarget } from "./postgresHarness.js";
 import { auditAttempt2 } from "./metadataPortableD1Attempt2Audit.js";
+import { type StorageMonitor, type RetentionHandoff } from "./metadataPortableD1Attempt2Monitor.js";
 
 export const ATTEMPT2_SOURCE_FILES = [
+  "packages/db/test/metadataPortableD1Attempt2Capacity.ts",
+  "packages/db/test/metadataPortableD1Attempt2Monitor.ts",
+  "packages/db/test/metadataPortableD1Attempt2Provisioning.ts",
+  "tools/mp007-d1d-attempt2/measure-windows.ps1",
+  "docs/operations/MP-007-D1-D-ATTEMPT-2-OFFLINE-SAFETY-CLOSURE.md",
   "packages/db/test/metadataPortableD1Support.ts",
   "packages/db/test/metadataPortableD1Persistent.ts",
   "packages/db/test/metadataPortableD1Native.ts",
@@ -120,21 +129,74 @@ const dependencies = {
   writeNewEvidence,
   requirePrivatePath,
   readBoundedFile,
+  requireBoundCreationReceipt,
 };
-export async function executePreparedOnce(
-  input: {
-    target: Target;
-    manifestFile: string;
-    baseline: Inventory;
-    grant: ActionGrant;
-    markerFile: string;
-    outputFile: string;
-    preflight: Preflight;
-    sourcePins: Record<string, string>;
-  },
-  deps = dependencies,
-) {
+type ExecutionInput = {
+  target: Target;
+  manifestFile: string;
+  baseline: Inventory;
+  grant: ActionGrant;
+  markerFile: string;
+  outputFile: string;
+  preflight: Preflight;
+  sourcePins: Record<string, string>;
+  creation?: { markerFile: string; markerSha256: string; acceptedBaselineSha256: string };
+  monitor?: Pick<
+    StorageMonitor,
+    "start" | "assertHealthy" | "signal" | "finish" | "fail" | "requireExecutionBinding"
+  >;
+  handoff?: () => Promise<RetentionHandoff>;
+};
+export function executionStorageLifecycle(target: TestTarget, storage: PersistentStorage) {
+  return fingerprint({
+    daemonId: storage.daemonId,
+    containerId: target.containerId,
+    nonce: target.runId,
+    volumeName: storage.volumeName,
+    volumeFingerprint: storage.volumeFingerprint,
+    containerFingerprint: storage.containerFingerprint,
+    systemIdentifier: storage.systemIdentifier,
+    containerCreatedAt: storage.containerCreatedAt,
+    volumeCreatedAt: storage.volumeCreatedAt,
+    startedAt: storage.startedAt,
+  });
+}
+export async function executePreparedOnce(input: ExecutionInput, deps = dependencies) {
   const deadline = Date.now() + 240_000;
+  requireD1(input.monitor && input.creation && input.handoff, "D1_A2_MONITORED_WINDOW_REQUIRED");
+  requireD1(input.target.kind === "docker" && input.target.storage, "D1_A2_EXECUTION_TARGET");
+  input.monitor.requireExecutionBinding({
+    daemonId: input.target.storage.daemonId,
+    nonce: input.target.target.runId,
+    volumeName: input.target.storage.volumeName,
+    lifecycle: executionStorageLifecycle(input.target.target, input.target.storage),
+  });
+  await deps.requireReviewedSources(input.sourcePins);
+  await deps.requirePrivatePath(input.creation.markerFile);
+  await deps.requirePrivatePath(input.target.storage.creationReceiptFile);
+  deps.requireBoundCreationReceipt({
+    raw: await deps.readBoundedFile(input.target.storage.creationReceiptFile, 16_384),
+    marker: await deps.readBoundedFile(input.creation.markerFile, 4096),
+    markerSha256: input.creation.markerSha256,
+    acceptedBaselineSha256: input.creation.acceptedBaselineSha256,
+    sourcePinsSha256: fingerprint(input.sourcePins),
+    target: input.target.target,
+    storage: input.target.storage,
+    baseline: input.baseline,
+  });
+  try {
+    await input.monitor.start();
+    return await executePreparedWork(input, deps, deadline);
+  } catch (error) {
+    input.monitor.fail("EXECUTION_OR_HANDOFF_UNCERTAIN");
+    throw error;
+  }
+}
+async function executePreparedWork(
+  input: ExecutionInput,
+  deps = dependencies,
+  deadline = Date.now() + 240_000,
+) {
   requireFreshPreflight(input.target, input.preflight);
   requireD1(input.target.kind === "docker" && input.target.storage, "D1_A2_EXECUTION_TARGET");
   await deps.requireReviewedSources(input.sourcePins);
@@ -155,6 +217,7 @@ export async function executePreparedOnce(
     Math.min(deadline, Date.now() + 45_000),
   );
   requireD1(target.kind === "docker" && target.storage, "D1_A2_EXECUTION_TARGET");
+  input.monitor!.assertHealthy();
   requireProtectedInventory(
     input.baseline,
     await deps.captureInventory(undefined, Math.min(deadline, Date.now() + 35_000)),
@@ -162,12 +225,16 @@ export async function executePreparedOnce(
     target.storage,
   );
   const beforeResources = await deps.sampleAttempt2Resources(target.target, undefined, deadline);
+  input.monitor!.assertHealthy();
   requireFreshPreflight(target, input.preflight);
   await deps.consumeAction(input.markerFile, input.grant, "execute", target.target, target.storage);
   // Reserve bounded post-run verification and owned-tree containment inside 240 s.
   const workMs = Math.min(120_000, deadline - Date.now() - 105_000);
   requireD1(workMs > 0, "D1_A2_EXECUTION_DEADLINE");
   const abort = new AbortController();
+  const stop = () => abort.abort();
+  input.monitor!.signal.addEventListener("abort", stop, { once: true });
+  if (input.monitor!.signal.aborted) abort.abort();
   let captured = "",
     bytes = 0;
   const record: Record<string, unknown> = {
@@ -184,6 +251,7 @@ export async function executePreparedOnce(
     const require = createRequire(import.meta.url);
     requireActionGrant(input.grant, "execute", target.target, target.storage);
     requireFreshPreflight(target, input.preflight);
+    input.monitor!.assertHealthy();
     const result = await deps.runOwnedNode(
       [
         require.resolve("tsx/cli"),
@@ -226,7 +294,9 @@ export async function executePreparedOnce(
         bytes <= 131_072,
       "D1_A2_PROOF_INCONCLUSIVE",
     );
+    input.monitor!.assertHealthy();
     record.audit = await deps.auditAttempt2(target, undefined, deadline);
+    input.monitor!.assertHealthy();
     record.afterResources = await deps.sampleAttempt2Resources(target.target, undefined, deadline);
     // Re-inspect lifecycle, capacity and global attachment after the run, not just inventory names.
     await deps.verifyTarget(
@@ -250,8 +320,19 @@ export async function executePreparedOnce(
       (await deps.readBoundedFile(input.manifestFile, 16384)) === raw,
       "D1_A2_MANIFEST_CHANGED",
     );
+    input.monitor!.assertHealthy();
+    const handoff = await within(input.handoff!(), Math.max(0, deadline - Date.now()), () =>
+      input.monitor!.fail("HANDOFF_DEADLINE"),
+    );
+    record.monitoring = input.monitor!.finish(handoff);
+    requireD1(
+      (record.monitoring as { status: string }).status === "COMPLETE_PENDING_REVIEW",
+      "D1_A2_STORAGE_HANDOFF_REQUIRED",
+    );
+    requireD1(Date.now() < deadline, "D1_A2_EXECUTION_DEADLINE");
     record.status = "PASS_PENDING_INDEPENDENT_EVIDENCE_REVIEW";
   } finally {
+    input.monitor!.signal.removeEventListener("abort", stop);
     record.output = captured;
     record.capturedBytes = bytes;
     record.completedAt = new Date().toISOString();
